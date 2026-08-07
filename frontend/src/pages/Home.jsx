@@ -1,0 +1,28 @@
+import React from "react";
+import Hero from "../components/sections/Hero";
+import PlatformTabs from "../components/sections/PlatformTabs";
+import Services from "../components/sections/Services";
+import WorkflowPreview from "../components/sections/WorkflowPreview";
+import Solutions from "../components/sections/Solutions";
+import WhyUs from "../components/sections/WhyUs";
+import Testimonials from "../components/sections/Testimonials";
+import Insights from "../components/sections/Insights";
+import Contact from "../components/sections/Contact";
+
+const Home = () => {
+  return (
+    <main>
+      <Hero />
+      <PlatformTabs />
+      <Services />
+      <WorkflowPreview />
+      <Solutions />
+      <WhyUs />
+      <Testimonials />
+      <Insights />
+      <Contact />
+    </main>
+  );
+};
+
+export default Home;
