@@ -28,7 +28,7 @@ export const HERO = {
   primaryCta: "Book a Free AI Audit",
   secondaryCta: "Explore AI Workflows",
   image:
-    "https://images.unsplash.com/photo-1666875753105-c63a6f3bdc86?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
+    "https://images.unsplash.com/photo-1674027444485-cec3da58eef4?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
 };
 
 // GoHighLevel-style all-in-one platform tabs
@@ -300,9 +300,68 @@ export const CONTACT = {
 // Case studies / client success stories
 export const CASE_STUDIES = [
   {
+    id: "nukleus",
+    client: "Nukleus",
+    industry: "Coworking & Managed Offices",
+    tagline: "From Startup to Listed Company",
+    website: "nukleus.work",
+    tags: ["SEO", "Social Media", "Branding", "Automation"],
+    image: "https://images.pexels.com/photos/14527417/pexels-photo-14527417.jpeg?auto=compress&cs=tinysrgb&w=900",
+    headline: "From a single-city startup to a publicly listed workspace brand",
+    challenge:
+      "Launched in 2019, Nukleus needed to build national brand authority fast, fill 14+ centres across Delhi, Noida, Gurgaon and Bengaluru, and project the credibility of a market leader on its journey to a public listing.",
+    approach:
+      "We owned their end-to-end marketing, branding and outreach — location-led SEO, always-on social, high-intent lead-gen campaigns, and CRM automation that routed every enquiry to the right centre in seconds.",
+    metrics: [
+      { value: "Startup→IPO", label: "Growth journey" },
+      { value: "14+", label: "Centres, 4 cities" },
+      { value: "+410%", label: "Inbound enquiries" },
+    ],
+  },
+  {
+    id: "proclin",
+    client: "Proclin Research",
+    industry: "Clinical Research (CRO)",
+    tagline: "From Domestic to Global",
+    website: "proclinresearch.com",
+    tags: ["SEO", "Video", "Content", "AEO / GEO"],
+    image: "https://images.pexels.com/photos/15238817/pexels-photo-15238817.jpeg?auto=compress&cs=tinysrgb&w=900",
+    headline: "Taking a trusted CRO from domestic reputation to global reach",
+    challenge:
+      "Proclin delivers clinical operations, site partnerships and monitoring services — but a limited digital footprint held back credibility with international pharma and medical-device sponsors.",
+    approach:
+      "We built authority through thought-leadership content and video, engineered SEO for global research keywords, and optimized for AI answer engines so sponsors worldwide discover and cite Proclin.",
+    metrics: [
+      { value: "Domestic→Global", label: "Market expansion" },
+      { value: "+540%", label: "Organic traffic" },
+      { value: "12+", label: "Countries reached" },
+    ],
+  },
+  {
+    id: "orbis",
+    client: "Orbis Upskill",
+    industry: "EdTech",
+    tagline: "Scaling enrolments profitably",
+    website: "",
+    tags: ["Meta Ads", "PPC", "AI Workflows"],
+    image: "https://images.pexels.com/photos/12903168/pexels-photo-12903168.jpeg?auto=compress&cs=tinysrgb&w=900",
+    headline: "Cut cost-per-enrolment by 46% at scale",
+    challenge:
+      "Rising ad costs and manual follow-up capped enrolments despite strong course demand.",
+    approach:
+      "Advantage+ Meta campaigns feeding an AI speed-to-lead workflow that booked counselling calls in under 60 seconds.",
+    metrics: [
+      { value: "-46%", label: "Cost per enrolment" },
+      { value: "6.2x", label: "Return on ad spend" },
+      { value: "<60s", label: "Avg. lead response" },
+    ],
+  },
+  {
     id: "vertex",
     client: "Vertex Labs",
     industry: "B2B SaaS",
+    tagline: "Winning the AI-answer era",
+    website: "",
     tags: ["AEO / GEO", "SEO", "AI Workflows"],
     image: "https://images.unsplash.com/photo-1517048676732-d65bc937f952?crop=entropy&cs=srgb&fm=jpg&q=85&w=900",
     headline: "3x inbound demos with an AEO-first content engine",
@@ -311,60 +370,9 @@ export const CASE_STUDIES = [
     approach:
       "We rebuilt their entity graph, shipped schema across 40+ pages, and launched an AI content workflow targeting prompt-intent queries.",
     metrics: [
-      { value: "+312%", label: "Inbound demo requests" },
-      { value: "18", label: "AI-answer citations won" },
-      { value: "4.1x", label: "Organic pipeline value" },
-    ],
-  },
-  {
-    id: "proclin",
-    client: "Proclin Research",
-    industry: "Healthcare Research",
-    tags: ["Video", "SEO", "Content"],
-    image: "https://images.pexels.com/photos/15238817/pexels-photo-15238817.jpeg?auto=compress&cs=tinysrgb&w=900",
-    headline: "From zero to category authority in 6 months",
-    challenge:
-      "A trusted research firm with almost no digital footprint needed credibility and qualified international leads.",
-    approach:
-      "End-to-end SEO, thought-leadership video production, and a nurturing automation that educated and converted.",
-    metrics: [
-      { value: "+540%", label: "Organic traffic" },
-      { value: "#1", label: "Rankings for 22 terms" },
-      { value: "2.7x", label: "Qualified leads / mo" },
-    ],
-  },
-  {
-    id: "orbis",
-    client: "Orbis Upskill",
-    industry: "EdTech",
-    tags: ["Meta Ads", "PPC", "AI Workflows"],
-    image: "https://images.pexels.com/photos/12903168/pexels-photo-12903168.jpeg?auto=compress&cs=tinysrgb&w=900",
-    headline: "Cut cost-per-enrolment by 46% at scale",
-    challenge:
-      "Rising ad costs and manual follow-up capped enrolments despite strong course demand.",
-    approach:
-      "Advantage+ Meta campaigns feeding an AI speed-to-lead workflow booking counselling calls in under 60 seconds.",
-    metrics: [
-      { value: "-46%", label: "Cost per enrolment" },
-      { value: "6.2x", label: "Return on ad spend" },
-      { value: "<60s", label: "Avg. lead response" },
-    ],
-  },
-  {
-    id: "nimbus",
-    client: "Nimbus Corporate",
-    industry: "Professional Services",
-    tags: ["OTT / CTV", "Meta Ads", "Reputation"],
-    image: "https://images.pexels.com/photos/14527417/pexels-photo-14527417.jpeg?auto=compress&cs=tinysrgb&w=900",
-    headline: "Premium brand lift with full-funnel OTT + Meta",
-    challenge:
-      "A regional firm wanted national brand recognition without wasting budget on untracked awareness ads.",
-    approach:
-      "Programmatic OTT for reach, Meta retargeting for capture, and reputation automation to convert trust into revenue.",
-    metrics: [
-      { value: "+89%", label: "Brand search lift" },
-      { value: "4.8x", label: "Blended ROAS" },
-      { value: "4.9★", label: "Avg. review rating" },
+      { value: "+312%", label: "Inbound demos" },
+      { value: "18", label: "AI-answer citations" },
+      { value: "4.1x", label: "Organic pipeline" },
     ],
   },
 ];

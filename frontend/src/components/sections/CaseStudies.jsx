@@ -40,6 +40,7 @@ const CaseStudies = () => {
                   </div>
                 </div>
                 <div className="p-6">
+                  <p className="text-sm font-display font-semibold gradient-text mb-2">{cs.tagline}</p>
                   <h3 className="font-semibold text-lg leading-snug group-hover:text-[#34E3A6] transition-colors">{cs.headline}</h3>
                   <div className="mt-5 grid grid-cols-3 gap-3">
                     {cs.metrics.map((m) => (
@@ -74,7 +75,11 @@ const CaseStudies = () => {
               </div>
             </div>
             <div className="p-6 md:p-8">
-              <div className="flex flex-wrap gap-2 mb-5">
+              <p className="text-lg font-display font-semibold gradient-text">{active.tagline}</p>
+              {active.website && (
+                <p className="text-xs text-slate-500 mt-0.5">{active.website}</p>
+              )}
+              <div className="flex flex-wrap gap-2 mt-4 mb-5">
                 {active.tags.map((t) => (
                   <span key={t} className="text-xs px-3 py-1 rounded-full border border-white/12 text-slate-300">{t}</span>
                 ))}
