@@ -4,6 +4,7 @@ import { Sparkles, ArrowRight, Play, ShieldCheck } from "lucide-react";
 import { HERO, STATS } from "../../mock/mock";
 import { Reveal } from "../../lib/helpers";
 import HeroVisual from "./HeroVisual";
+import RotatingText from "../RotatingText";
 
 const Hero = () => {
   const navigate = useNavigate();
@@ -34,6 +35,12 @@ const Hero = () => {
             <Reveal delay={160}>
               <p className="mt-6 text-lg text-slate-300/90 max-w-xl leading-relaxed">
                 {HERO.subtitle}
+              </p>
+            </Reveal>
+            <Reveal delay={200}>
+              <p className="mt-5 text-xl md:text-2xl font-display text-slate-200 flex items-center gap-2.5 flex-wrap">
+                <span className="text-slate-400">Experts in</span>
+                <RotatingText />
               </p>
             </Reveal>
             <Reveal delay={240}>
