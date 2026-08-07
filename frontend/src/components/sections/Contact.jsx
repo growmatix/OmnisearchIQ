@@ -1,30 +1,38 @@
 import React, { useState } from "react";
-import { Phone, Mail, MapPin, Send, CheckCircle2, MessageSquare } from "lucide-react";
+import axios from "axios";
+import { Phone, Mail, MapPin, Send, CheckCircle2, MessageSquare, Loader2 } from "lucide-react";
 import { CONTACT } from "../../mock/mock";
 import { Reveal } from "../../lib/helpers";
 import { useToast } from "../../hooks/use-toast";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const Contact = () => {
   const { toast } = useToast();
   const [form, setForm] = useState({ name: "", email: "", company: "", service: "AEO / GEO", message: "" });
   const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     if (!form.name || !form.email) {
       toast({ title: "Please fill required fields", description: "Name and email are required." });
       return;
     }
-    // MOCK submit — persists to localStorage. Backend integration later.
-    const leads = JSON.parse(localStorage.getItem("growmatix_leads") || "[]");
-    leads.push({ ...form, at: new Date().toISOString() });
-    localStorage.setItem("growmatix_leads", JSON.stringify(leads));
-    setSent(true);
-    toast({ title: "Request received! 🎉", description: "Our AI squad will reach out within 24 hours." });
-    setForm({ name: "", email: "", company: "", service: "AEO / GEO", message: "" });
-    setTimeout(() => setSent(false), 4000);
+    try {
+      setLoading(true);
+      await axios.post(`${API}/leads`, form);
+      setSent(true);
+      toast({ title: "Request received!", description: "Our AI squad will reach out within 24 hours." });
+      setForm({ name: "", email: "", company: "", service: "AEO / GEO", message: "" });
+      setTimeout(() => setSent(false), 4000);
+    } catch (err) {
+      toast({ title: "Something went wrong", description: "Please try again or email info@growmatix.in." });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const services = ["AEO / GEO", "OTT / CTV Ads", "Meta Ads", "AI Workflows", "SEO", "Full-funnel"];
@@ -93,11 +101,11 @@ const Contact = () => {
                   className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-600 focus:outline-none focus:border-[#34E3A6]/50 transition-colors resize-none"
                 />
               </div>
-              <button type="submit" className="btn-primary mt-6 w-full sm:w-auto justify-center">
-                {sent ? (<><CheckCircle2 className="h-4 w-4" /> Sent!</>) : (<>Get my free audit <Send className="h-4 w-4" /></>)}
+              <button type="submit" disabled={loading} className="btn-primary mt-6 w-full sm:w-auto justify-center disabled:opacity-70">
+                {loading ? (<><Loader2 className="h-4 w-4 animate-spin" /> Sending…</>) : sent ? (<><CheckCircle2 className="h-4 w-4" /> Sent!</>) : (<>Get my free audit <Send className="h-4 w-4" /></>)}
               </button>
               <p className="mt-4 text-xs text-slate-500">
-                Note: This form is currently a demo saving to your browser. Backend lead capture is added in the next phase.
+                We respect your privacy. Your details go straight to our growth team.
               </p>
             </form>
           </Reveal>

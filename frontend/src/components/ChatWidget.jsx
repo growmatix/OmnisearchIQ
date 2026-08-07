@@ -1,6 +1,18 @@
 import React, { useState, useRef, useEffect } from "react";
+import axios from "axios";
 import { MessageCircle, X, Send, Sparkles } from "lucide-react";
 import { AI_CANNED } from "../mock/mock";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const getSessionId = () => {
+  let id = localStorage.getItem("growmatix_chat_session");
+  if (!id) {
+    id = "sess-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    localStorage.setItem("growmatix_chat_session", id);
+  }
+  return id;
+};
 
 const ChatWidget = () => {
   const [open, setOpen] = useState(false);
@@ -10,25 +22,33 @@ const ChatWidget = () => {
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
   const idxRef = useRef(0);
+  const sessionRef = useRef(getSessionId());
   const endRef = useRef(null);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, typing]);
 
-  const send = () => {
-    const text = input.trim();
-    if (!text) return;
+  const send = async (preset) => {
+    const text = (preset ?? input).trim();
+    if (!text || typing) return;
     setMessages((m) => [...m, { role: "user", text }]);
     setInput("");
     setTyping(true);
-    // MOCK response — cycles through canned answers. Backend LLM later.
-    setTimeout(() => {
+    try {
+      const { data } = await axios.post(`${API}/chat`, {
+        session_id: sessionRef.current,
+        message: text,
+      });
+      setTyping(false);
+      setMessages((m) => [...m, { role: "bot", text: data.reply }]);
+    } catch (err) {
+      // graceful fallback to canned reply if API fails
       const reply = AI_CANNED[idxRef.current % AI_CANNED.length];
       idxRef.current += 1;
       setTyping(false);
       setMessages((m) => [...m, { role: "bot", text: reply }]);
-    }, 900);
+    }
   };
 
   const quicks = ["What do you do?", "Tell me about AEO/GEO", "Pricing?"];
@@ -89,7 +109,7 @@ const ChatWidget = () => {
             {quicks.map((q) => (
               <button
                 key={q}
-                onClick={() => { setInput(q); setTimeout(send, 30); }}
+                onClick={() => send(q)}
                 className="text-xs px-3 py-1.5 rounded-full border border-white/12 text-slate-300 hover:border-[#34E3A6]/50 hover:text-white transition-colors"
               >
                 {q}
@@ -106,7 +126,7 @@ const ChatWidget = () => {
               className="flex-1 bg-white/5 border border-white/10 rounded-full px-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#34E3A6]/50"
             />
             <button
-              onClick={send}
+              onClick={() => send()}
               className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-[#34E3A6] to-[#22D3EE] text-[#04120C] hover:scale-105 transition-transform"
               aria-label="Send"
             >
