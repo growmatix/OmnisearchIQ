@@ -221,7 +221,26 @@ export const WHY_US = [
 ];
 
 export const CLIENTS = [
-  "Proclin", "Nukleus", "Swatra", "Lingayas", "Litera", "Orbis", "Vertex", "Nimbus",
+  { name: "Proclin Research", logo: "https://growmatix.in/wp-content/uploads/2024/05/Proclin.svg" },
+  { name: "Nukleus", logo: "https://growmatix.in/wp-content/uploads/2024/05/Nukleus.svg" },
+  { name: "Swatra", logo: "https://growmatix.in/wp-content/uploads/2024/05/Swatra.svg" },
+  { name: "Lingayas Vidyapeeth", logo: "https://growmatix.in/wp-content/uploads/2024/05/Lingayas.svg" },
+  { name: "Litera Center", logo: "https://growmatix.in/wp-content/uploads/2024/05/Litera.svg" },
+  { name: "Orbis Upskill", logo: "https://growmatix.in/wp-content/uploads/2024/05/Orbis.svg" },
+];
+
+// Scrolling service strip under the hero
+export const SERVICE_MARQUEE = [
+  { icon: "Search", label: "AEO" },
+  { icon: "Bot", label: "GEO" },
+  { icon: "Tv", label: "OTT Ads" },
+  { icon: "Facebook", label: "Meta Ads" },
+  { icon: "Workflow", label: "Automation" },
+  { icon: "TrendingUp", label: "SEO" },
+  { icon: "MousePointerClick", label: "PPC" },
+  { icon: "PenLine", label: "Content" },
+  { icon: "Clapperboard", label: "Video" },
+  { icon: "Share2", label: "Social" },
 ];
 
 export const TESTIMONIALS = [

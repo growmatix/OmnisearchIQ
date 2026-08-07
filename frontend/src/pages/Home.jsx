@@ -1,5 +1,6 @@
 import React from "react";
 import Hero from "../components/sections/Hero";
+import ServiceMarquee from "../components/sections/ServiceMarquee";
 import PlatformTabs from "../components/sections/PlatformTabs";
 import Services from "../components/sections/Services";
 import WorkflowPreview from "../components/sections/WorkflowPreview";
@@ -15,6 +16,7 @@ const Home = () => {
   return (
     <main>
       <Hero />
+      <ServiceMarquee />
       <PlatformTabs />
       <Services />
       <WorkflowPreview />

@@ -46,11 +46,18 @@ const WhyUs = () => {
               {[...CLIENTS, ...CLIENTS].map((c, i) => (
                 <div
                   key={i}
-                  className="glass rounded-xl px-8 py-4 flex items-center justify-center min-w-[160px]"
+                  className="group glass rounded-xl px-8 py-5 flex items-center justify-center min-w-[180px] h-[86px]"
+                  title={c.name}
                 >
-                  <span className="text-lg font-display font-semibold text-slate-300 tracking-tight">
-                    {c}
-                  </span>
+                  <img
+                    src={c.logo}
+                    alt={c.name}
+                    className="max-h-9 max-w-[130px] object-contain opacity-70 transition-all duration-300 group-hover:opacity-100 group-hover:scale-105"
+                    style={{ filter: "brightness(0) invert(1)" }}
+                    onMouseEnter={(e) => (e.currentTarget.style.filter = "none")}
+                    onMouseLeave={(e) => (e.currentTarget.style.filter = "brightness(0) invert(1)")}
+                    loading="lazy"
+                  />
                 </div>
               ))}
             </div>
