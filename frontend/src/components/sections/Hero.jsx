@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Sparkles, ArrowRight, Play, ShieldCheck } from "lucide-react";
 import { HERO, STATS } from "../../mock/mock";
 import { Reveal } from "../../lib/helpers";
+import HeroVisual from "./HeroVisual";
 
 const Hero = () => {
   const navigate = useNavigate();
@@ -57,12 +58,7 @@ const Hero = () => {
           <div className="lg:col-span-6">
             <Reveal delay={200} className="relative">
               <div className="relative rounded-3xl glass p-2 animate-floaty">
-                <img
-                  src={HERO.image}
-                  alt="AI marketing analytics dashboard"
-                  className="rounded-2xl w-full h-[360px] md:h-[440px] object-cover"
-                  loading="eager"
-                />
+                <HeroVisual />
                 {/* floating stat card */}
                 <div className="absolute -bottom-6 -left-6 glass rounded-2xl px-5 py-4 hidden sm:block">
                   <p className="text-2xl font-display font-bold gradient-text">4.8x</p>

@@ -193,5 +193,14 @@ h1, h2, h3, h4, h5, .font-display {
 @keyframes spinslow { to { transform: rotate(360deg); } }
 .animate-spinslow { animation: spinslow 22s linear infinite; }
 
+/* Scanning line for hero visual */
+@keyframes scan {
+  0% { top: -25%; opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { top: 100%; opacity: 0; }
+}
+.animate-scan { animation: scan 5.5s ease-in-out infinite; }
+
 /* dashed workflow line draw */
 @keyframes dash { to { stroke-dashoffset: 0; } }
