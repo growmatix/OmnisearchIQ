@@ -204,3 +204,34 @@ h1, h2, h3, h4, h5, .font-display {
 
 /* dashed workflow line draw */
 @keyframes dash { to { stroke-dashoffset: 0; } }
+
+/* Hero growth chart bars */
+@keyframes barRise {
+  0% { transform: scaleY(0.15); opacity: 0.45; }
+  35% { transform: scaleY(1); opacity: 1; }
+  80% { transform: scaleY(1); opacity: 1; }
+  100% { transform: scaleY(0.15); opacity: 0.45; }
+}
+.bar-rise {
+  transform-origin: bottom;
+  animation: barRise 4s ease-in-out infinite;
+}
+
+/* Hero e-commerce flow dots */
+@keyframes flowX {
+  0% { left: 0%; opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { left: 100%; opacity: 0; }
+}
+.flow-dot {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 8px;
+  width: 8px;
+  border-radius: 9999px;
+  background: #EAFFF7;
+  box-shadow: 0 0 8px #34E3A6;
+  animation: flowX 4s linear infinite;
+}

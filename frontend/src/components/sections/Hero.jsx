@@ -66,11 +66,6 @@ const Hero = () => {
             <Reveal delay={200} className="relative">
               <div className="relative rounded-3xl glass p-2 animate-floaty">
                 <HeroVisual />
-                {/* floating stat card */}
-                <div className="absolute -bottom-6 -left-6 glass rounded-2xl px-5 py-4 hidden sm:block">
-                  <p className="text-2xl font-display font-bold gradient-text">4.8x</p>
-                  <p className="text-xs text-slate-400">Avg. Return on Ad Spend</p>
-                </div>
                 <div className="absolute -top-5 -right-4 glass rounded-2xl px-4 py-3 hidden sm:flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-[#34E3A6] animate-pulse" />
                   <p className="text-xs text-slate-200 font-medium">AI workflow running…</p>
