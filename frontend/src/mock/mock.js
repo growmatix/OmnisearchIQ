@@ -6,7 +6,8 @@ export const NAV_LINKS = [
   { label: "AI Workflows", to: "/ai-workflows" },
   { label: "Services", to: "/#services" },
   { label: "Solutions", to: "/#solutions" },
-  { label: "About", to: "/#about" },
+  { label: "AEO Grader", to: "/#aeo-grader" },
+  { label: "Case Studies", to: "/#case-studies" },
   { label: "Insights", to: "/#insights" },
   { label: "Contact", to: "/#contact" },
 ];
@@ -295,6 +296,78 @@ export const CONTACT = {
   address: "55, 2nd Floor, MyTimeCo.Work, SAKET, NEW DELHI, 110030",
   whatsapp: "https://api.whatsapp.com/send?phone=918448439198",
 };
+
+// Case studies / client success stories
+export const CASE_STUDIES = [
+  {
+    id: "vertex",
+    client: "Vertex Labs",
+    industry: "B2B SaaS",
+    tags: ["AEO / GEO", "SEO", "AI Workflows"],
+    image: "https://images.unsplash.com/photo-1517048676732-d65bc937f952?crop=entropy&cs=srgb&fm=jpg&q=85&w=900",
+    headline: "3x inbound demos with an AEO-first content engine",
+    challenge:
+      "Vertex ranked well on Google but was invisible inside AI answer engines, losing high-intent buyers who never clicked.",
+    approach:
+      "We rebuilt their entity graph, shipped schema across 40+ pages, and launched an AI content workflow targeting prompt-intent queries.",
+    metrics: [
+      { value: "+312%", label: "Inbound demo requests" },
+      { value: "18", label: "AI-answer citations won" },
+      { value: "4.1x", label: "Organic pipeline value" },
+    ],
+  },
+  {
+    id: "proclin",
+    client: "Proclin Research",
+    industry: "Healthcare Research",
+    tags: ["Video", "SEO", "Content"],
+    image: "https://images.pexels.com/photos/15238817/pexels-photo-15238817.jpeg?auto=compress&cs=tinysrgb&w=900",
+    headline: "From zero to category authority in 6 months",
+    challenge:
+      "A trusted research firm with almost no digital footprint needed credibility and qualified international leads.",
+    approach:
+      "End-to-end SEO, thought-leadership video production, and a nurturing automation that educated and converted.",
+    metrics: [
+      { value: "+540%", label: "Organic traffic" },
+      { value: "#1", label: "Rankings for 22 terms" },
+      { value: "2.7x", label: "Qualified leads / mo" },
+    ],
+  },
+  {
+    id: "orbis",
+    client: "Orbis Upskill",
+    industry: "EdTech",
+    tags: ["Meta Ads", "PPC", "AI Workflows"],
+    image: "https://images.pexels.com/photos/12903168/pexels-photo-12903168.jpeg?auto=compress&cs=tinysrgb&w=900",
+    headline: "Cut cost-per-enrolment by 46% at scale",
+    challenge:
+      "Rising ad costs and manual follow-up capped enrolments despite strong course demand.",
+    approach:
+      "Advantage+ Meta campaigns feeding an AI speed-to-lead workflow booking counselling calls in under 60 seconds.",
+    metrics: [
+      { value: "-46%", label: "Cost per enrolment" },
+      { value: "6.2x", label: "Return on ad spend" },
+      { value: "<60s", label: "Avg. lead response" },
+    ],
+  },
+  {
+    id: "nimbus",
+    client: "Nimbus Corporate",
+    industry: "Professional Services",
+    tags: ["OTT / CTV", "Meta Ads", "Reputation"],
+    image: "https://images.pexels.com/photos/14527417/pexels-photo-14527417.jpeg?auto=compress&cs=tinysrgb&w=900",
+    headline: "Premium brand lift with full-funnel OTT + Meta",
+    challenge:
+      "A regional firm wanted national brand recognition without wasting budget on untracked awareness ads.",
+    approach:
+      "Programmatic OTT for reach, Meta retargeting for capture, and reputation automation to convert trust into revenue.",
+    metrics: [
+      { value: "+89%", label: "Brand search lift" },
+      { value: "4.8x", label: "Blended ROAS" },
+      { value: "4.9★", label: "Avg. review rating" },
+    ],
+  },
+];
 
 // Canned responses for the mock AI assistant widget
 export const AI_CANNED = [

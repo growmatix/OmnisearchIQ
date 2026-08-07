@@ -64,7 +64,7 @@ const Navbar = () => {
               <button
                 key={l.label}
                 onClick={() => handleNav(l.to)}
-                className="relative px-4 py-2 text-sm font-medium text-slate-300 hover:text-white transition-colors rounded-lg hover:bg-white/5"
+                className="relative px-3 py-2 text-sm font-medium text-slate-300 hover:text-white transition-colors rounded-lg hover:bg-white/5"
               >
                 {l.label}
               </button>

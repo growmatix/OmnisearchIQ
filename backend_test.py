@@ -329,6 +329,232 @@ def test_get_chat_history(session_id):
         print_result(False, f"Exception: {str(e)}")
         return False
 
+# Test 9: AEO Grader - Valid Request with Email
+def test_aeo_grade_valid_with_email():
+    print_test_header("POST /api/aeo-grade - Valid Request with Email")
+    try:
+        payload = {
+            "brand": "Acme Analytics",
+            "website": "acme.com",
+            "industry": "B2B SaaS",
+            "email": "founder@acme.com"
+        }
+        response = requests.post(f"{BASE_URL}/aeo-grade", json=payload, timeout=30)
+        print_response(response)
+        
+        if response.status_code == 200:
+            data = response.json()
+            
+            # Check required fields
+            required_fields = ["id", "brand", "overall_score", "grade", "summary", "breakdown", "recommendations", "created_at"]
+            missing_fields = [f for f in required_fields if f not in data]
+            
+            if missing_fields:
+                print_result(False, f"Missing fields: {missing_fields}")
+                return False, None
+            
+            # Verify brand matches
+            if data["brand"] != payload["brand"]:
+                print_result(False, f"Brand mismatch: expected '{payload['brand']}', got '{data['brand']}'")
+                return False, None
+            
+            # Verify overall_score is 0-100
+            overall_score = data["overall_score"]
+            if not isinstance(overall_score, int) or overall_score < 0 or overall_score > 100:
+                print_result(False, f"overall_score {overall_score} is not an int between 0-100")
+                return False, None
+            
+            # Verify grade is one of A/B/C/D/F
+            grade = data["grade"]
+            if grade not in ["A", "B", "C", "D", "F"]:
+                print_result(False, f"grade '{grade}' is not one of A/B/C/D/F")
+                return False, None
+            
+            # Verify summary is non-empty string
+            summary = data["summary"]
+            if not isinstance(summary, str) or len(summary.strip()) == 0:
+                print_result(False, "summary is empty or not a string")
+                return False, None
+            
+            # Verify breakdown is array with 5 items
+            breakdown = data["breakdown"]
+            if not isinstance(breakdown, list):
+                print_result(False, "breakdown is not an array")
+                return False, None
+            
+            if len(breakdown) != 5:
+                print_result(False, f"breakdown has {len(breakdown)} items, expected 5")
+                return False, None
+            
+            # Verify each breakdown item has label and score (0-100)
+            for i, item in enumerate(breakdown):
+                if "label" not in item or "score" not in item:
+                    print_result(False, f"breakdown[{i}] missing 'label' or 'score'")
+                    return False, None
+                
+                score = item["score"]
+                if not isinstance(score, int) or score < 0 or score > 100:
+                    print_result(False, f"breakdown[{i}] score {score} is not an int between 0-100")
+                    return False, None
+            
+            # Verify recommendations is array of strings
+            recommendations = data["recommendations"]
+            if not isinstance(recommendations, list):
+                print_result(False, "recommendations is not an array")
+                return False, None
+            
+            if len(recommendations) == 0:
+                print_result(False, "recommendations array is empty")
+                return False, None
+            
+            for i, rec in enumerate(recommendations):
+                if not isinstance(rec, str):
+                    print_result(False, f"recommendations[{i}] is not a string")
+                    return False, None
+            
+            # Check if it's fallback or real LLM response
+            is_fallback = recommendations[0].startswith("Add and validate structured data (Organization, Product, FAQ schema).")
+            if is_fallback:
+                print("⚠️  NOTE: Received FALLBACK response (LLM may have failed, but fallback structure is valid)")
+            else:
+                print("✅ Received REAL LLM-generated assessment (not fallback)")
+            
+            print_result(True, f"AEO grader returned valid result structure. Score: {overall_score}/100, Grade: {grade}")
+            return True, payload["email"]
+        else:
+            print_result(False, f"Expected 200, got {response.status_code}")
+            return False, None
+    except Exception as e:
+        print_result(False, f"Exception: {str(e)}")
+        return False, None
+
+# Test 10: AEO Grader - Without Email
+def test_aeo_grade_without_email():
+    print_test_header("POST /api/aeo-grade - Without Email (Optional)")
+    try:
+        payload = {
+            "brand": "NoEmail Co"
+        }
+        response = requests.post(f"{BASE_URL}/aeo-grade", json=payload, timeout=30)
+        print_response(response)
+        
+        if response.status_code == 200:
+            data = response.json()
+            
+            # Check required fields
+            required_fields = ["id", "brand", "overall_score", "grade", "summary", "breakdown", "recommendations", "created_at"]
+            missing_fields = [f for f in required_fields if f not in data]
+            
+            if missing_fields:
+                print_result(False, f"Missing fields: {missing_fields}")
+                return False
+            
+            # Verify brand matches
+            if data["brand"] != payload["brand"]:
+                print_result(False, f"Brand mismatch: expected '{payload['brand']}', got '{data['brand']}'")
+                return False
+            
+            print_result(True, f"AEO grader works without email. Score: {data['overall_score']}/100, Grade: {data['grade']}")
+            return True
+        else:
+            print_result(False, f"Expected 200, got {response.status_code}")
+            return False
+    except Exception as e:
+        print_result(False, f"Exception: {str(e)}")
+        return False
+
+# Test 11: AEO Grader - Invalid (Missing Brand)
+def test_aeo_grade_invalid_missing_brand():
+    print_test_header("POST /api/aeo-grade - Invalid (Empty Brand)")
+    try:
+        payload = {
+            "brand": ""
+        }
+        response = requests.post(f"{BASE_URL}/aeo-grade", json=payload, timeout=10)
+        print_response(response)
+        
+        if response.status_code == 400:
+            print_result(True, "Correctly rejected empty brand with 400")
+            return True
+        else:
+            print_result(False, f"Expected 400, got {response.status_code}")
+            return False
+    except Exception as e:
+        print_result(False, f"Exception: {str(e)}")
+        return False
+
+# Test 12: AEO Grader - Lead Capture Side Effect
+def test_aeo_grade_lead_capture(email):
+    print_test_header("GET /api/leads - Verify AEO Grader Lead Capture")
+    if not email:
+        print_result(False, "No email provided from AEO grader test, skipping lead capture verification")
+        return False
+    
+    try:
+        # Wait a moment for the lead to be created
+        time.sleep(1)
+        
+        response = requests.get(f"{BASE_URL}/leads", timeout=10)
+        print_response(response)
+        
+        if response.status_code == 200:
+            data = response.json()
+            
+            if not isinstance(data, list):
+                print_result(False, "Response is not a list")
+                return False
+            
+            # Find lead with service "AEO Grader" and matching email
+            aeo_lead = None
+            for lead in data:
+                if lead.get("service") == "AEO Grader" and lead.get("email") == email:
+                    aeo_lead = lead
+                    break
+            
+            if aeo_lead:
+                print(f"Found AEO Grader lead: {json.dumps(aeo_lead, indent=2)}")
+                print_result(True, f"Lead with service 'AEO Grader' and email '{email}' was created successfully")
+                return True
+            else:
+                print_result(False, f"No lead found with service 'AEO Grader' and email '{email}'")
+                return False
+        else:
+            print_result(False, f"Expected 200, got {response.status_code}")
+            return False
+    except Exception as e:
+        print_result(False, f"Exception: {str(e)}")
+        return False
+
+# Test 13: Regression Check - Health and Leads
+def test_regression_health_and_leads():
+    print_test_header("REGRESSION CHECK - Health and Leads Endpoints")
+    try:
+        # Test health endpoint
+        health_response = requests.get(f"{BASE_URL}/", timeout=10)
+        print(f"Health Check Status: {health_response.status_code}")
+        
+        if health_response.status_code != 200:
+            print_result(False, f"Health check failed with {health_response.status_code}")
+            return False
+        
+        # Test lead creation
+        lead_payload = {
+            "name": "Reg Test",
+            "email": "reg@test.com"
+        }
+        lead_response = requests.post(f"{BASE_URL}/leads", json=lead_payload, timeout=10)
+        print(f"Lead Creation Status: {lead_response.status_code}")
+        
+        if lead_response.status_code != 200:
+            print_result(False, f"Lead creation failed with {lead_response.status_code}")
+            return False
+        
+        print_result(True, "Regression check passed - Health and Leads endpoints still working")
+        return True
+    except Exception as e:
+        print_result(False, f"Exception: {str(e)}")
+        return False
+
 # Main test runner
 def run_all_tests():
     print("\n" + "="*80)
@@ -363,6 +589,22 @@ def run_all_tests():
         results["chat_turn2"] = False
         results["chat_history"] = False
         print("\n⚠️  Skipping Turn 2 and History tests due to Turn 1 failure")
+    
+    # Test 9-13: AEO Grader
+    aeo_valid_success, aeo_email = test_aeo_grade_valid_with_email()
+    results["aeo_grade_valid_with_email"] = aeo_valid_success
+    
+    results["aeo_grade_without_email"] = test_aeo_grade_without_email()
+    
+    results["aeo_grade_invalid_missing_brand"] = test_aeo_grade_invalid_missing_brand()
+    
+    if aeo_email:
+        results["aeo_grade_lead_capture"] = test_aeo_grade_lead_capture(aeo_email)
+    else:
+        results["aeo_grade_lead_capture"] = False
+        print("\n⚠️  Skipping AEO lead capture test due to AEO grader failure")
+    
+    results["regression_health_and_leads"] = test_regression_health_and_leads()
     
     # Summary
     print("\n" + "="*80)
