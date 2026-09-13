@@ -22,7 +22,10 @@ COL_SITE = "osq_v2_site"
 _STOP = {"the", "a", "an", "and", "or", "for", "of", "in", "on", "to", "with", "your",
          "office", "space", "business", "company", "work", "best", "top", "near", "me"}
 _EFFORT = {"Low": 1, "Medium": 2, "High": 3}
-_PRIORITY_MIN = {"CRITICAL": 82, "HIGH": 62, "MEDIUM": 40, "LOW": 0}
+# Content Opportunity Score is a 0-100 prioritization metric. Priority is a
+# SEPARATE, condition-gated label (a high score does NOT auto-mean CRITICAL).
+_CRITICAL_ROLES = {"primary_conversion_destination", "core_structure",
+                   "severe_duplication", "dependency_for_many"}
 
 
 def _now():
@@ -111,10 +114,11 @@ CS_SCHEMA = {
     "required": ["strategy_summary", "current_coverage", "keyword_topic_architecture",
                  "keyword_to_page_map", "topic_clusters", "content_gaps", "search_journey",
                  "opportunities", "potential_overlaps", "internal_link_opportunities",
-                 "aeo_opportunities", "geo_opportunities", "roadmap", "analysis_confidence"],
+                 "aeo_opportunities", "geo_opportunities", "geo_state", "roadmap", "analysis_confidence"],
     "properties": {
         "strategy_summary": {"type": "string"},
         "current_coverage": {"type": "string"},
+        "geo_state": {"type": "string", "enum": ["MATERIAL_OPPORTUNITIES", "NO_MATERIAL_OPPORTUNITY", "INSUFFICIENT_EVIDENCE"]},
         "analysis_confidence": {"type": "string", "enum": ["High", "Moderate", "Low"]},
         "keyword_topic_architecture": {"type": "array", "items": {"type": "object", "additionalProperties": False,
             "required": ["core_topic", "primary_topics", "subtopics", "supporting_concepts"],
@@ -124,16 +128,17 @@ CS_SCHEMA = {
                            "supporting_concepts": {"type": "array", "items": {"type": "string"}}}}},
         "keyword_to_page_map": {"type": "array", "items": {"type": "object", "additionalProperties": False,
             "required": ["recommended_page", "primary_topic", "primary_keyword", "secondary_keywords",
-                         "search_intent", "journey_stage", "page_type", "create_or_improve",
-                         "target_url", "parent_cluster", "internal_links_in", "internal_links_out",
+                         "search_intent", "journey_stage", "page_type", "action",
+                         "target_url", "why_this_target", "parent_cluster", "internal_links_in", "internal_links_out",
                          "aeo_opportunity", "geo_opportunity", "confidence"],
             "properties": {"recommended_page": {"type": "string"}, "primary_topic": {"type": "string"},
                            "primary_keyword": {"type": "string"},
                            "secondary_keywords": {"type": "array", "items": {"type": "string"}},
                            "search_intent": {"type": "string"}, "journey_stage": {"type": "string"},
                            "page_type": {"type": "string"},
-                           "create_or_improve": {"type": "string", "enum": ["Create", "Improve"]},
-                           "target_url": {"type": "string"}, "parent_cluster": {"type": "string"},
+                           "action": {"type": "string", "enum": ["CREATE", "IMPROVE", "EXPAND", "CONSOLIDATE", "DIFFERENTIATE", "REPOSITION", "KEEP", "REVIEW"]},
+                           "target_url": {"type": "string"}, "why_this_target": {"type": "string"},
+                           "parent_cluster": {"type": "string"},
                            "internal_links_in": {"type": "array", "items": {"type": "string"}},
                            "internal_links_out": {"type": "array", "items": {"type": "string"}},
                            "aeo_opportunity": {"type": "string"}, "geo_opportunity": {"type": "string"},
@@ -148,7 +153,7 @@ CS_SCHEMA = {
                            "journey_coverage": {"type": "string"}, "confidence": {"type": "string"}}}},
         "content_gaps": {"type": "array", "items": {"type": "object", "additionalProperties": False,
             "required": ["gap_type", "what_is_missing", "evidence", "why_it_matters", "topic_or_cluster",
-                         "search_intent", "journey_stage", "create_or_improve", "suggested_target_page",
+                         "search_intent", "journey_stage", "action", "suggested_target_page",
                          "business_relevance", "coverage_gap", "journey_importance", "effort", "confidence"],
             "properties": {"gap_type": {"type": "string", "enum": ["PAGE GAP", "SUBTOPIC GAP", "QUESTION GAP",
                                         "JOURNEY GAP", "FORMAT GAP", "ENTITY GAP", "AEO GAP", "GEO GAP",
@@ -156,7 +161,7 @@ CS_SCHEMA = {
                            "what_is_missing": {"type": "string"}, "evidence": {"type": "string"},
                            "why_it_matters": {"type": "string"}, "topic_or_cluster": {"type": "string"},
                            "search_intent": {"type": "string"}, "journey_stage": {"type": "string"},
-                           "create_or_improve": {"type": "string", "enum": ["Create", "Improve"]},
+                           "action": {"type": "string", "enum": ["CREATE", "IMPROVE", "EXPAND", "CONSOLIDATE", "DIFFERENTIATE", "REPOSITION", "KEEP", "REVIEW"]},
                            "suggested_target_page": {"type": "string"},
                            "business_relevance": {"type": "string", "enum": ["High", "Medium", "Low"]},
                            "coverage_gap": {"type": "string", "enum": ["High", "Medium", "Low"]},
@@ -170,14 +175,16 @@ CS_SCHEMA = {
                            "recommended_content": {"type": "array", "items": {"type": "string"}}}},
         "opportunities": {"type": "array", "items": {"type": "object", "additionalProperties": False,
             "required": ["title", "opportunity_type", "target_topic", "target_intent", "journey_stage",
-                         "page_type", "create_or_improve", "target_url", "why_it_exists", "evidence",
+                         "page_type", "action", "is_blocking", "strategic_role", "target_url", "why_it_exists", "evidence",
                          "what_to_cover", "questions_to_answer", "entities_to_include", "internal_links_in",
                          "internal_links_out", "aeo_opportunity", "geo_opportunity", "business_relevance",
                          "coverage_gap", "journey_importance", "aeo_strength", "geo_strength", "effort", "confidence"],
             "properties": {"title": {"type": "string"}, "opportunity_type": {"type": "string"},
                            "target_topic": {"type": "string"}, "target_intent": {"type": "string"},
                            "journey_stage": {"type": "string"}, "page_type": {"type": "string"},
-                           "create_or_improve": {"type": "string", "enum": ["Create", "Improve"]},
+                           "action": {"type": "string", "enum": ["CREATE", "IMPROVE", "EXPAND", "CONSOLIDATE", "DIFFERENTIATE", "REPOSITION", "KEEP", "REVIEW"]},
+                           "is_blocking": {"type": "boolean"},
+                           "strategic_role": {"type": "string", "enum": ["primary_conversion_destination", "core_structure", "severe_duplication", "dependency_for_many", "standard"]},
                            "target_url": {"type": "string"}, "why_it_exists": {"type": "string"},
                            "evidence": {"type": "string"},
                            "what_to_cover": {"type": "array", "items": {"type": "string"}},
@@ -194,22 +201,27 @@ CS_SCHEMA = {
                            "effort": {"type": "string", "enum": ["Low", "Medium", "High"]},
                            "confidence": {"type": "string", "enum": ["High", "Medium", "Low"]}}}},
         "potential_overlaps": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-            "required": ["pages", "shared_topic", "shared_intent", "evidence", "overlap_strength", "recommended_action"],
+            "required": ["pages", "shared_topic", "shared_intent", "evidence", "overlap_strength", "recommended_action", "surviving_page_role"],
             "properties": {"pages": {"type": "array", "items": {"type": "string"}},
                            "shared_topic": {"type": "string"}, "shared_intent": {"type": "string"},
                            "evidence": {"type": "string"}, "overlap_strength": {"type": "string"},
+                           "surviving_page_role": {"type": "string"},
                            "recommended_action": {"type": "string", "enum": ["Differentiate", "Consolidate",
                                 "Reposition", "Strengthen Primary Page", "Change Supporting Page Role", "No Action"]}}}},
         "internal_link_opportunities": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-            "required": ["source_page", "target_page", "why_it_matters", "relationship", "suggested_anchor_direction", "priority"],
+            "required": ["source_page", "target_page", "why_it_matters", "why_contextually_natural", "relationship", "suggested_anchor_direction", "priority"],
             "properties": {"source_page": {"type": "string"}, "target_page": {"type": "string"},
-                           "why_it_matters": {"type": "string"}, "relationship": {"type": "string"},
+                           "why_it_matters": {"type": "string"}, "why_contextually_natural": {"type": "string"},
+                           "relationship": {"type": "string"},
                            "suggested_anchor_direction": {"type": "string"},
                            "priority": {"type": "string", "enum": ["High", "Medium", "Low"]}}}},
         "aeo_opportunities": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-            "required": ["question", "best_page", "answer_gap", "answer_structure"],
+            "required": ["question", "best_page", "answer_gap", "answer_structure", "recommended_placement"],
             "properties": {"question": {"type": "string"}, "best_page": {"type": "string"},
-                           "answer_gap": {"type": "string"}, "answer_structure": {"type": "string"}}}},
+                           "answer_gap": {"type": "string"}, "answer_structure": {"type": "string"},
+                           "recommended_placement": {"type": "string", "enum": ["Existing page section", "H2/H3 section",
+                                "Comparison block", "Pricing section", "Process section", "Dedicated guide",
+                                "FAQ section", "Dedicated page"]}}}},
         "geo_opportunities": {"type": "array", "items": {"type": "object", "additionalProperties": False,
             "required": ["topic", "geo_need", "recommended_evidence", "why_it_matters"],
             "properties": {"topic": {"type": "string"}, "geo_need": {"type": "string"},
@@ -221,12 +233,14 @@ CS_SCHEMA = {
                            "next_90_days": {"type": "array", "items": {"$ref": "#/$defs/task"}}}},
     },
     "$defs": {"task": {"type": "object", "additionalProperties": False,
-        "required": ["task", "reason", "deliverable", "priority", "effort", "owner_type", "dependency", "acceptance_criteria"],
+        "required": ["task", "reason", "deliverable", "priority", "effort", "owner_type", "dependency", "dependency_type", "acceptance_criteria"],
         "properties": {"task": {"type": "string"}, "reason": {"type": "string"}, "deliverable": {"type": "string"},
                        "priority": {"type": "string", "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW"]},
                        "effort": {"type": "string", "enum": ["Low", "Medium", "High"]},
                        "owner_type": {"type": "string", "enum": ["SEO", "CONTENT", "DEVELOPER", "DESIGN", "SME", "MARKETING"]},
-                       "dependency": {"type": "string"}, "acceptance_criteria": {"type": "string"}}}},
+                       "dependency": {"type": "string"},
+                       "dependency_type": {"type": "string", "enum": ["Hard", "Soft", "None"]},
+                       "acceptance_criteria": {"type": "string"}}}},
 }
 
 _SYSTEM = (
@@ -234,19 +248,44 @@ _SYSTEM = (
     "You turn business context, supplied keywords and existing website intelligence into a "
     "coherent, evidence-driven content & search architecture for SEO, AEO (Answer Engine "
     "Optimization) and GEO (Generative Engine Optimization — NEVER geographic/local SEO). "
-    "Rules: Use phrase-first 2-5 word topics, never generic single words. Group related keywords "
-    "onto the SAME page; recommend separate pages only when topic/intent/journey/purpose differ. "
-    "Clearly mark Create vs Improve; prefer Improve when an existing page can satisfy the intent. "
-    "Every recommendation must cite concrete evidence and explain why. Do NOT invent search volume, "
-    "keyword difficulty, rankings, traffic, or AI-platform citation data — reason only from the given "
-    "context. Do NOT output generic advice like 'write blogs' or 'add FAQs'. Do NOT assign numeric "
-    "scores. Return ONLY the JSON matching the schema."
+    "Rules: Use phrase-first 2-5 word topics, never generic single words. "
+    "KEYWORD GROUPING: the supplied keyword groups are a cheap lexical FIRST PASS — re-validate them by "
+    "semantic similarity, search intent, business purpose and page role. Merge keywords that share intent "
+    "even with low lexical overlap (e.g. 'managed office space' + 'enterprise workspace'); split keywords "
+    "that share words but serve different intent (e.g. '<topic>' vs '<topic> pricing'). "
+    "KEYWORD→PAGE: never map a broad commercial keyword to the Homepage just because the homepage mentions it. "
+    "Prefer a dedicated service/category page as the commercial destination; recommend Homepage ONLY when it "
+    "genuinely is the right target (brand/navigational intent). Always fill why_this_target. "
+    "ACTIONS: choose the precise action — CREATE, IMPROVE, EXPAND, CONSOLIDATE, DIFFERENTIATE, REPOSITION, KEEP, "
+    "REVIEW. Never collapse CONSOLIDATE into IMPROVE. Prefer improving an existing page over creating a new one "
+    "when it can satisfy the intent. Never claim confirmed keyword cannibalization. "
+    "PRIORITY vs SCORE: set is_blocking + strategic_role honestly. CRITICAL is RARE — reserve strategic_role in "
+    "{primary_conversion_destination, core_structure, severe_duplication, dependency_for_many} with is_blocking=true "
+    "only for work that materially blocks a launch, primary conversion architecture, essential structure, or is a "
+    "prerequisite for many initiatives. Most valuable opportunities are standard/is_blocking=false (they become HIGH). "
+    "Do NOT assign numeric scores — OmniSearchIQ computes those deterministically. "
+    "INTERNAL LINKS: only recommend a link when there is a genuine, contextually-natural relationship grounded in the "
+    "SOURCE page's actual content (service/location/journey/concept/supporting→primary/announcement→service/comparison→"
+    "conversion). Do NOT link two pages merely because they share an industry or one has authority or one is new. Fill "
+    "why_contextually_natural with the concrete reason; if none exists, omit the link. "
+    "QUESTIONS/AEO: identify the question→answer opportunity first, then pick the best recommended_placement; do NOT "
+    "default to FAQ accordions and do NOT imply FAQ schema unless independently appropriate. "
+    "GEO: set geo_state — MATERIAL_OPPORTUNITIES only when evidence supports specific entity/claim/proof/expertise/"
+    "definition/fact-structure needs; NO_MATERIAL_OPPORTUNITY when GEO is genuinely fine; INSUFFICIENT_EVIDENCE when there "
+    "is not enough signal. Never manufacture GEO items to fill the section. "
+    "ROADMAP: dependency_type is Hard only when the target must exist first / links require the destination / content "
+    "cannot be completed before a prerequisite; Soft for helpful-but-not-blocking ordering; None otherwise. Do NOT make "
+    "one asset depend on another just because both are high priority. "
+    "BUSINESS OVERRIDE: weight the user's stated conversion goal — build the decision/commercial architecture that serves "
+    "it; do not center the strategy on low-value awareness content while ignoring the stated conversion goal. "
+    "Do NOT invent search volume, keyword difficulty, rankings, traffic, or AI-platform citation data — reason only from "
+    "the given context. Do NOT output generic advice like 'write blogs' or 'add FAQs'. Return ONLY the JSON matching the schema."
 )
 
 
-def _score_components(item):
+def _opp_score(item):
     """Deterministic OmniSearchIQ Content Opportunity Score (0-100) from qualitative bands.
-    AI supplies the bands; the math is ours and explainable."""
+    AI supplies the bands; the math is ours and explainable. Priority is computed separately."""
     w = {"High": 1.0, "Medium": 0.6, "Low": 0.3}
     biz = w.get(item.get("business_relevance"), 0.6)
     cov = w.get(item.get("coverage_gap"), 0.6)
@@ -260,23 +299,35 @@ def _score_components(item):
             "geo_opportunity": round(geo * 10, 1), "confidence": round(conf * 10, 1)}
     raw = sum(comp.values()) * effort_penalty
     score = max(0, min(100, round(raw)))
-    band = ("CRITICAL" if score >= _PRIORITY_MIN["CRITICAL"] else "HIGH" if score >= _PRIORITY_MIN["HIGH"]
-            else "MEDIUM" if score >= _PRIORITY_MIN["MEDIUM"] else "LOW")
-    return score, band, {**comp, "effort_multiplier": effort_penalty}
+    return score, {**comp, "effort_multiplier": effort_penalty}
+
+
+def _priority_label(item, score):
+    """CRITICAL is rare and CONDITION-GATED: only genuinely blocking, strategically
+    pivotal work qualifies — never a high score alone. Typical valuable work is HIGH."""
+    if item.get("is_blocking") and item.get("strategic_role") in _CRITICAL_ROLES and score >= 70:
+        return "CRITICAL"
+    if score >= 60:
+        return "HIGH"
+    if score >= 40:
+        return "MEDIUM"
+    return "LOW"
 
 
 def _apply_scores(strategy):
-    """Attach deterministic opportunity score + priority to every opportunity & gap."""
+    """Attach deterministic opportunity score + condition-gated priority to opportunities & gaps."""
+    order = {"CRITICAL": 3, "HIGH": 2, "MEDIUM": 1, "LOW": 0}
     for opp in strategy.get("opportunities", []):
-        s, band, comp = _score_components(opp)
+        s, comp = _opp_score(opp)
         opp["opportunity_score"] = s
-        opp["priority"] = band
         opp["score_components"] = comp
-    strategy["opportunities"].sort(key=lambda o: -o.get("opportunity_score", 0))
+        opp["priority"] = _priority_label(opp, s)
+    strategy["opportunities"].sort(key=lambda o: (-order[o["priority"]], -o.get("opportunity_score", 0)))
     for g in strategy.get("content_gaps", []):
-        s, band, _ = _score_components(g)
-        g["priority"] = band
+        s, _ = _opp_score(g)
         g["opportunity_score"] = s
+        # gaps carry no blocking/strategic_role signal → capped at HIGH, keeping CRITICAL rare
+        g["priority"] = _priority_label(g, s)
     strategy["content_gaps"].sort(key=lambda g: -g.get("opportunity_score", 0))
     return strategy
 
@@ -320,8 +371,12 @@ async def generate(strategy_doc, force=False):
                  "Mark pages as Create.\n\n")
     user += ("Produce the full content strategy JSON. For every opportunity and gap, provide the qualitative "
              "bands (business_relevance, coverage_gap, journey_importance, aeo_strength, geo_strength, effort, "
-             "confidence) — OmniSearchIQ computes the numeric score deterministically. Sequence the roadmap with "
-             "real dependencies (build the primary commercial destination before its supporting content).")
+             "confidence) — OmniSearchIQ computes the numeric score deterministically. For every opportunity also "
+             "set is_blocking and strategic_role honestly (CRITICAL must stay rare). Use the precise action "
+             "vocabulary and fill why_this_target on the keyword→page map. Fill why_contextually_natural on every "
+             "internal link (omit links without a real source-page reason). Set geo_state. Set roadmap "
+             "dependency_type (Hard/Soft/None) so dependencies represent genuine sequencing only — do not schedule "
+             "supporting content before the primary commercial destination exists when that destination is being created.")
 
     result = await _ai.chat_json(_SYSTEM, user, CS_SCHEMA, schema_name="content_strategy", max_tokens=16000)
     meta = result.pop("_meta", {})  # keep provider/token internals OUT of customer strategy

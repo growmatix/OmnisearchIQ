@@ -14,10 +14,21 @@ const PRIORITY = {
 };
 const cx = (...a) => a.filter(Boolean).join(" ");
 const shortUrl = (u) => (u || "").replace(/^https?:\/\//, "").replace(/\/$/, "") || "—";
+const ACTION_CLR = {
+  CREATE: "text-[#8B7DFF] bg-[#8B7DFF]/12 border-[#8B7DFF]/30",
+  IMPROVE: "text-sky-400 bg-sky-500/12 border-sky-500/30",
+  EXPAND: "text-teal-300 bg-teal-500/12 border-teal-500/30",
+  CONSOLIDATE: "text-amber-400 bg-amber-500/12 border-amber-500/30",
+  DIFFERENTIATE: "text-orange-400 bg-orange-500/12 border-orange-500/30",
+  REPOSITION: "text-orange-400 bg-orange-500/12 border-orange-500/30",
+  KEEP: "text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30",
+  REVIEW: "osq-muted bg-white/6 border-white/10",
+};
 
 const Pill = ({ children, cls }) => (
   <span className={cx("text-[10px] px-2 py-0.5 rounded-full border", cls || "osq-muted bg-white/6 border-white/10")}>{children}</span>
 );
+const Action = ({ a }) => a ? <Pill cls={ACTION_CLR[a] || ""}>{a}</Pill> : null;
 
 const Section = ({ icon: Icon, title, count, children, testid }) => (
   <div className="osq-card rounded-2xl p-5" data-testid={testid}>
@@ -237,7 +248,8 @@ const OppCard = ({ o }) => {
           <div className="flex items-center gap-2 flex-wrap">
             <Pill cls={PRIORITY[o.priority]}>{o.priority}</Pill>
             <Pill cls="text-[#34E3A6] bg-[#34E3A6]/10 border-[#34E3A6]/30">Score {o.opportunity_score}</Pill>
-            <Pill cls={o.create_or_improve === "Create" ? "text-[#8B7DFF] bg-[#8B7DFF]/12 border-[#8B7DFF]/30" : "text-sky-400 bg-sky-500/12 border-sky-500/30"}>{o.create_or_improve}</Pill>
+            <Action a={o.action} />
+            {o.is_blocking && <Pill cls="text-rose-400 bg-rose-500/12 border-rose-500/30">Blocking</Pill>}
             <Pill>{o.page_type}</Pill>
           </div>
           <p className="font-semibold mt-2">{o.title}</p>
@@ -326,7 +338,7 @@ const Result = ({ id, onBack }) => {
               <div className="flex items-center gap-2 flex-wrap">
                 <Pill cls={PRIORITY[g.priority]}>{g.priority}</Pill>
                 <span className="text-[10px] px-2 py-0.5 rounded-full border" style={{ color: GAP_CLR[g.gap_type] || "#94a3b8", borderColor: (GAP_CLR[g.gap_type] || "#94a3b8") + "55" }}>{g.gap_type}</span>
-                <Pill>{g.create_or_improve}</Pill>
+                <Action a={g.action} />
               </div>
               <p className="text-sm mt-2">{g.what_is_missing}</p>
               <p className="text-[11px] osq-muted mt-1">{g.why_it_matters}</p>
@@ -348,7 +360,7 @@ const Result = ({ id, onBack }) => {
                 <td className="py-2 pr-3 osq-muted">{m.search_intent}</td>
                 <td className="py-2 pr-3 osq-muted">{m.journey_stage}</td>
                 <td className="py-2 pr-3">{m.page_type}</td>
-                <td className="py-2 pr-3"><Pill cls={m.create_or_improve === "Create" ? "text-[#8B7DFF] bg-[#8B7DFF]/12 border-[#8B7DFF]/30" : "text-sky-400 bg-sky-500/12 border-sky-500/30"}>{m.create_or_improve}</Pill></td>
+                <td className="py-2 pr-3"><Action a={m.action} /></td>
                 <td className="py-2 pr-3 osq-muted">{m.parent_cluster}</td>
               </tr>
             ))}</tbody>
@@ -378,6 +390,7 @@ const Result = ({ id, onBack }) => {
           <div key={i} className="rounded-lg border border-white/10 p-3 text-xs">
             <p><Pill cls={PRIORITY[l.priority?.toUpperCase()] || ""}>{l.priority}</Pill> <span className="font-medium">{shortUrl(l.source_page)}</span> <ArrowRight className="inline h-3 w-3" /> <span className="font-medium">{shortUrl(l.target_page)}</span></p>
             <p className="osq-muted mt-1">{l.relationship} — {l.why_it_matters}</p>
+            {l.why_contextually_natural && <p className="text-slate-400 mt-0.5">Why natural: {l.why_contextually_natural}</p>}
           </div>
         ))}</div>
       </Section>
@@ -397,7 +410,7 @@ const Result = ({ id, onBack }) => {
               <p className="font-medium">{g.topic} — {g.geo_need}</p>
               <p className="osq-muted mt-1">{g.recommended_evidence}</p>
             </div>
-          ))}{!st.geo_opportunities?.length && <p className="osq-muted text-xs">None surfaced for this scope.</p>}</div>
+          ))}{!st.geo_opportunities?.length && <p className="osq-muted text-xs">{st.geo_state === "INSUFFICIENT_EVIDENCE" ? "Insufficient evidence to assess GEO for this scope yet." : "No material GEO opportunity detected for this scope."}</p>}</div>
         </Section>
       </div>
 
@@ -410,7 +423,7 @@ const Result = ({ id, onBack }) => {
                 <div key={i} className="rounded-lg border border-white/10 p-2.5 text-xs">
                   <div className="flex items-center gap-1.5 mb-1"><Pill cls={PRIORITY[t.priority]}>{t.priority}</Pill><Pill>{t.owner_type}</Pill></div>
                   <p className="font-medium">{t.task}</p>
-                  {t.dependency && t.dependency !== "None" && <p className="osq-muted mt-1">Depends on: {t.dependency}</p>}
+                  {t.dependency_type && t.dependency_type !== "None" && <p className="osq-muted mt-1">{t.dependency_type} dependency: {t.dependency}</p>}
                 </div>
               ))}</div>
             </div>

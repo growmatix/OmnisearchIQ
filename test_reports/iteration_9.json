@@ -1,0 +1,66 @@
+{
+  "summary": "UI-contract verification of Content Strategy V2 CALIBRATION (Step 2A.1). Logged in as admin, opened both persisted Generated strategies (Nukleus 0854fe9d + Hyderabad DEV dbcc95a0) with ZERO AI generation. Both results render without runtime errors or console/page errors. Opportunity cards show priority + Score N + UPPERCASE ACTION + optional Blocking pill. Priority distribution is properly calibrated (exactly 1 CRITICAL per strategy). Score-priority decoupling proven on Hyderabad (Score 85 labeled HIGH, not CRITICAL). GEO empty-state renders for Nukleus, real GEO item renders for Hyderabad. Internal links show source→target with 'Why natural:' line. 30/60/90 roadmap renders with 'Hard dependency:' / 'Soft dependency:' lines. Provider-leak scan clean (only one 'model' hit in legitimate business copy: 'pillar-hub model for location pages'). Exactly 2 strategies listed as required. Screenshots captured (desktop 1920x1080, mobile 390x844).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "verification_details": {
+    "strategies_listed_count": 2,
+    "strategies": ["Managed Office Space Hyderabad (DEV) [Generated]", "Nukleus Organic Content Growth [Generated]"],
+    "nukleus": {
+      "loaded_instantly_zero_ai": true,
+      "cards": 6,
+      "critical_count": 1,
+      "cards_summary": [
+        {"priority": "CRITICAL", "score": 79, "action": "CREATE", "blocking": true, "title": "Create Central Pricing & Membership Guide"},
+        {"priority": "HIGH", "score": 67, "action": "CREATE", "blocking": false, "title": "Develop Customer Success Case Studies Hub"},
+        {"priority": "HIGH", "score": 67, "action": "IMPROVE", "blocking": false, "title": "Build Robust Internal Linking Hub for Locations"},
+        {"priority": "MEDIUM", "score": 48, "action": "IMPROVE", "blocking": false, "title": "Add Location-Specific FAQ Sections"},
+        {"priority": "MEDIUM", "score": 46, "action": "IMPROVE", "blocking": false, "title": "Embed Virtual Tour on Each Location Page"},
+        {"priority": "LOW", "score": 30, "action": "CREATE", "blocking": false, "title": "Publish Sustainability & Green Initiatives Series"}
+      ],
+      "action_uppercase_all": true,
+      "why_this_score_breakdown_renders": true,
+      "geo_state": "empty-state message 'No material GEO opportunity detected for this scope.' (count 0) — correct",
+      "internal_links_source_target_and_why_natural": true,
+      "roadmap_dependency_line": "Soft dependency: Pricing guide page (to link from hub)",
+      "provider_leaks": {"model": 1},
+      "provider_leak_context": "'pillar-hub model for location pages' — legitimate business copy, NOT an AI-provider leak",
+      "score_priority_decoupling_note": "Nukleus alone does not exhibit a >=70 non-CRITICAL card (only 79 exists and it is CRITICAL). Decoupling is instead proven on Hyderabad (see below)."
+    },
+    "hyderabad": {
+      "loaded_instantly_zero_ai": true,
+      "cards": 5,
+      "critical_count": 1,
+      "cards_summary": [
+        {"priority": "CRITICAL", "score": 85, "action": "CREATE", "blocking": true, "title": "Launch Managed Office Space Hyderabad Service Hub"},
+        {"priority": "HIGH", "score": 85, "action": "CREATE", "blocking": false, "title": "Create Hyderabad Pricing & Membership Guide"},
+        {"priority": "HIGH", "score": 70, "action": "CREATE", "blocking": false, "title": "Publish Hyderabad Enterprise Case Studies"},
+        {"priority": "HIGH", "score": 64, "action": "CREATE", "blocking": false, "title": "Develop Hyderabad Managed Office FAQ"},
+        {"priority": "MEDIUM", "score": 51, "action": "CREATE", "blocking": false, "title": "Add Hyderabad Virtual Tour"}
+      ],
+      "score_priority_decoupling_proven": "Score 85 card is HIGH (not CRITICAL) — proves score decoupled from priority",
+      "action_uppercase_all": true,
+      "why_this_score_breakdown_renders": true,
+      "geo_state": "MATERIAL_OPPORTUNITIES — real GEO item rendered: 'Hyderabad Managed Office Market Overview'",
+      "internal_links_source_target_and_why_natural": true,
+      "roadmap_dependency_line": "Hard dependency: Market research brief",
+      "provider_leaks": {}
+    },
+    "screenshots": [".screenshots/nukleus_desktop.png (1920x1080)", ".screenshots/nukleus_mobile.png (390x844)"],
+    "console_errors": "none",
+    "page_errors": "none"
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Minor: the single word 'model' still appears in AI-generated summary copy of Nukleus ('pillar-hub model'). It is legitimate English but if strict term suppression is desired the prompt could steer toward 'pattern' / 'framework' instead.",
+    "ContentStrategyV2.jsx is 451 lines — approaching the 700-line soft limit but still fine. Consider splitting OppCard / Wizard / Result into separate files if it keeps growing."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested (skipped per request)", "frontend": "100%"},
+  "test_credentials": "algo.kundan@gmail.com / TestPass123 (admin) — verified working",
+  "seed_data_creation": "none — used pre-existing regenerated strategies (Nukleus 0854fe9d, Hyderabad dbcc95a0)",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Exactly 2 Generated strategies persist (Nukleus + Hyderabad DEV); stray draft is gone. Score-priority decoupling is best observed on the Hyderabad strategy (Score 85 → HIGH, not CRITICAL). Pill labels are extracted reliably via 'span.rounded-full' inside opportunity-card (text_content concatenates without separators — do not rely on \\b regex). Do NOT click wizard-generate-btn — costs an AI call.",
+  "rca of the issue": "N/A — no issues found. All CALIBRATION contract fields (o.action, o.is_blocking, st.geo_state, t.dependency_type, l.why_contextually_natural) render as designed."
+}
