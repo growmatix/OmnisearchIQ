@@ -15,6 +15,7 @@ import uuid
 
 from .config import get_db
 from .analysis import SEV_POINTS, CATEGORY_WEIGHTS as P3_WEIGHTS, classify_page
+from .contextual import build_knowledge_profile
 
 logger = logging.getLogger("omnisearchiq.intelligence")
 RULES_VERSION = "1.0"
@@ -210,24 +211,29 @@ async def analyze_intelligence(audit_id):
     ).to_list(5000)
     snap_by_pid = {s["page_id"]: s for s in snaps}
 
+    # detect sitewide boilerplate (menus/footers repeated across pages)
+    from .contextual import site_boilerplate
+    boiler = site_boilerplate([(s.get("visible_text") or "")[:2000].split() for s in snaps])
+
     # ---- per-page term vectors + advanced primary topic ----
     docs = {}          # url -> tf counter
     df = Counter()
     page_meta = {}
     for p in pages:
         s = snap_by_pid.get(p["id"], {})
-        text = (s.get("visible_text") or "")[:8000]
         headings = s.get("headings") or {}
         h1 = p.get("h1_text") or (headings.get("h1") or [""])[0]
         title = p.get("title") or ""
+        # real page-type + intent + deep contextual knowledge profile
+        cls = classify_page(p, "", brand)
+        p["_ptype"], p["_intent"], p["_importance"] = cls["page_type"], cls["intent"], cls["importance"]
+        profile = build_knowledge_profile(s, cls["page_type"], cls["intent"], boiler)
+        text = profile["main_text"] or (s.get("visible_text") or "")[:8000]
         tokens = tok(title + " " + h1 + " " + text)
         tf = Counter(tokens)
         docs[p["url"]] = tf
         for t in set(tokens):
             df[t] += 1
-        # real page-type + intent (persisted classification, not defaults)
-        cls = classify_page(p, "", brand)
-        p["_ptype"], p["_intent"], p["_importance"] = cls["page_type"], cls["intent"], cls["importance"]
         # phrase-first primary topic from real evidence
         primary, conf, conf_level = _phrase_topic(title, h1, p["url"], brand, text)
         # secondary topics from cleaned subheadings
@@ -258,6 +264,19 @@ async def analyze_intelligence(audit_id):
             "word_count": p.get("word_count", 0),
             "headings": headings,
             "text": text,
+            # ---- Batch 1 contextual quality profile ----
+            "purpose": profile["purpose"], "purpose_secondary": profile["purpose_secondary"],
+            "aeo_answer_quality": profile["aeo_answer_quality"],
+            "question_count": profile["question_count"], "answered_count": profile["answered_count"],
+            "answers": profile["answers"], "questions": profile["questions"],
+            "claims": profile["claims"], "first_party_claims": profile["first_party_claims"],
+            "third_party_unsourced": profile["third_party_unsourced"],
+            "entities": profile["entities"], "entity_relationships": profile["entity_relationships"],
+            "lists": profile["lists"], "tables": profile["tables"],
+            "has_form": profile["has_form"], "has_cta": profile["has_cta"], "has_pricing": profile["has_pricing"],
+            "generic_ratio": profile["generic_ratio"], "unique_value": profile["unique_value"],
+            "main_content_ratio": profile["main_content_ratio"],
+            "extraction_confidence": profile["extraction_confidence"],
         }
 
     N = max(1, len(docs))

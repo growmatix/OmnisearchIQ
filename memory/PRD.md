@@ -35,6 +35,14 @@ Build **OmniSearchIQ**, a deterministic Search Intelligence SaaS, inside the Gro
 - Verified on TWO domains: Nukleus (topics like "Virtual Office in India", "Hot Desk vs Dedicated Desk"; quality Reliable, 3% single-word) and Growmatix B2B agency ("B2B Digital Marketing Agency", "Digital PR for B2B"). Generic, not hard-coded. Frontend iteration_3.json: 100% (10/10) pass, no regressions.
 
 ## Backlog / Roadmap
+### Deep Contextual Audit (approved 5-batch plan; "Exists ≠ Good") — IN PROGRESS
+- **Batch 1 (DONE, validated):** `contextual.py` deep extraction. Main-content isolation via density-block selection + cross-page n-gram boilerplate stripping (`site_boilerplate`/`strip_boilerplate`) so menus/footers no longer pollute topics/entities/claims. Per-page **Knowledge Profile** persisted in `intelligence.primary_topics`: page **Purpose** (Explain/Sell/Compare/Educate/Lead Generation/Local Discovery/Answer Questions/…) + secondary; Q&A blocks with **answer-quality grading** (directness/completeness/clarity/standalone → score+issues); **claims** (numbers/%/dates/pricing) tagged first-party vs third-party-unsourced; **entities + relationship edges**; lists/tables/CTA/form/pricing flags; generic-ratio; unique-value; extraction-confidence. Topic/semantic analysis now runs on main content. Surfaced: Purpose column in Content Strategy → Existing Content. Validated on Nukleus (104 pages, extraction High) + generic on Growmatix.
+- **Batch 2 (NEXT):** AEO answer-quality issues + contextual evidence-based recommendations (Current text→Gap→Change→Reason→Confidence) + impact mapping + human-review states (incl. "Needs Business Input").
+- **Batch 3:** GEO source-quality + claim consistency across pages + sourceworthiness + honest verification states.
+- **Batch 4:** semantic/entity relationship graph, near/template duplication + low-unique-value, contextual internal-link relevance, relational topical authority, context-aware severity, page-type quality rubrics.
+- **Batch 5:** quality-aware lifecycle ("Improved"), re-audit quality diffing, per-issue evidence panel, audit-quality-score, negative/positive tests, DEEP CONTEXTUAL AUDIT REPORT.
+
+## Prior Backlog
 - P0: Re-Audit / Fix-Verification / Progress UI (Progress screen still coming-soon; lifecycle statuses computed).
 - P1: Competitor Intelligence (coming-soon). P1: Exports/Reporting PDF/CSV (coming-soon).
 - P2: Production/hosting/migration readiness.

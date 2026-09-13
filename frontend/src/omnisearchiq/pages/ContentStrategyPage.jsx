@@ -168,15 +168,16 @@ const Existing = ({ cs }) => {
   return (
   <div data-testid="existing-content">
   <div className="osq-card rounded-2xl overflow-x-auto">
-    <table className="w-full text-sm min-w-[720px]">
+    <table className="w-full text-sm min-w-[840px]">
       <thead><tr className="text-[11px] uppercase tracking-wide osq-muted border-b border-white/8">
-        <th className="text-left px-4 py-3">Page</th><th className="px-3">Type</th><th className="text-left px-3">Primary Topic</th><th className="px-3">Intent</th><th className="px-3">Semantic <Tip text="How completely a page covers the important concepts around its main topic (OmniSearchIQ site-derived analysis)." /></th><th className="px-3">Action</th><th className="px-3">Priority</th>
+        <th className="text-left px-4 py-3">Page</th><th className="px-3">Type</th><th className="px-3">Purpose <Tip text="Why this page exists — Explain, Sell, Compare, Educate, Lead Generation, Local Discovery, etc. Recommendations are judged against this purpose." /></th><th className="text-left px-3">Primary Topic</th><th className="px-3">Intent</th><th className="px-3">Semantic <Tip text="How completely a page covers the important concepts around its main topic (OmniSearchIQ site-derived analysis)." /></th><th className="px-3">Action</th><th className="px-3">Priority</th>
       </tr></thead>
       <tbody>
         {rows.map((e, i) => (
           <tr key={i} className="border-b border-white/6">
             <td className="px-4 py-2.5 max-w-[240px]"><span className="truncate block osq-muted text-xs">{e.url}</span></td>
             <td className="px-3 text-center"><Badge>{e.page_type}</Badge></td>
+            <td className="px-3 text-center text-xs">{e.purpose}</td>
             <td className="px-3 max-w-[180px]"><span className="truncate block">{e.primary_topic}</span></td>
             <td className="px-3 text-center text-xs">{e.intent}</td>
             <td className="px-3 text-center font-medium">{e.semantic_coverage}</td>

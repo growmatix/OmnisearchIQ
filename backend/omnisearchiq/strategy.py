@@ -209,6 +209,7 @@ async def generate_content_strategy(audit_id):
             action, reason = "Keep", "Well-covered for its topic."
         existing.append({
             "url": u, "page_type": m.get("content_type"), "primary_topic": m.get("detected_primary_topic"),
+            "purpose": m.get("purpose"), "purpose_secondary": m.get("purpose_secondary"),
             "secondary_topics": m.get("secondary_topics", []), "intent": m.get("intent"),
             "cluster": (m.get("detected_primary_topic") or "").split(" in ")[0],
             "semantic_coverage": cov, "confidence": m.get("confidence"),
