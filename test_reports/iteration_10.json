@@ -1,0 +1,62 @@
+{
+  "summary": "UI-only verification of Content Strategy V2 WEBSITE SELECTION FIX. All wizard flows verified end-to-end with ZERO AI generation (wizard-generate-btn NEVER clicked). Landing shows both persisted strategies with strategy-website='nukleus.work'. Mode A (Existing Website) now correctly places wizard-step-website immediately after wizard-step-type; ws-list renders nukleus.work option with 'Analysis complete' pill; selecting it enables wizard-next and shows ws-state 'Ready' message. Unaudited manual URL (totally-new-site-xyz.com) correctly renders ws-analysis-required with ws-run-audit + ws-choose-another and DISABLES wizard-next — no crawl triggered. Manual entry of https://nukleus.work/ correctly resolves to the SAME existing analyzed website (not a duplicate) with Analysis complete and Next enabled. Full progression through wizard-step-scope → context → keywords → review works; Review displays 'nukleus.work'. wizard-step-generate + wizard-generate-btn present (not clicked). Mode B (new_with_site) shows wizard-step-website as OPTIONAL with ws-no-website choice and nukleus.work option both selectable; wizard-next enabled by default and after choosing ws-no-website. Result page for 'Nukleus Organic Content Growth' renders result-website='nukleus.work'. Desktop 1920x1080 and mobile 390x844 screenshots captured for the Mode A Website step and 'Website analysis required' state.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "verification_details": {
+    "landing": {
+      "strategy_website_count": 2,
+      "values": ["nukleus.work", "nukleus.work"]
+    },
+    "mode_a": {
+      "step_order_confirmed": "wizard-step-type -> wizard-step-website -> scope -> context -> keywords -> review -> generate",
+      "ws_list_present": true,
+      "ws_option_nukleus_work_present": true,
+      "ws_option_pill_text": "Analysis complete",
+      "ws_state_after_select": "nukleus.work Analysis complete Ready — OmniSearchIQ will build an evidence-based strategy from this website.",
+      "wizard_next_enabled_after_nukleus_select": true,
+      "unaudited_url_test": {
+        "url": "https://totally-new-site-xyz.com",
+        "ws_analysis_required_present": true,
+        "ws_run_audit_present": true,
+        "ws_choose_another_present": true,
+        "wizard_next_disabled": true,
+        "crawl_triggered": false
+      },
+      "manual_nukleus_url_resolves_to_existing": true,
+      "review_contains_nukleus_work": true,
+      "wizard_step_generate_present": true,
+      "wizard_generate_btn_present_and_NOT_clicked": true
+    },
+    "mode_b": {
+      "step_after_type_is_website": true,
+      "ws_no_website_present": true,
+      "ws_option_nukleus_work_present": true,
+      "wizard_next_enabled_by_default": true,
+      "wizard_next_enabled_after_ws_no_website": true
+    },
+    "result_page": {
+      "strategy": "Nukleus Organic Content Growth",
+      "result_website_text": "nukleus.work"
+    },
+    "screenshots": [
+      ".screenshots/landing.png",
+      ".screenshots/wizard_website_mode_a_desktop.png (1920x1080)",
+      ".screenshots/wizard_ws_analysis_required_desktop.png (1920x1080)",
+      ".screenshots/wizard_website_mode_a_mobile.png (390x844)",
+      ".screenshots/wizard_ws_analysis_required_mobile.png (390x844)"
+    ],
+    "console_errors": "none",
+    "ai_generate_calls_triggered": 0
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [],
+  "updated_files": [],
+  "success_rate": {"backend": "skipped per request", "frontend": "100%"},
+  "test_credentials": "algo.kundan@gmail.com / TestPass123 (admin) — verified working",
+  "seed_data_creation": "none",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Website selection fix is fully working. Mode A gates wizard-next on an audited website; Mode B allows both ws-no-website and selecting nukleus.work with next always enabled. Manual URL entry does NOT trigger a crawl — it only calls resolve-website. Only nukleus.work has analysis intelligence for this admin account. Do NOT click wizard-generate-btn (AI cost).",
+  "rca of the issue": "N/A — all acceptance criteria pass."
+}

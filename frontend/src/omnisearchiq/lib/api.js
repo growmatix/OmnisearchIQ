@@ -82,6 +82,8 @@ export const api = {
   getContentStrategy: (id) => client.get(`/v2/content-strategies/${id}`).then((r) => r.data),
   generateContentStrategy: (id, force = false) => client.post(`/v2/content-strategies/${id}/generate?force=${force}`).then((r) => r.data),
   deleteContentStrategy: (id) => client.delete(`/v2/content-strategies/${id}`).then((r) => r.data),
+  csWebsites: () => client.get("/v2/content-strategy/websites").then((r) => r.data),
+  resolveWebsite: (payload) => client.post("/v2/content-strategy/resolve-website", payload).then((r) => r.data),
 };
 
 export default client;

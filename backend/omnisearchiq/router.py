@@ -1184,17 +1184,89 @@ class ContentStrategyCreate(_CSBase):
     scope: str = "Entire Website"
     business_context: _Dict[str, _Any] = {}
     keywords_raw: _List[str] = []
+    website_id: _Opt[str] = None
+    website_url: _Opt[str] = None
     audit_id: _Opt[str] = None
 
 
-async def _resolve_audit_for_user(user):
-    db = get_db()
-    ws = await db.osq_websites.find_one({"owner_id": user["id"]})
-    if not ws:
-        return None
-    a = await db.osq_audits.find_one({"website_id": ws["id"], "audit_engine_version": "2.0"},
+class ResolveWebsiteReq(_CSBase):
+    website_id: _Opt[str] = None
+    url: _Opt[str] = None
+
+
+def _cs_domain(url):
+    from urllib.parse import urlparse
+    u = (url or "").strip()
+    if u and not u.startswith("http"):
+        u = "https://" + u
+    net = urlparse(u).netloc.lower()
+    return net[4:] if net.startswith("www.") else net
+
+
+async def _cs_audit_state(db, website_id):
+    """Customer-facing analysis state for a website (no audit IDs exposed)."""
+    a = await db.osq_audits.find_one({"website_id": website_id, "audit_engine_version": "2.0"},
                                      sort=[("sequence", -1)])
-    return a["id"] if a else None
+    if not a:
+        return {"state": "NEVER_AUDITED", "audit_id": None, "has_intelligence": False, "last_analyzed": None}
+    site = await db[_v2cs.COL_SITE].find_one({"audit_id": a["id"]}) or {}
+    has_intel = bool(site.get("site_intelligence") and site.get("scores"))
+    status = (a.get("status") or "").upper()
+    if has_intel:
+        state = "ANALYSIS_COMPLETE"
+    elif status in ("FAILED", "ERROR"):
+        state = "ANALYSIS_FAILED"
+    elif status in ("CRAWL_PENDING", "PENDING", "QUEUED", "CREATED"):
+        state = "CRAWL_PENDING"
+    else:
+        state = "ANALYSIS_IN_PROGRESS"
+    return {"state": state, "audit_id": a["id"], "has_intelligence": has_intel,
+            "last_analyzed": a.get("completed_at") or a.get("last_updated_at") or a.get("created_at")}
+
+
+async def _cs_resolve_website(db, user, website_id=None, url=None):
+    """Resolve to a website OWNED BY THE USER (ownership enforced server-side).
+    Never creates a website record, never triggers a crawl."""
+    w = None
+    if website_id:
+        w = await db.osq_websites.find_one({"id": website_id, "owner_id": user["id"]})
+    elif url:
+        dom = _cs_domain(url)
+        if dom:
+            for cand in await db.osq_websites.find({"owner_id": user["id"]}).to_list(300):
+                if _cs_domain(cand.get("url")) == dom:
+                    w = cand
+                    break
+    if not w:
+        return None, {"state": "NEVER_AUDITED", "has_intelligence": False,
+                      "domain": _cs_domain(url) if url else None, "audit_id": None, "last_analyzed": None}
+    st = await _cs_audit_state(db, w["id"])
+    st["domain"] = _cs_domain(w.get("url"))
+    st["url"] = w.get("url")
+    return w, st
+
+
+@router.get("/v2/content-strategy/websites")
+async def cs_list_websites(user=Depends(get_current_user)):
+    db = get_db()
+    ws = await db.osq_websites.find({"owner_id": user["id"]}).sort("updated_at", -1).to_list(300)
+    out = []
+    for w in ws:
+        st = await _cs_audit_state(db, w["id"])
+        out.append({"website_id": w["id"], "url": w.get("url"), "domain": _cs_domain(w.get("url")),
+                    "business_name": w.get("business_name"), "state": st["state"],
+                    "has_intelligence": st["has_intelligence"], "last_analyzed": st["last_analyzed"]})
+    out.sort(key=lambda x: (0 if x["has_intelligence"] else 1, x["domain"] or ""))
+    return out
+
+
+@router.post("/v2/content-strategy/resolve-website")
+async def cs_resolve_website(body: ResolveWebsiteReq, user=Depends(get_current_user)):
+    db = get_db()
+    w, st = await _cs_resolve_website(db, user, body.website_id, body.url)
+    return {"found": bool(w), "website_id": (w or {}).get("id"), "domain": st.get("domain"),
+            "url": st.get("url"), "state": st["state"], "has_intelligence": st["has_intelligence"],
+            "last_analyzed": st.get("last_analyzed")}
 
 
 @router.get("/v2/content-strategies")
@@ -1202,20 +1274,38 @@ async def list_content_strategies(user=Depends(get_current_user)):
     db = get_db()
     docs = await db[_v2cs.COL_STRAT].find({"owner_id": user["id"]}).sort("updated_at", -1).to_list(100)
     return [{"id": d["id"], "name": d["name"], "mode": d["mode"], "scope": d.get("scope"),
-             "status": d.get("status", "draft"), "updated_at": d.get("updated_at"),
-             "generated": bool(d.get("strategy"))} for d in docs]
+             "website_domain": d.get("website_domain"), "status": d.get("status", "draft"),
+             "updated_at": d.get("updated_at"), "generated": bool(d.get("strategy"))} for d in docs]
 
 
 @router.post("/v2/content-strategies")
 async def create_content_strategy(body: ContentStrategyCreate, user=Depends(get_current_user)):
     db = get_db()
-    audit_id = body.audit_id or (await _resolve_audit_for_user(user)
-                                 if body.mode in ("existing", "new_with_site") else None)
+    website_id = website_domain = audit_id = None
+    mode = body.mode
+    if body.mode == "existing":
+        w, st = await _cs_resolve_website(db, user, body.website_id, body.website_url)
+        if not w:
+            raise HTTPException(status_code=404, detail="WEBSITE_NOT_FOUND")
+        if not st["has_intelligence"]:
+            raise HTTPException(status_code=409, detail="WEBSITE_ANALYSIS_REQUIRED")
+        website_id, website_domain, audit_id = w["id"], st["domain"], st["audit_id"]
+    else:
+        # Mode B — website is OPTIONAL; only attach if it has usable intelligence
+        if body.website_id or body.website_url:
+            w, st = await _cs_resolve_website(db, user, body.website_id, body.website_url)
+            if w and st["has_intelligence"]:
+                website_id, website_domain, audit_id = w["id"], st["domain"], st["audit_id"]
+                mode = "new_with_site"
+            else:
+                mode = "new"
+        else:
+            mode = "new"
     doc = {"id": new_id(), "owner_id": user["id"], "name": body.name.strip() or "Untitled strategy",
-           "mode": body.mode, "scope": body.scope, "business_context": body.business_context,
-           "keywords_raw": body.keywords_raw, "audit_id": audit_id, "status": "draft",
-           "strategy": None, "context_hash": None,
-           "created_at": now_iso(), "updated_at": now_iso()}
+           "mode": mode, "scope": body.scope, "business_context": body.business_context,
+           "keywords_raw": body.keywords_raw, "website_id": website_id, "website_domain": website_domain,
+           "audit_id": audit_id, "source_version": _v2cs.CS_VERSION, "status": "draft",
+           "strategy": None, "context_hash": None, "created_at": now_iso(), "updated_at": now_iso()}
     await db[_v2cs.COL_STRAT].insert_one(doc)
     return {k: v for k, v in doc.items() if k != "_id"}
 

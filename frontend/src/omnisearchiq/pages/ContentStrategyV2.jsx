@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import {
   Plus, Loader2, ArrowRight, ArrowLeft, Sparkles, Target, Layers, GitBranch,
   Route, Link2, HelpCircle, Globe, FileText, Trash2, ChevronDown, ChevronRight,
@@ -71,7 +72,10 @@ const Landing = ({ onCreate, onOpen }) => {
               className="osq-card rounded-xl p-4 text-left hover:border-[#34E3A6]/40 transition-colors flex items-center justify-between">
               <div>
                 <p className="font-semibold">{s.name}</p>
-                <div className="flex gap-2 mt-1.5 flex-wrap">
+                <div className="flex gap-2 mt-1.5 flex-wrap items-center">
+                  <span className="text-xs osq-muted flex items-center gap-1" data-testid="strategy-website">
+                    <Globe className="h-3 w-3" />{s.website_domain || "No website connected"}
+                  </span>
                   <Pill cls="text-[#8B7DFF] bg-[#8B7DFF]/12 border-[#8B7DFF]/30">{s.mode === "existing" ? "Existing Website" : "New Product / Service"}</Pill>
                   <Pill>{s.scope}</Pill>
                   <Pill cls={s.generated ? "text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30" : ""}>{s.generated ? "Generated" : "Draft"}</Pill>
@@ -87,8 +91,18 @@ const Landing = ({ onCreate, onOpen }) => {
 };
 
 // ---------------- Create wizard ----------------
-const STEPS = ["Strategy Type", "Business Context", "Keywords & Topics", "Scope", "Review", "Generate"];
-const SCOPES = ["Entire Website", "Topic Cluster", "Product", "Service", "Location", "Selected Pages", "New Service"];
+const STEPS_A = ["Strategy Type", "Website", "Scope", "Business Context", "Keywords & Topics", "Review", "Generate"];
+const STEPS_B = ["Strategy Type", "Website Context", "Business Context", "Keywords & Topics", "Scope", "Review", "Generate"];
+const SCOPES_A = ["Entire Website", "Topic Cluster", "Product", "Service", "Location", "Selected Pages"];
+const STATE_META = {
+  ANALYSIS_COMPLETE: { cls: "text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30", label: "Analysis complete" },
+  PARTIAL_ANALYSIS: { cls: "text-amber-400 bg-amber-500/12 border-amber-500/30", label: "Partial analysis" },
+  ANALYSIS_IN_PROGRESS: { cls: "text-sky-400 bg-sky-500/12 border-sky-500/30", label: "Analysis in progress" },
+  CRAWL_PENDING: { cls: "text-sky-400 bg-sky-500/12 border-sky-500/30", label: "Crawl pending" },
+  ANALYSIS_FAILED: { cls: "text-rose-400 bg-rose-500/12 border-rose-500/30", label: "Analysis failed" },
+  NEVER_AUDITED: { cls: "osq-muted bg-white/6 border-white/10", label: "Never analyzed" },
+};
+const usable = (w) => !!(w && w.has_intelligence);
 
 const Field = ({ label, children, hint }) => (
   <label className="block">
@@ -99,20 +113,97 @@ const Field = ({ label, children, hint }) => (
 );
 const inputCls = "w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#34E3A6]/50";
 
+const WebsiteStep = ({ mode, website, setWebsite, manualUrl, setManualUrl }) => {
+  const { data: sites = [], isLoading } = useQuery({ queryKey: ["osq", "cs-websites"], queryFn: () => api.csWebsites() });
+  const [checking, setChecking] = useState(false);
+  const optional = mode !== "existing";
+  const check = async () => {
+    if (!manualUrl.trim()) return;
+    setChecking(true);
+    try { const r = await api.resolveWebsite({ url: manualUrl.trim() }); setWebsite(r); } finally { setChecking(false); }
+  };
+  const meta = website ? (STATE_META[website.state] || STATE_META.NEVER_AUDITED) : null;
+  return (
+    <div className="space-y-4" data-testid="wizard-step-website">
+      {optional && (
+        <p className="text-xs osq-muted">Optional — connect an existing analyzed website if you want OmniSearchIQ to show how the new offering fits into your current content architecture.</p>
+      )}
+      {optional && (
+        <button onClick={() => { setWebsite(null); setManualUrl(""); }} data-testid="ws-no-website"
+          className={cx("w-full text-left rounded-lg p-3 border text-sm", !website ? "border-[#34E3A6]/60 bg-[#34E3A6]/8" : "border-white/10 hover:border-white/20")}>
+          No existing website — build purely from business context &amp; keywords
+        </button>
+      )}
+      <div>
+        <p className="text-xs font-medium osq-muted mb-1.5">{optional ? "Select an analyzed website" : "Website"}</p>
+        {isLoading ? <Loader2 className="h-4 w-4 animate-spin text-[#34E3A6]" /> : (
+          <div className="grid gap-2" data-testid="ws-list">
+            {sites.map((w) => (
+              <button key={w.website_id} data-testid={`ws-option-${w.domain}`} onClick={() => { setWebsite({ ...w, found: true }); setManualUrl(""); }}
+                className={cx("flex items-center justify-between rounded-lg p-3 border text-sm", website?.website_id === w.website_id ? "border-[#34E3A6]/60 bg-[#34E3A6]/8" : "border-white/10 hover:border-white/20")}>
+                <div className="flex items-center gap-2"><Globe className="h-4 w-4 osq-muted" /><span className="font-medium">{w.domain}</span></div>
+                <Pill cls={(STATE_META[w.state] || STATE_META.NEVER_AUDITED).cls}>{(STATE_META[w.state] || STATE_META.NEVER_AUDITED).label}</Pill>
+              </button>
+            ))}
+            {!sites.length && <p className="osq-muted text-xs">No analyzed websites yet.</p>}
+          </div>
+        )}
+      </div>
+      <div>
+        <p className="text-xs font-medium osq-muted mb-1.5">Or enter a website URL</p>
+        <div className="flex gap-2">
+          <input data-testid="ws-manual-url" className={inputCls} value={manualUrl} placeholder="Select or enter website URL"
+            onChange={(e) => setManualUrl(e.target.value)} onKeyDown={(e) => e.key === "Enter" && check()} />
+          <button onClick={check} disabled={checking || !manualUrl.trim()} className="btn-primary shrink-0 disabled:opacity-60" data-testid="ws-check-btn">
+            {checking ? <Loader2 className="h-4 w-4 animate-spin" /> : "Check"}
+          </button>
+        </div>
+      </div>
+      {website && (
+        <div className="rounded-xl border border-white/10 p-4" data-testid="ws-state">
+          <div className="flex items-center gap-2"><span className="font-medium">{website.domain || manualUrl}</span>{meta && <Pill cls={meta.cls}>{meta.label}</Pill>}</div>
+          {usable(website) ? (
+            <p className="text-xs text-[#34E3A6] mt-2">{website.state === "PARTIAL_ANALYSIS" ? "Enough intelligence to build a strategy — confidence may be limited." : "Ready — OmniSearchIQ will build an evidence-based strategy from this website."}</p>
+          ) : website.state === "ANALYSIS_IN_PROGRESS" || website.state === "CRAWL_PENDING" ? (
+            <div className="mt-2 space-y-2"><p className="text-xs osq-muted">Website analysis is still in progress.</p>
+              <Link to="/app/audit" className="btn-primary inline-flex" data-testid="ws-view-audit">View Website Audit</Link></div>
+          ) : website.state === "ANALYSIS_FAILED" ? (
+            <div className="mt-2 space-y-2"><p className="text-xs text-rose-400">The last analysis failed for this website.</p>
+              <Link to="/app/audit" className="btn-primary inline-flex" data-testid="ws-view-audit">View Website Audit</Link></div>
+          ) : (
+            <div className="mt-2 space-y-2" data-testid="ws-analysis-required">
+              <p className="text-sm font-medium">Website analysis required</p>
+              <p className="text-xs osq-muted">OmniSearchIQ needs to analyze this website before it can build an evidence-based Existing Website Content Strategy.</p>
+              <div className="flex gap-2">
+                <Link to="/app/audit" className="btn-primary inline-flex" data-testid="ws-run-audit">Run Website Audit</Link>
+                <button onClick={() => { setWebsite(null); setManualUrl(""); }} className="text-xs osq-muted hover:text-white" data-testid="ws-choose-another">Choose Another Website</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
 const Wizard = ({ onDone, onCancel }) => {
   const qc = useQueryClient();
   const [step, setStep] = useState(0);
   const [mode, setMode] = useState("existing");
+  const [website, setWebsite] = useState(null);
+  const [manualUrl, setManualUrl] = useState("");
   const [ctx, setCtx] = useState({ name: "", product_service_topic: "", description: "", target_audience: "", target_geography: "", primary_goal: "", conversion_goal: "", features: "", differentiators: "" });
   const [kw, setKw] = useState("");
   const [scope, setScope] = useState("Entire Website");
   const set = (k) => (e) => setCtx((c) => ({ ...c, [k]: e.target.value }));
+  const steps = mode === "existing" ? STEPS_A : STEPS_B;
+  const label = steps[step];
 
   const gen = useMutation({
     mutationFn: async () => {
       const created = await api.createContentStrategy({
         name: ctx.name || `${ctx.product_service_topic || "Untitled"} strategy`,
-        mode, scope,
+        mode: mode === "existing" ? "existing" : "new", scope,
         business_context: {
           product_service_topic: ctx.product_service_topic, description: ctx.description,
           target_audience: ctx.target_audience, target_geography: ctx.target_geography,
@@ -121,6 +212,8 @@ const Wizard = ({ onDone, onCancel }) => {
           differentiators: ctx.differentiators,
         },
         keywords_raw: kw ? [kw] : [],
+        website_id: website?.website_id || null,
+        website_url: (!website?.website_id && website && manualUrl) ? manualUrl : null,
       });
       await api.generateContentStrategy(created.id);
       return created.id;
@@ -128,13 +221,15 @@ const Wizard = ({ onDone, onCancel }) => {
     onSuccess: (id) => { qc.invalidateQueries({ queryKey: ["osq", "content-strategies"] }); onDone(id); },
   });
 
-  const next = () => setStep((s) => Math.min(s + 1, STEPS.length - 1));
-  const back = () => setStep((s) => Math.max(s - 1, 0));
+  // gate Next on the website step for Mode A (must be an analyzed website)
+  const canNext = !(label === "Website" && !usable(website));
+  const next = () => setStep((n) => Math.min(n + 1, steps.length - 1));
+  const back = () => setStep((n) => Math.max(n - 1, 0));
 
   return (
     <div className="space-y-6" data-testid="content-strategy-wizard">
       <div className="flex items-center gap-2 flex-wrap">
-        {STEPS.map((s, i) => (
+        {steps.map((s, i) => (
           <div key={s} className={cx("text-xs px-2.5 py-1 rounded-full border", i === step ? "text-[#34E3A6] border-[#34E3A6]/40 bg-[#34E3A6]/10" : i < step ? "osq-muted border-white/10" : "osq-muted border-white/5 opacity-60")}>
             {i + 1}. {s}
           </div>
@@ -142,11 +237,11 @@ const Wizard = ({ onDone, onCancel }) => {
       </div>
 
       <div className="osq-card rounded-2xl p-6">
-        {step === 0 && (
+        {label === "Strategy Type" && (
           <div className="grid md:grid-cols-2 gap-4" data-testid="wizard-step-type">
             {[["existing", "Existing Website / Topic", "Build strategy from what OmniSearchIQ already understands about your site.", Globe],
-              ["new_with_site", "New Product / Service / Topic", "Plan something new — even if it doesn't exist on your site yet.", Sparkles]].map(([val, title, desc, Icon]) => (
-              <button key={val} onClick={() => { setMode(val); setScope(val === "existing" ? "Entire Website" : "New Service"); }} data-testid={`wizard-mode-${val}`}
+              ["new_with_site", "New Product / Service / Topic", "Plan something new — even if it doesn\'t exist on your site yet.", Sparkles]].map(([val, title, desc, Icon]) => (
+              <button key={val} onClick={() => { setMode(val); setStep(0); setWebsite(null); setManualUrl(""); setScope(val === "existing" ? "Entire Website" : "New Service"); }} data-testid={`wizard-mode-${val}`}
                 className={cx("text-left rounded-xl p-5 border transition-colors", mode === val ? "border-[#34E3A6]/60 bg-[#34E3A6]/8" : "border-white/10 hover:border-white/20")}>
                 <Icon className="h-5 w-5 text-[#34E3A6] mb-2" />
                 <p className="font-semibold">{title}</p>
@@ -155,41 +250,45 @@ const Wizard = ({ onDone, onCancel }) => {
             ))}
           </div>
         )}
-        {step === 1 && (
+        {(label === "Website" || label === "Website Context") && (
+          <WebsiteStep mode={mode} website={website} setWebsite={setWebsite} manualUrl={manualUrl} setManualUrl={setManualUrl} />
+        )}
+        {label === "Business Context" && (
           <div className="grid md:grid-cols-2 gap-4" data-testid="wizard-step-context">
             <Field label="Strategy Name"><input data-testid="ctx-name" className={inputCls} value={ctx.name} onChange={set("name")} placeholder="e.g. Organic Content Growth" /></Field>
             <Field label="Product / Service / Topic"><input data-testid="ctx-topic" className={inputCls} value={ctx.product_service_topic} onChange={set("product_service_topic")} placeholder="e.g. Managed office space" /></Field>
             <Field label="Description"><input className={inputCls} value={ctx.description} onChange={set("description")} placeholder="What it is, briefly" /></Field>
-            <Field label="Target Audience"><input className={inputCls} value={ctx.target_audience} onChange={set("target_audience")} placeholder="Who it's for" /></Field>
+            <Field label="Target Audience"><input className={inputCls} value={ctx.target_audience} onChange={set("target_audience")} placeholder="Who it\'s for" /></Field>
             <Field label="Target Geography"><input className={inputCls} value={ctx.target_geography} onChange={set("target_geography")} placeholder="e.g. India / Hyderabad" /></Field>
             <Field label="Primary Business Goal"><input className={inputCls} value={ctx.primary_goal} onChange={set("primary_goal")} placeholder="e.g. Qualified leads" /></Field>
             <Field label="Conversion Goal"><input className={inputCls} value={ctx.conversion_goal} onChange={set("conversion_goal")} placeholder="e.g. Request a proposal" /></Field>
             <Field label="Features" hint="comma-separated"><input className={inputCls} value={ctx.features} onChange={set("features")} placeholder="meeting rooms, IT infra" /></Field>
             <div className="md:col-span-2"><Field label="Differentiators / USPs"><input className={inputCls} value={ctx.differentiators} onChange={set("differentiators")} /></Field></div>
-            <p className="md:col-span-2 text-[11px] osq-muted">You don't need to fill everything — OmniSearchIQ expands strategic understanding from whatever context you provide.</p>
+            <p className="md:col-span-2 text-[11px] osq-muted">You don\'t need to fill everything — OmniSearchIQ expands strategic understanding from whatever context you provide.</p>
           </div>
         )}
-        {step === 2 && (
+        {label === "Keywords & Topics" && (
           <div data-testid="wizard-step-keywords">
             <Field label="Keywords / Topics" hint="one per line, or comma-separated — paste from a spreadsheet is fine">
               <textarea data-testid="ctx-keywords" className={cx(inputCls, "h-40 font-mono")} value={kw} onChange={(e) => setKw(e.target.value)}
                 placeholder={"managed office space Hyderabad\nfurnished office Hyderabad\nenterprise office space Hyderabad"} />
             </Field>
-            <p className="text-[11px] osq-muted mt-2">OmniSearchIQ groups related keywords onto shared pages — it won't create one page per keyword.</p>
+            <p className="text-[11px] osq-muted mt-2">OmniSearchIQ groups related keywords onto shared pages — it won\'t create one page per keyword.</p>
           </div>
         )}
-        {step === 3 && (
+        {label === "Scope" && (
           <div data-testid="wizard-step-scope">
-            <Field label="Scope">
+            <Field label="Scope" hint={mode === "existing" ? `within ${website?.domain || "the selected website"}` : "for the new offering"}>
               <select data-testid="ctx-scope" className={inputCls} value={scope} onChange={(e) => setScope(e.target.value)}>
-                {SCOPES.map((s) => <option key={s} value={s} className="bg-[#0B1120]">{s}</option>)}
+                {(mode === "existing" ? SCOPES_A : ["New Service", "Product", "Category", "Location", "Topic Cluster"]).map((s) => <option key={s} value={s} className="bg-[#0B1120]">{s}</option>)}
               </select>
             </Field>
           </div>
         )}
-        {step === 4 && (
+        {label === "Review" && (
           <div className="space-y-2 text-sm" data-testid="wizard-step-review">
             <Row k="Type" v={mode === "existing" ? "Existing Website / Topic" : "New Product / Service / Topic"} />
+            <Row k="Website" v={website ? (website.domain || manualUrl) : "No website connected"} />
             <Row k="Strategy Name" v={ctx.name || `${ctx.product_service_topic || "Untitled"} strategy`} />
             <Row k="Topic" v={ctx.product_service_topic || "—"} />
             <Row k="Geography" v={ctx.target_geography || "—"} />
@@ -198,7 +297,7 @@ const Wizard = ({ onDone, onCancel }) => {
             <Row k="Keywords" v={kw ? `${kw.split(/[\n,;]+/).filter(Boolean).length} supplied` : "none"} />
           </div>
         )}
-        {step === 5 && (
+        {label === "Generate" && (
           <div className="text-center py-6" data-testid="wizard-step-generate">
             {gen.isPending ? (
               <div className="space-y-3">
@@ -207,13 +306,13 @@ const Wizard = ({ onDone, onCancel }) => {
               </div>
             ) : gen.isError ? (
               <div className="space-y-3">
-                <p className="text-rose-400 text-sm">{gen.error?.response?.data?.detail || "Strategy generation is busy — please try again in a moment."}</p>
+                <p className="text-rose-400 text-sm">{gen.error?.response?.data?.detail === "WEBSITE_ANALYSIS_REQUIRED" ? "This website needs to be analyzed first. Run a Website Audit, then return here." : (gen.error?.response?.data?.detail || "Strategy generation is busy — please try again in a moment.")}</p>
                 <button onClick={() => gen.mutate()} className="btn-primary mx-auto" data-testid="wizard-retry">Try again</button>
               </div>
             ) : (
               <div className="space-y-3">
                 <Sparkles className="h-8 w-8 text-[#34E3A6] mx-auto" />
-                <p className="osq-muted text-sm">Ready. OmniSearchIQ will analyze your context, keywords{mode === "existing" || mode === "new_with_site" ? " and your existing website intelligence" : ""} into a prioritized plan.</p>
+                <p className="osq-muted text-sm">Ready. OmniSearchIQ will analyze your context, keywords{website ? " and your existing website intelligence" : ""} into a prioritized plan.</p>
                 <button onClick={() => gen.mutate()} className="btn-primary mx-auto" data-testid="wizard-generate-btn">
                   <Sparkles className="h-4 w-4" /> Generate Strategy
                 </button>
@@ -227,8 +326,8 @@ const Wizard = ({ onDone, onCancel }) => {
         <button onClick={step === 0 ? onCancel : back} className="text-sm osq-muted hover:text-white flex items-center gap-1" data-testid="wizard-back">
           <ArrowLeft className="h-4 w-4" /> {step === 0 ? "Cancel" : "Back"}
         </button>
-        {step < 5 && (
-          <button onClick={next} className="btn-primary" data-testid="wizard-next">Next <ArrowRight className="h-4 w-4" /></button>
+        {label !== "Generate" && (
+          <button onClick={next} disabled={!canNext} className="btn-primary disabled:opacity-50" data-testid="wizard-next">Next <ArrowRight className="h-4 w-4" /></button>
         )}
       </div>
     </div>
@@ -304,7 +403,8 @@ const Result = ({ id, onBack }) => {
       <button onClick={onBack} className="text-sm osq-muted hover:text-white flex items-center gap-1"><ArrowLeft className="h-4 w-4" /> All strategies</button>
       <div>
         <h1 className="text-2xl md:text-3xl font-display font-extrabold">{data.name}</h1>
-        <div className="flex gap-2 mt-2 flex-wrap">
+        <div className="flex gap-2 mt-2 flex-wrap items-center">
+          {data.website_domain && <span className="text-xs osq-muted flex items-center gap-1" data-testid="result-website"><Globe className="h-3 w-3" />{data.website_domain}</span>}
           <Pill cls="text-[#8B7DFF] bg-[#8B7DFF]/12 border-[#8B7DFF]/30">{data.mode === "existing" ? "Existing Website" : "New Product / Service"}</Pill>
           <Pill>{data.scope}</Pill>
           <Pill cls="text-[#34E3A6] bg-[#34E3A6]/10 border-[#34E3A6]/30">Analysis confidence: {st.analysis_confidence}</Pill>
