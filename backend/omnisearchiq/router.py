@@ -5,6 +5,8 @@ server-side. No crawling or score generation happens in Phase 1.
 """
 from fastapi import APIRouter, HTTPException, Depends
 from typing import List
+import asyncio
+import logging
 
 from .config import get_db, ADMIN_EMAILS, get_platform_config
 from .security import (
@@ -849,3 +851,86 @@ async def get_v2_page_snapshot(page_id: str, user=Depends(get_current_user)):
         raise HTTPException(status_code=404, detail="Snapshot not found.")
     return {"html": snap.get("html", ""), "url": snap.get("url"),
             "final_url": snap.get("final_url"), "captured_at": snap.get("captured_at")}
+
+
+# ---- Step 1B: AI Audit Intelligence (Together AI over PageKnowledge) ----
+from .v2 import ai as _v2ai
+
+
+async def _owned_page(page_id, user):
+    db = get_db()
+    pk = await db[COL_PAGES].find_one({"id": page_id})
+    if not pk:
+        raise HTTPException(status_code=404, detail="Page not found.")
+    if pk["owner_id"] != user["id"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="No access to this page.")
+    return pk
+
+
+@router.post("/v2/pages/{page_id}/ai-analyze")
+async def ai_analyze_page(page_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    pk = await _owned_page(page_id, user)
+    try:
+        result = await _v2ai.analyze_page(pk)
+    except _v2ai.AIError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    await _v2ai.persist_analysis(db, pk, result)
+    return {"page_id": page_id, "ai_analysis_version": _v2ai.AI_ANALYSIS_VERSION, "analysis": result}
+
+
+@router.get("/v2/pages/{page_id}/ai-analysis")
+async def get_ai_analysis(page_id: str, user=Depends(get_current_user)):
+    pk = await _owned_page(page_id, user)
+    if not pk.get("ai_analysis"):
+        raise HTTPException(status_code=404, detail="No AI analysis yet.")
+    return {"page_id": page_id, "ai_analysis_version": pk.get("ai_analysis_version"),
+            "ai_analyzed_at": pk.get("ai_analyzed_at"), "analysis": pk["ai_analysis"]}
+
+
+@router.post("/v2/audits/{audit_id}/ai-analyze")
+async def ai_analyze_audit(audit_id: str, limit: int = 10, user=Depends(get_current_user)):
+    """Batch-analyze up to `limit` pages of an audit (background). Fast-build: capped."""
+    db = get_db()
+    await _owned_audit(audit_id, user)
+    pages = await db[COL_PAGES].find({"audit_id": audit_id}, {"page_identity.normalized_url": 1}).sort(
+        "architecture.depth", 1).to_list(limit)
+    urls = [p["page_identity"]["normalized_url"] for p in pages]
+
+    async def _bg():
+        try:
+            await _v2ai.run_batch(db, audit_id, urls=urls, concurrency=3)
+        except Exception as e:  # noqa: BLE001
+            logging.getLogger("osq.v2.ai").error("batch failed: %s", e)
+
+    asyncio.create_task(_bg())
+    return {"audit_id": audit_id, "queued_pages": len(urls),
+            "ai_analysis_version": _v2ai.AI_ANALYSIS_VERSION, "status": "analyzing"}
+
+
+@router.get("/v2/audits/{audit_id}/ai-summary")
+async def ai_summary(audit_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    await _owned_audit(audit_id, user)
+    docs = await db[COL_PAGES].find(
+        {"audit_id": audit_id, "ai_analysis": {"$exists": True}},
+        {"page_identity.normalized_url": 1, "ai_analysis": 1, "ai_analyzed_at": 1}).to_list(500)
+    def _dist(dim):
+        c = {"strong": 0, "moderate": 0, "weak": 0}
+        for d in docs:
+            r = ((d["ai_analysis"].get(dim) or {}).get("rating"))
+            if r in c:
+                c[r] += 1
+        return c
+    return {
+        "audit_id": audit_id, "analyzed_pages": len(docs),
+        "ratings": {"seo": _dist("seo"), "aeo": _dist("aeo"), "geo": _dist("geo"),
+                    "content_quality": _dist("content_quality")},
+        "pages": [{"url": d["page_identity"]["normalized_url"],
+                   "page_type": d["ai_analysis"].get("detected_page_type"),
+                   "seo": d["ai_analysis"].get("seo", {}).get("rating"),
+                   "aeo": d["ai_analysis"].get("aeo", {}).get("rating"),
+                   "geo": d["ai_analysis"].get("geo", {}).get("rating"),
+                   "high_issues": sum(1 for i in d["ai_analysis"].get("key_issues", []) if i.get("severity") == "high")}
+                  for d in docs],
+    }
