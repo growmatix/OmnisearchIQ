@@ -117,6 +117,13 @@ RULES = {
     "TOPIC-001": ("Core Topic Insufficient Supporting Content", "topical_authority", "High"),
     "TOPIC-009": ("Topic Coverage Shallow", "topical_authority", "Medium"),
     "TOPIC-012": ("Important Topic No Clear Internal Authority Hub", "topical_authority", "Medium"),
+    # ---- Batch 2/3 quality-based (contextual) ----
+    "AEO-Q1": ("Weak or Indirect Answer", "aeo", "High"),
+    "AEO-Q2": ("Important Question Left Unanswered", "aeo", "Medium"),
+    "GEO-S1": ("Unsupported Third-Party Claim", "geo", "Medium"),
+    "GEO-S2": ("Low Sourceworthiness / Generic Content", "geo", "Medium"),
+    "GEO-S3": ("Weak Entity Clarity", "geo", "Medium"),
+    "FACT-1": ("Potential Factual Inconsistency Across Pages", "geo", "High"),
 }
 VERIF = {
     "AEO-002": "Each question heading is followed by a concise direct answer.",
@@ -139,6 +146,12 @@ VERIF = {
     "TOPIC-001": "Core topic has >= 3 supporting pages.",
     "TOPIC-009": "Cluster pages have adequate depth.",
     "TOPIC-012": "Core topic has a clear hub/pillar page.",
+    "AEO-Q1": "The answer leads with a direct, self-contained response that names the subject.",
+    "AEO-Q2": "An important question implied by the topic is now clearly answered on the page.",
+    "GEO-S1": "Third-party statistics/claims have a nearby source, or are rephrased as first-party.",
+    "GEO-S2": "Page contains genuinely unique, specific information (data, examples, expertise).",
+    "GEO-S3": "Named entities are explained and connected to the page's topic.",
+    "FACT-1": "The same fact is stated consistently across all pages.",
 }
 
 STOP = set("the a an and or of to in for on with is are be this that your you our we it as at by from can will".split())
@@ -285,16 +298,25 @@ async def analyze_intelligence(audit_id):
     vecs = {u: tfidf(tf) for u, tf in docs.items()}
 
     issues = []
-    def add(rule_id, url, evidence, importance=0):
+    def add(rule_id, url, evidence, importance=0, extra=None):
         name, cat, sev = RULES[rule_id]
+        ev = dict(evidence)
+        if extra:
+            ev.update(extra)
         issues.append({
             "id": _nid(), "audit_id": audit_id, "website_id": audit["website_id"],
             "owner_id": audit["owner_id"], "rule_id": rule_id, "rule_version": RULES_VERSION,
-            "name": name, "category": cat, "severity": sev, "url": url, "evidence": evidence,
+            "name": name, "category": cat, "severity": sev, "url": url, "evidence": ev,
             "priority": ("Fix First" if sev == "Critical" else "High Impact" if sev == "High" else "Strategic" if sev == "Medium" else "Quick Win"),
             "verification": VERIF.get(rule_id, ""), "status": "open", "first_detected": _now(),
             "last_detected": _now(), "occurrence_count": 1, "importance": importance,
         })
+
+    def rec(current, gap, change, reason, confidence, impact, review="Review Recommended"):
+        return {"recommendation": {"current_text": current[:240] if current else "",
+                                   "detected_gap": gap, "recommended_change": change,
+                                   "reason": reason, "confidence": confidence,
+                                   "impact": impact, "review_state": review}}
 
     # ---- per-page rules ----
     homepage = next((p for p in pages if p.get("_ptype") == "Homepage"), None)
@@ -334,6 +356,66 @@ async def analyze_intelligence(audit_id):
             top_bg, cnt = bg.most_common(1)[0]
             if cnt >= 8 and m["word_count"] > 100:
                 add("SEM-005", u, {"phrase": top_bg, "count": cnt}, m["importance"])
+
+        # ===== Batch 2: AEO answer-quality (grade the answer, not its presence) =====
+        weak = [a for a in (m.get("answers") or []) if a.get("level") in ("Low", "Missing")]
+        head = " ".join((m.get("detected_primary_topic") or "").split()[:2])
+        intro = (text or "")[:600].lower()
+        defn = bool(head) and bool(re.search(
+            re.escape(head.lower().split()[0]) + r"\w*\s+(is|are|refers?\s+to|means?)\b", intro)) if head else True
+        if weak:
+            worst = weak[0]
+            add("AEO-Q1", u, {"question": worst["question"], "answer_preview": worst.get("answer_preview", ""),
+                              "detected_issues": worst.get("issues", []),
+                              "weak_answers": [{"q": a["question"], "level": a["level"]} for a in weak[:4]],
+                              "aeo_answer_quality": m.get("aeo_answer_quality", 0)},
+                m["importance"],
+                rec(worst.get("answer_preview", ""),
+                    f"The answer to \u201c{worst['question']}\u201d " + (worst["issues"][0].lower() if worst.get("issues") else "is indirect or incomplete") + ".",
+                    f"Rewrite so the first sentence directly answers \u201c{worst['question']}\u201d, naming the subject, then add supporting detail below.",
+                    "Users and answer engines cannot extract a clear answer from this page, so it is unlikely to be surfaced as a direct answer.",
+                    "High" if worst["level"] == "Missing" else "Moderate",
+                    ["AEO", "SEO", "Semantic"]))
+        elif head and not defn and m.get("purpose") in ("Educate", "Explain", "Answer Questions") and m["word_count"] > 250:
+            add("AEO-Q1", u, {"topic": m.get("detected_primary_topic"), "intro_preview": (text or "")[:220],
+                              "no_definition": True}, m["importance"],
+                rec((text or "")[:220],
+                    f"The page discusses \u201c{m.get('detected_primary_topic')}\u201d but does not open with a concise definition of what it is.",
+                    f"Add a heading \u201cWhat is {m.get('detected_primary_topic')}?\u201d near the top, followed by a 40-70 word self-contained definition, then expand.",
+                    "Answer engines and readers arriving cold need a direct definition before the supporting detail; without it the page can't win the definitional answer.",
+                    "Moderate", ["AEO", "SEO", "Semantic"]))
+        elif m.get("question_count", 0) and m.get("answered_count", 0) < m["question_count"] * 0.5:
+            add("AEO-Q2", u, {"question_count": m["question_count"], "answered_count": m.get("answered_count", 0),
+                              "questions": m.get("questions", [])[:5]}, m["importance"],
+                rec("", f"{m['question_count'] - m.get('answered_count', 0)} question(s) on this page lack a clear answer directly beneath them.",
+                    "Add a concise, self-contained answer immediately under each question heading before expanding.",
+                    "Question headings without a direct answer beneath are poor candidates for answer-engine extraction.",
+                    "Moderate", ["AEO", "SEO"]))
+
+        # ===== Batch 3: GEO source-quality + sourceworthiness =====
+        if m.get("third_party_unsourced", 0) >= 2:
+            tp = [c for c in (m.get("claims") or []) if c["party"] == "third-party"][:3]
+            add("GEO-S1", u, {"unsourced_claims": tp, "count": m["third_party_unsourced"]}, m["importance"],
+                rec(tp[0]["text"] if tp else "",
+                    f"{m['third_party_unsourced']} statistic/market claim(s) appear without a nearby source.",
+                    "Add the original source next to each third-party statistic, or rephrase it as a first-party observation you can stand behind.",
+                    "AI systems and readers discount unattributed statistics; supported claims are more citable and trustworthy.",
+                    "Moderate", ["GEO", "Trust"], review="Business Input Required"))
+        if m["word_count"] > 300 and m.get("unique_value", 100) < 45:
+            add("GEO-S2", u, {"unique_value": m.get("unique_value"), "generic_ratio": m.get("generic_ratio"),
+                              "first_party_claims": m.get("first_party_claims", 0), "purpose": m.get("purpose")}, m["importance"],
+                rec("",
+                    "Page is mostly generic and lacks distinctive first-party information (data, examples, expertise).",
+                    "Add at least one genuinely unique element: an original example, operational detail, named expert insight, real numbers or a case observation.",
+                    f"For a '{m.get('purpose')}' page, generic content gives readers and generative engines no reason to prefer or cite it.",
+                    "Moderate", ["GEO", "Content", "Semantic"], review="Business Input Required"))
+        if p.get("_importance", 0) >= 40 and m.get("entities") and not m.get("entity_relationships"):
+            add("GEO-S3", u, {"entities": m["entities"][:5]}, m["importance"],
+                rec(", ".join(m["entities"][:3]),
+                    f"The page names {', '.join(m['entities'][:2])} but does not clearly explain what it is or how it relates to the topic.",
+                    f"Add a sentence connecting {m['entities'][0]} to this page's service/topic and location so the relationship is explicit.",
+                    "Clear entity relationships help search and AI systems understand and attribute your content.",
+                    "Moderate", ["GEO", "Semantic", "Schema"]))
 
         # ENTITY brand inconsistency (brand terms absent from important page title/body)
         if brand_terms and p.get("_importance", 0) >= 40:
@@ -460,6 +542,24 @@ async def analyze_intelligence(audit_id):
         "questions": list(dict.fromkeys(all_questions))[:20],
         "missing_areas": sorted({m for t in topic_ownership for m in t["missing_areas"]}),
     }
+
+    # ---- Batch 3: cross-page factual consistency (founding year) ----
+    year_re = re.compile(r"\b(?:since|founded|established|est\.?|inception|incorporated)\s+(?:in\s+)?((?:19|20)\d{2})", re.I)
+    found_years = {}
+    for u, m in page_meta.items():
+        for y in set(year_re.findall(m.get("text") or "")):
+            found_years.setdefault(y, []).append(u)
+    if len(found_years) > 1:
+        pages_ranked = sorted(found_years.items(), key=lambda x: -len(x[1]))
+        target = homepage["url"] if homepage else pages_ranked[0][1][0]
+        add("FACT-1", target,
+            {"fact": "Founding / established year", "conflicting_values": [
+                {"value": y, "pages": us[:3], "page_count": len(us)} for y, us in pages_ranked]},
+            60,
+            rec("", f"Different founding years appear across the site: {', '.join(sorted(found_years))}.",
+                "Confirm the correct year and make it consistent everywhere it is stated (and in schema).",
+                "Contradictory facts reduce trust and confuse both readers and AI systems building an entity profile.",
+                "Moderate", ["GEO", "Trust"], review="Business Input Required"))
 
     # ---- persist issues (Phase 4 categories only; keep Phase 3 issues intact) ----
     p4_cats = list(P4_WEIGHTS.keys())

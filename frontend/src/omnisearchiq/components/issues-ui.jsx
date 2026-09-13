@@ -54,6 +54,54 @@ export const IssueGroupTable = ({ groups, onOpen, showTab = true }) => {
 };
 
 // ---- Adaptive affected-pages table by rule family ----
+const REVIEW_C = {
+  "Safe to Implement": "bg-[#34E3A6]/12 text-[#34E3A6]",
+  "Review Recommended": "bg-amber-500/12 text-amber-400",
+  "Business Input Required": "bg-orange-500/12 text-orange-400",
+  "Developer Review": "bg-sky-500/12 text-sky-400",
+  "Subject Matter Expert Review": "bg-[#8B7DFF]/15 text-[#8B7DFF]",
+};
+
+const ContextualRecs = ({ group }) => {
+  const recs = (group.occurrences || [])
+    .filter((o) => o.evidence && o.evidence.recommendation)
+    .map((o) => ({ url: o.url, ...o.evidence.recommendation }))
+    .slice(0, 4);
+  if (!recs.length) return null;
+  return (
+    <Section icon={ListChecks} title="Contextual fixes (from your page evidence)">
+      <div className="space-y-3" data-testid="contextual-recs">
+        {recs.map((r, i) => (
+          <div key={i} className="rounded-xl border border-white/10 p-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs osq-muted truncate max-w-[70%]">{r.url}</span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/8">{r.confidence} confidence</span>
+                {r.review_state && <span className={`text-[10px] px-2 py-0.5 rounded-full ${REVIEW_C[r.review_state] || "bg-white/8"}`}>{r.review_state}</span>}
+              </div>
+            </div>
+            {r.current_text ? (
+              <p className="mt-2 text-xs osq-muted italic border-l-2 border-white/15 pl-3 line-clamp-2">"{r.current_text}"</p>
+            ) : null}
+            <div className="mt-2 space-y-1.5 text-sm">
+              <p><span className="text-rose-400 font-medium">Gap:</span> {r.detected_gap}</p>
+              <p><span className="text-[#34E3A6] font-medium">Do this:</span> {r.recommended_change}</p>
+              <p className="osq-muted text-xs"><span className="font-medium">Why:</span> {r.reason}</p>
+            </div>
+            {r.impact && r.impact.length ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {r.impact.map((im) => (
+                  <span key={im} className="text-[10px] px-2 py-0.5 rounded-full bg-[#34E3A6]/10 text-[#34E3A6]">Improves {im}</span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+};
+
 const AffectedPages = ({ group }) => {
   const rid = group.rule_id;
   const occ = group.occurrences || [];
@@ -172,6 +220,8 @@ export const IssueGroupDetail = ({ groupId, auditId, onClose }) => {
               ))}
             </ol>
           </Section>
+
+          <ContextualRecs group={g} />
 
           <Section title={`Affected pages (${g.affected_page_count})`}><AffectedPages group={g} /></Section>
 
