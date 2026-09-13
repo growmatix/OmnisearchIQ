@@ -1,0 +1,43 @@
+{
+  "summary": "Frontend-only terminology-cleanup verification for OmniSearchIQ Website Audit. Verified via code review + live UI as the non-admin user (Growmatix). Admin UI could NOT be tested live because admin login (algo.kundan@gmail.com / TestPass123) currently fails with 'Invalid email or password' at /api/osq/auth/login — appears to be a pre-existing credential/lockout issue unrelated to this string cleanup. All other checks pass.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "/api/osq/auth/login", "issue": "Admin account algo.kundan@gmail.com / TestPass123 returns 'Invalid email or password.' (curl reproduces). Blocks admin-scoped UI verification. Non-admin user_92156@example.com / TestPass123 works fine.", "priority": "HIGH"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "verification_matrix": {
+    "audit_engine_badge_in_header_removed": "PASS (code: no `audit-engine-badge` testid anywhere in /app/frontend/src/omnisearchiq/pages/WebsiteAudit.jsx; live DOM has no such element for the non-admin user's audit view either).",
+    "no_forbidden_terms_on_customer_tabs": "PASS on tabs Overview, Issues, SEO, Technical SEO, Content, AEO, GEO & AI, Internal Links, Schema. Pages & Crawl Details tabs matched the substring 'LLM' ONLY inside a crawled page title from the customer's own site ('B2B Site Architecture That Google and LLMs Understand - Growmatix Digital'). This is external user-generated content surfaced by the crawler, not a UI/internal-terminology leak — NOT flagged.",
+    "crawl_complete_banner_text": "PASS. Body contains exact string 'Crawl complete. OmniSearchIQ is analyzing your website and building your Search Intelligence.' and does NOT contain 'next analysis phase'.",
+    "non_admin_sidebar_hides_admin_tools": "PASS. As user_92156@example.com the sidebar shows only Dashboard, Website Audit, Content Strategy, Competitor Research, SEO Strategy, Progress, Reports. Neither 'Evidence Inspector' (a[href=/app/evidence]) nor 'Admin' (a[href=/admin]) is rendered.",
+    "admin_sidebar_shows_admin_tools": "NOT VERIFIED LIVE — admin login blocked. Code review of /app/frontend/src/omnisearchiq/components/AppShell.jsx (lines 59-70) confirms both NavLinks are gated behind `user?.role === 'admin'` and render conditionally, so an authenticated admin will see them. Needs live re-verification once admin creds are restored."
+  },
+  "code_review_notes": [
+    "WebsiteAudit.jsx: uses internal identifiers like `isV2`, `AuditOverviewV2` — these are code-only, never rendered as visible text. Fine.",
+    "AppShell.jsx line 60 has a `title` (HTML tooltip) 'V2 crawler evidence (admin/debug)' on the Evidence Inspector NavLink. It is only rendered when user.role==='admin', so no non-admin ever sees it. Not a customer leak.",
+    "api.js line 68 has a source-code comment `OmniSearchIQ V2 (crawler & evidence engine — facts only)`. Not user-visible.",
+    "EvidenceInspector.jsx references 'PageKnowledge'/'evidence engine' — admin-only page (route /app/evidence hidden from non-admin, verified in DOM). Not a customer leak.",
+    "AuditPage.jsx line 194 crawl-complete banner text matches the requested copy exactly."
+  ],
+  "test_report_links": [],
+  "action_items": [
+    "Restore/reset the admin account password (algo.kundan@gmail.com) so admin-scoped UI (audit header no-badge, admin sidebar links, V2 audit render) can be live-verified. Verify no brute-force lockout is in effect (auth playbook says 5-fail lockout).",
+    "Optional: re-run this iteration's admin path once creds are working to confirm the removed engine badge on the V2 audit header in the browser."
+  ],
+  "critical_code_review_comments": [
+    "String cleanup implementation looks correct and complete for the customer-facing Website Audit UI. Only remaining occurrences of forbidden terms in the codebase are (a) admin-only Evidence Inspector page, (b) code identifiers/comments/data-testid attribute values (e.g. 'v2-priority-card'), which are never rendered as visible text."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (frontend-only requested; admin login endpoint failure noted)", "frontend": "100% of customer-facing checks that could be executed; 1 admin check blocked by login"},
+  "seed_data_creation": "none",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Non-admin (user_92156@example.com / TestPass123) works and was used to verify no forbidden terms leak on customer-facing tabs, no audit-engine-badge, correct crawl banner text, and hidden admin sidebar. Admin (algo.kundan@gmail.com / TestPass123) login is currently rejected by /api/osq/auth/login — needs password restore before admin-scoped checks (header on V2 audit, admin sidebar links visible) can be re-run. The 'LLM' hits on Pages/Crawl Details tabs are inside a crawled external page title from the customer's own site and are NOT terminology leaks — do not flag.",
+  "rca of the issue": "Admin login blocker RCA (partial): /api/osq/auth/login returns 401 'Invalid email or password.' for algo.kundan@gmail.com + TestPass123. test_credentials.md claims this password was restored via reset. Possible causes: (a) 5-fail brute-force lockout window still active from prior attempts, (b) password was changed again after doc was written, (c) bcrypt/env expansion regression. Repro: `curl -X POST $REACT_APP_BACKEND_URL/api/osq/auth/login -H 'Content-Type: application/json' -d '{\"email\":\"algo.kundan@gmail.com\",\"password\":\"TestPass123\"}'` returns {\"detail\":\"Invalid email or password.\"}. Mitigation: re-issue a reset via /api/osq/auth/forgot-password (dev-redirect to growmatix@gmail.com) or seed the admin password directly, then retry."
+}

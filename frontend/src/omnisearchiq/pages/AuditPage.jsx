@@ -191,7 +191,7 @@ const AuditPage = () => {
         <>
           <div className="rounded-2xl p-4 mb-6 border border-[#34E3A6]/30 bg-[#34E3A6]/[0.06] text-sm flex items-center gap-2" data-testid="crawl-complete-note">
             <CheckCircle2 className="h-5 w-5 text-[#34E3A6]" />
-            <span>Crawl completed successfully. Search Intelligence scoring and issue analysis will be enabled by the next analysis phase.</span>
+            <span>Crawl complete. OmniSearchIQ is analyzing your website and building your Search Intelligence.</span>
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
@@ -267,7 +267,7 @@ const AuditPage = () => {
 
       {!job && !isActive && pages.length === 0 && (
         <EmptyState icon={Search} title="No crawl yet"
-          description="Start a crawl to discover and analyze your website's pages. Scores and issues arrive in the next phase — this step verifies exactly what was crawled." />
+          description="Start a crawl to discover and analyze your website's pages. Your Search Presence Score and findings appear here once analysis completes." />
       )}
     </div>
   );

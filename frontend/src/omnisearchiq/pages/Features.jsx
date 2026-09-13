@@ -428,7 +428,7 @@ export const CompetitorResearch = () => {
         subtitle="Compare your website with competitors" />
       <div className="rounded-xl p-3 mb-4 border border-white/10 bg-white/[0.03] text-xs osq-muted flex items-start gap-2">
         <Info className="h-4 w-4 mt-0.5 shrink-0 text-[#22D3EE]" />
-        V1 compares crawlable public website content, topic coverage and structure only. It never uses competitor analytics, traffic estimates, rankings, backlinks or search volumes.
+        OmniSearchIQ compares crawlable public website content, topic coverage and structure only. It never uses competitor analytics, traffic estimates, rankings, backlinks or search volumes.
       </div>
       <SubNav tabs={TABS} active={tab} onChange={setTab} />
       <FutureState title={`${tab} will appear here`}
