@@ -44,6 +44,13 @@ Build **OmniSearchIQ**, a deterministic Search Intelligence SaaS, inside the Gro
 - Deep Contextual Audit plan (Batches 1-5) COMPLETE. Deferred/light (honest): entity-relationship edges basic; SERP-format opportunities and deterministic content briefs not built; FACT-1 limited to founding-year; TPL-1/GEO-S2 fire only when evidence is strong.
 - **Batch 5:** quality-aware lifecycle ("Improved"), re-audit quality diffing, per-issue evidence panel, audit-quality-score, negative/positive tests, DEEP CONTEXTUAL AUDIT REPORT.
 
+## Phase 5.2 — SERP Appearance Opportunities + Content Briefs (DONE, verified 2026-06)
+- Backend `strategy.py`: deterministic `serp_opportunities` (per top page, format-eligibility hints: Definition block / Ordered steps / Comparison table / Concise Q&A / Structured data, derived from page purpose + missing structures) with honest `serp_note` (no ranking/snippet/AI-citation guarantees); deterministic Content Briefs at `pages_to_create[].brief` (working_title, recommended_h1, recommended_h2s, questions_to_answer, entities_to_explain, intent/journey, internal_links_in/out, schema_opportunity, cta_objective, review_state). No LLM.
+- Frontend `ContentStrategyPage.jsx`: new "Search Appearance" tab (`SerpOps`) + "Content briefs (ready to hand off)" section in Content Plan tab (`Briefs`, expandable).
+- **Bug fixed (user could not see the new tab/briefs):** `isFresh()` now also requires `Array.isArray(serp_opportunities)`, so pre-5.2 strategies (had clusters+content_plan but lacked serp_opportunities) auto-regenerate on load instead of rendering empty.
+- Verified: Nukleus 39 serp opps + 4 briefs; Growmatix 15 serp opps + 8 briefs. testing_agent iteration_5.json: backend 2/2 pytest, frontend 100%, no blocking bugs.
+- Known non-blocking (deferred per user): Growmatix Content Strategy > Overview "strong/weak" count sentence is out of sync with the cluster chips rendered below it (classifier threshold). Skipped by user choice.
+
 ## Prior Backlog
 - P0: Re-Audit / Fix-Verification / Progress UI (Progress screen still coming-soon; lifecycle statuses computed).
 - P1: Competitor Intelligence (coming-soon). P1: Exports/Reporting PDF/CSV (coming-soon).

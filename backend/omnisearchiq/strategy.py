@@ -325,8 +325,50 @@ async def generate_content_strategy(audit_id):
     if not weak and len(_sc) > len(strong):
         weak = [t["topic"] for t in reversed(_sc) if t["topic"] not in strong][:3]
     to_improve = [e for e in existing if e["recommended_action"] in ("Improve", "Expand", "Refresh")][:20]
-    to_create = [{"suggested_topic": t["topic"], "reason": "Under-covered topic cluster", "content_type": "Supporting article",
-                  "priority": "Strategic Expansion"} for t in ownership if t["coverage_score"] < 60][:10]
+
+    def _brief(topic, cluster_name, pages):
+        cl = [t for t in ownership if t["topic"] == cluster_name]
+        subs = (cl[0].get("supporting_topics") if cl else []) or []
+        dest = next((u for u in pages if (primary.get(u) or {}).get("content_type") in ("Service", "Service + Location", "Product")), None)
+        ents = list({e for u in pages[:5] for e in ((primary.get(u) or {}).get("entities") or [])})[:8]
+        return {
+            "working_title": f"{topic}: A Complete Guide",
+            "primary_topic": topic, "secondary_topics": subs[:5],
+            "audience_intent": "Informational \u2192 Commercial", "journey_stage": "Education \u2192 Evaluation",
+            "recommended_h1": topic,
+            "recommended_h2s": [f"What is {topic}?", f"Benefits of {topic}", f"Who is {topic} for?",
+                                f"How {topic} works", f"{topic} vs alternatives", "FAQs"],
+            "questions_to_answer": [f"What is {topic}?", f"How much does {topic} cost?", f"Who is {topic} for?"],
+            "entities_to_explain": ents,
+            "internal_links_in": [u for u in pages[:3]],
+            "internal_links_out": [dest] if dest else [],
+            "schema_opportunity": "FAQPage + Article" ,
+            "cta_objective": "Drive enquiry to the relevant service page",
+            "review_state": "Business Input Required",
+        }
+    to_create = [{"suggested_topic": t["topic"], "reason": "Under-covered topic cluster",
+                  "content_type": "Supporting article", "priority": "Strategic Expansion",
+                  "brief": _brief(t["topic"], t["topic"], t["relevant_pages"])}
+                 for t in ownership if t["coverage_score"] < 60][:10]
+
+    # ---- SERP / Search-Appearance eligibility hints (honest language) ----
+    serp_ops = []
+    for u, m in sorted(primary.items(), key=lambda x: -(x[1].get("importance", 0)))[:40]:
+        hints = []
+        pt2 = m.get("content_type")
+        if m.get("purpose") in ("Educate", "Explain", "Answer Questions") and not m.get("answers"):
+            hints.append(("Definition block", f"Add a concise ~40-70 word definition of \u201c{m.get('detected_primary_topic')}\u201d under a clear heading."))
+        if pt2 in ("Guide",) and not m.get("lists"):
+            hints.append(("Ordered steps", "Break the process into a numbered step list."))
+        if pt2 == "Comparison" and not m.get("tables"):
+            hints.append(("Comparison table", "Present the options side-by-side in a table with clear criteria."))
+        if (m.get("question_count", 0) or 0) == 0 and m.get("importance", 0) >= 40:
+            hints.append(("Concise Q&A", "Add 2-3 real questions with direct answers beneath each."))
+        if pt2 in ("Service", "Service + Location", "Product") and "structured_data" in url_cats.get(u, set()):
+            hints.append(("Structured data", "Add schema that matches the visible content (e.g. Service/LocalBusiness/Product)."))
+        if hints:
+            serp_ops.append({"url": u, "page_type": pt2, "primary_topic": m.get("detected_primary_topic"),
+                             "hints": [{"format": h, "action": a} for h, a in hints[:4]]})
 
     # keyword themes (own content only)
     kw = Counter()
@@ -350,6 +392,8 @@ async def generate_content_strategy(audit_id):
         "topic_opportunities": topic_opps,
         "pages_to_improve": to_improve,
         "pages_to_create": to_create,
+        "serp_opportunities": serp_ops,
+        "serp_note": "These are content-format opportunities that may improve eligibility for richer search presentation and answer extraction. They do not guarantee rankings, featured snippets or AI citations.",
         "question_opportunities": questions,
         "existing_content": existing,
         "keyword_intelligence": {"note": "Derived from your own content — no external volume/difficulty/CPC.",

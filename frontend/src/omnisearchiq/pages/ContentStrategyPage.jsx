@@ -7,7 +7,7 @@ import { OsqLoader, AnalysisPrompt } from "../components/audit-ui";
 import { useLatestAudit } from "../lib/useOsq";
 import { api } from "../lib/api";
 
-const TABS = ["Overview", "Content Gaps", "Topic Map", "Topic Opportunities", "Question Opportunities", "Existing Content", "Content Plan"];
+const TABS = ["Overview", "Content Gaps", "Topic Map", "Topic Opportunities", "Question Opportunities", "Search Appearance", "Existing Content", "Content Plan"];
 const PRIO = { "Critical Content Fix": "text-rose-400", "High Priority": "text-orange-400", "Strategic Expansion": "text-[#8B7DFF]", "Quick Win": "text-[#34E3A6]", "Supporting Opportunity": "text-sky-400", "Maintenance": "osq-muted" };
 const Badge = ({ children, cls }) => <span className={`text-[11px] px-2 py-0.5 rounded-full bg-white/6 ${cls || ""}`}>{children}</span>;
 const Card = ({ children, testid }) => <div className="osq-card rounded-xl p-4" data-testid={testid}>{children}</div>;
@@ -23,7 +23,7 @@ export const ContentStrategyPage = () => {
   // Only accept strategies produced by the current engine (new schema has
   // `clusters` + `content_plan`). Older embedded strategies are treated as
   // stale so we regenerate instead of showing outdated data.
-  const isFresh = (s) => s && Array.isArray(s.clusters) && !!s.content_plan;
+  const isFresh = (s) => s && Array.isArray(s.clusters) && !!s.content_plan && Array.isArray(s.serp_opportunities);
 
   useEffect(() => {
     const s = audit?.content_strategy;
@@ -81,6 +81,7 @@ export const ContentStrategyPage = () => {
           {tab === "Topic Map" && <TopicMap cs={cs} />}
           {tab === "Topic Opportunities" && <TopicOpps cs={cs} />}
           {tab === "Question Opportunities" && <Questions cs={cs} />}
+          {tab === "Search Appearance" && <SerpOps cs={cs} />}
           {tab === "Existing Content" && <Existing cs={cs} />}
           {tab === "Content Plan" && <Plan cs={cs} />}
         </>
@@ -210,6 +211,61 @@ const Existing = ({ cs }) => {
   );
 };
 
+const SerpOps = ({ cs }) => (
+  <div className="space-y-3" data-testid="search-appearance">
+    <p className="osq-muted text-sm flex items-center gap-2"><Sparkles className="h-4 w-4 text-[#34E3A6]" /> {cs.serp_note}</p>
+    {(cs.serp_opportunities || []).length === 0 && <Card><p className="osq-muted text-sm">No high-confidence search-appearance opportunities found on your top pages.</p></Card>}
+    {(cs.serp_opportunities || []).map((s, i) => (
+      <Card key={i}>
+        <div className="flex items-start justify-between gap-3">
+          <div><p className="font-medium text-sm">{s.primary_topic}</p><p className="osq-muted text-xs truncate max-w-[420px]">{s.url}</p></div>
+          <Badge>{s.page_type}</Badge>
+        </div>
+        <div className="mt-2 space-y-1.5">
+          {s.hints.map((h, j) => (
+            <div key={j} className="text-sm flex gap-2"><Badge cls="text-[#34E3A6] shrink-0">{h.format}</Badge><span className="osq-muted">{h.action} <span className="opacity-70">— may improve eligibility.</span></span></div>
+          ))}
+        </div>
+      </Card>
+    ))}
+  </div>
+);
+
+const Briefs = ({ cs }) => {
+  const [open, setOpen] = useState(null);
+  const items = (cs.pages_to_create || []).filter((x) => x.brief);
+  if (!items.length) return null;
+  return (
+    <Card>
+      <p className="font-semibold flex items-center gap-2 mb-2"><Sparkles className="h-4 w-4 text-[#8B7DFF]" /> Content briefs (ready to hand off)</p>
+      <div className="space-y-2" data-testid="content-briefs">
+        {items.map((it, i) => {
+          const b = it.brief;
+          return (
+            <div key={i} className="rounded-lg border border-white/8">
+              <button onClick={() => setOpen(open === i ? null : i)} data-testid="brief-toggle" className="w-full flex items-center justify-between gap-2 p-3 text-left">
+                <span className="text-sm font-medium">{b.working_title}</span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-orange-500/12 text-orange-400 shrink-0">{b.review_state}</span>
+              </button>
+              {open === i && (
+                <div className="px-3 pb-3 text-xs space-y-1.5 osq-muted">
+                  <p><b className="text-white">Recommended H1:</b> {b.recommended_h1}</p>
+                  <p><b className="text-white">H2 outline:</b> {(b.recommended_h2s || []).join(" · ")}</p>
+                  <p><b className="text-white">Questions to answer:</b> {(b.questions_to_answer || []).join(" · ")}</p>
+                  {b.entities_to_explain?.length > 0 && <p><b className="text-white">Entities to explain:</b> {b.entities_to_explain.join(", ")}</p>}
+                  <p><b className="text-white">Intent / journey:</b> {b.audience_intent} · {b.journey_stage}</p>
+                  <p><b className="text-white">Internal links out:</b> {(b.internal_links_out || []).join(", ") || "—"}</p>
+                  <p><b className="text-white">Schema:</b> {b.schema_opportunity} · <b className="text-white">CTA:</b> {b.cta_objective}</p>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+};
+
 const Plan = ({ cs }) => {
   const p = cs.content_plan || {};
   const Col = ({ title, items, icon: I }) => (
@@ -228,6 +284,7 @@ const Plan = ({ cs }) => {
         <Col title="Questions to answer" items={p.questions_to_answer} icon={HelpCircle} />
         <Col title="Top priorities" items={p.top_priorities} icon={Map} />
       </div>
+      <Briefs cs={cs} />
     </div>
   );
 };
