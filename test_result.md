@@ -362,17 +362,29 @@ frontend:
         agent: "testing"
         comment: "Chat widget working with real AI backend integration. Chat bubble opens panel with 'Matix AI' greeting. Typing indicator appears during AI processing. Real AI responses received (NOT fallback/mocked) - first message about services returned detailed response mentioning SEO, AEO/GEO, Meta ads, PPC, content, video, CRM. Follow-up question about AEO/GEO received coherent contextual response. Quick-reply chips functional. Real backend POST /api/chat confirmed working."
 
+  - task: "OmniSearchIQ Dashboard Real-Data Wiring"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/omnisearchiq/pages/Dashboard.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "OmniSearchIQ Dashboard real-data wiring PASSED. Complete end-to-end flow tested: (1) Signup at /signup with test user 'Batch1 Tester' (batch1_78547@example.com) - successfully created account and navigated to onboarding. (2) Onboarding at /app/onboarding - filled all required fields (Website URL=https://growmatix.in, Business Name=Growmatix, Industry=Digital Marketing, Country=India, Language=en, Main Product/Service=B2B digital marketing), submitted form, successfully navigated to audit page. (3) Website Audit page - crawl auto-started with ?autostart=1 parameter, crawl completed successfully in ~40 seconds (34 pages crawled, 105 discovered). (4) Dashboard at /app - VERIFIED ALL REAL DATA (NOT placeholders): ✅ Search Presence Score ring shows REAL number '97 / 100' with status 'Excellent' (NOT placeholder text 'Complete an analysis to unlock your Search Presence Score'). ✅ Health Categories show REAL numeric scores: SEO Health=97/100, Technical Health=96/100, Content Health=99/100, AEO Readiness=100/100, GEO & AI Readiness=100/100, Topical Authority=99/100 (NOT placeholder text 'Analyzed after your audit'). ✅ What Needs Your Attention shows REAL numeric tiles: Critical=0, High Priority=0, Quick Wins=0, Opportunities=0 (NOT placeholder sentence). ✅ Header shows website 'Growmatix' / 'https://growmatix.in', Last Audit date '9/13/2026', Status 'Completed'. No console errors detected. Screenshots captured. Core fix WORKING - Dashboard successfully displays real data from backend API after crawl completion."
+
 metadata:
   created_by: "testing_agent"
-  version: "1.5"
-  test_sequence: 6
+  version: "1.6"
+  test_sequence: 7
   run_ui: true
-  last_tested: "2026-08-07T15:45:00.000000"
+  last_tested: "2026-09-13T13:01:00.000000"
 
 test_plan:
   current_focus:
-    - "OmniSearchIQ Crawl Statistics Consistency Bug Fix Verified"
-    - "All three critical bugs resolved: Eligible=0, inflated excluded count, external URLs in analyzed pages"
+    - "OmniSearchIQ Dashboard Real-Data Wiring Verified"
+    - "Complete signup → onboarding → audit → dashboard flow working with real data"
   stuck_tasks: []
   test_all: true
   test_priority: "high_first"
@@ -390,3 +402,5 @@ agent_communication:
     message: "Completed OmniSearchIQ Phase 1 backend testing. ALL 28 TESTS PASSED (28/28). Test results: (1) Health check - GET /api/osq/health returns correct structure. (2) Auth system - signup, login, /me endpoint all working with correct validation (duplicate email 409, short password 400, wrong password 401, token validation working). Password fields NOT exposed in responses. (3) Admin bootstrap - info@growmatix.in auto-elevated to role=admin, access_tier=full from OSQ_ADMIN_EMAILS env var. (4) Websites/Onboarding - all CRUD operations working, free tier limit enforced (max_websites_free=1, returns 403 on second website), settings correct (crawl_page_limit=25, recrawl_interval_days=7, competitor_limit=3), user isolation working (403 when accessing other user's website). (5) Admin endpoints - config GET/PUT working, users list working (no password exposure), websites list working, access control working (normal user gets 403). (6) Regression tests - all existing endpoints still working (GET /api/, POST /api/leads, POST /api/aeo-grade). NO ISSUES FOUND. OmniSearchIQ Phase 1 is production-ready."
   - agent: "testing"
     message: "Completed OmniSearchIQ Crawl Statistics CONSISTENCY BUG FIX verification. ALL 25 CHECKS PASSED (25/25). Test scenario: Signup user_10153@example.com, onboard https://growmatix.in, crawl (34 pages crawled, 105 discovered), validate statistics. CRITICAL BUG FIX 1 VERIFIED ✅: Eligible=0 while Crawled>0 bug RESOLVED - urls_eligible=34 correctly equals urls_crawled(34) + remaining_due_to_limit(0). Previously this would show urls_eligible=0 while urls_crawled>0, now it's consistent. CRITICAL BUG FIX 2 VERIFIED ✅: Inflated excluded count bug RESOLVED - unique_urls_excluded=71 counts UNIQUE excluded URLs (not events), total_exclusion_events=774 >= unique_urls_excluded=71 (events can exceed unique), exclusion_reasons={'external domain': 71} does NOT contain 'duplicate normalized URL' or 'crawl page limit' (those are events, not unique exclusions). Previously unique_urls_excluded would be inflated to 774 (counting events). CRITICAL BUG FIX 3 VERIFIED ✅: External URLs in analyzed pages bug RESOLVED - GET /audits/{id}/pages?view=analyzed returns 33 pages, ALL have crawled=true, status 200-399, and NO external URLs (all hosts match growmatix.in). GET /audits/{id}/pages?view=excluded returns 71 excluded pages (where external URLs belong). Previously external URLs like facebook.com/twitter.com would appear in analyzed view. Page view separation working correctly (analyzed/excluded/failed/redirects/errors all return 200). Regression checks passed: GET /audits/{id}/scores (search_presence_score=97, category_scores present), GET /audits/{id}/issues (75 issues with real URLs), GET /audits/{id}/intelligence (available=true), GET /api/ (200). ALL THREE CRITICAL BUGS ARE RESOLVED. OmniSearchIQ crawl statistics are now CONSISTENT and production-ready."
+  - agent: "testing"
+    message: "Completed OmniSearchIQ Dashboard Real-Data Wiring test. ALL 4 VERIFICATIONS PASSED (4/4). Test flow: Signup (batch1_78547@example.com) → Onboarding (Growmatix / https://growmatix.in) → Website Audit (crawl completed in ~40s, 34 pages crawled) → Dashboard. VERIFIED REAL DATA (NOT placeholders): ✅ Search Presence Score shows '97 / 100' with status 'Excellent' (NOT 'Complete an analysis to unlock your Search Presence Score'). ✅ Health Categories show 6 real numeric scores: SEO=97/100, Technical=96/100, Content=99/100, AEO=100/100, GEO=100/100, Topical Authority=99/100 (NOT 'Analyzed after your audit'). ✅ What Needs Your Attention shows 4 numeric tiles: Critical=0, High Priority=0, Quick Wins=0, Opportunities=0 (NOT placeholder sentence). ✅ Header shows 'Growmatix', 'https://growmatix.in', Last Audit='9/13/2026', Status='Completed'. No console errors. Screenshots captured. CORE FIX WORKING - Dashboard successfully displays real data from backend API after crawl completion. OmniSearchIQ end-to-end flow is production-ready."

@@ -410,6 +410,24 @@ async def get_todays_focus(audit_id: str, user=Depends(get_current_user)):
     return {"todays_focus": _focus(issues)}
 
 
+@router.post("/audits/{audit_id}/reanalyze")
+async def reanalyze_audit(audit_id: str, user=Depends(get_current_user)):
+    """Re-run Phase 3-5 analysis on an already-crawled audit (no recrawl)."""
+    db = get_db()
+    audit = await _owned_audit(audit_id, user)
+    pages = await db.osq_audit_pages.count_documents({"audit_id": audit_id, "crawled": True})
+    if pages == 0:
+        raise HTTPException(status_code=409, detail="This audit has no stored crawled pages to analyze.")
+    from .analysis import analyze_audit as _aa
+    from .intelligence import analyze_intelligence as _ai
+    await _aa(audit_id)
+    await _ai(audit_id)
+    fresh = await db.osq_audits.find_one({"id": audit_id})
+    return {"status": "reanalyzed", "audit_id": audit_id,
+            "analysis": (fresh or {}).get("analysis"),
+            "intelligence_available": bool((fresh or {}).get("intelligence"))}
+
+
 
 # ---------------- Phase 4: Intelligence output + Target Topic override ----------------
 from pydantic import BaseModel as _TTBase

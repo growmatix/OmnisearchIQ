@@ -44,6 +44,18 @@ export const api = {
   getAudit: (auditId) => client.get(`/audits/${auditId}`).then((r) => r.data),
   listAuditPages: (auditId) => client.get(`/audits/${auditId}/pages`).then((r) => r.data),
   getPage: (pageId) => client.get(`/pages/${pageId}`).then((r) => r.data),
+  getAuditScores: (auditId) => client.get(`/audits/${auditId}/scores`).then((r) => r.data),
+  listAuditIssues: (auditId, params) => client.get(`/audits/${auditId}/issues`, { params }).then((r) => r.data),
+  getIntelligence: (auditId) => client.get(`/audits/${auditId}/intelligence`).then((r) => r.data),
+  todaysFocus: (auditId) => client.get(`/audits/${auditId}/todays-focus`).then((r) => r.data),
+  reanalyze: (auditId) => client.post(`/audits/${auditId}/reanalyze`).then((r) => r.data),
+  // phase 5 — strategy
+  getSeoStrategy: (auditId) => client.get(`/audits/${auditId}/seo-strategy`).then((r) => r.data),
+  genSeoStrategy: (auditId) => client.post(`/audits/${auditId}/seo-strategy`).then((r) => r.data),
+  getContentStrategy: (auditId) => client.get(`/audits/${auditId}/content-strategy`).then((r) => r.data),
+  genContentStrategy: (auditId) => client.post(`/audits/${auditId}/content-strategy`).then((r) => r.data),
+  setTargetTopic: (websiteId, topic) => client.put(`/websites/${websiteId}/target-topic`, { target_topic: topic }).then((r) => r.data),
+  ignoreIssue: (issueId) => client.post(`/issues/${issueId}/ignore`).then((r) => r.data),
 };
 
 export default client;

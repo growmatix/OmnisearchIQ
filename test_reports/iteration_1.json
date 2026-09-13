@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only testing of OmniSearchIQ Batch 2 & 3 UI integration (Dashboard severity fix, Website Audit tabs, SEO Strategy, Content Strategy). All primary flows work with real backend data. Dashboard shows SP=97 and non-zero severity counts (4 High, 30 Medium) — casing bug is fixed. Website Audit Overview renders ScoreDonut(97/33 pages/76 findings), Why-this-score with holding-you-back/working-well, What-Needs-Your-Attention 4 cards, 13 Health Category ScoreBars and Fix-These-First with real URLs. Clicking a needs-attention card switches to Issues tab. Issues tab shows 7 category accordions, 76 rows total, severity filter chips work (High filter -> 4 rows matching backend), issue rows expand to show URL/evidence/verification, Ignore button works and removes the issue (76 -> 75). Pages tab shows 33 rows, search filters (blog -> 22), row click opens detail-drawer with topic/meta/issues, drawer-close works. Crawl Details renders (105 URLs discovered, 34 crawled, 33 HTML pages). SEO Strategy Generate flow works and Strategy Overview / Today's Priorities / 90-Day Roadmap all render real audit-derived items. Content Strategy Generate flow works; all 6 tabs (Overview, Content Gaps, Topic Map, Topic Opportunities, Question Opportunities, Existing Content) exist and Existing Content lists real pages with primary topics.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "IssuesView / show-resolved-toggle", "issue": "Toggling 'Show fixed / ignored' does not reveal previously-ignored issues. Row count stayed 76 both before and after toggling. Per task description, the account already has one 'ignored' issue so enabling the toggle should show >=77 (or at least +1). Toggle currently has no visible effect on the list.", "selector": "[data-testid=show-resolved-toggle]", "priority": "MEDIUM"},
+      {"component": "Dashboard / Today's Priorities panel", "issue": "The right-hand 'Today's Priorities' card on the Dashboard still shows placeholder copy ('Your 3-5 highest-impact actions, drawn from real audit findings, will be listed here once analysis is available.') even though the audit is fully analyzed and backend /todays-focus returns items (they render correctly on the SEO Strategy Today's Priorities tab). Dashboard is not wiring the same data.", "selector": "Dashboard 'Today\u2019s Priorities' section", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix IssuesView 'Show fixed / ignored' toggle so it actually fetches/includes ignored (and resolved) issues in the list (e.g. pass include_ignored/status=all to /issues or drop the client-side filter). Verify by toggling on -> the pre-existing ignored issue and the one ignored during this test should reappear with an 'Ignored' badge.",
+    "Wire Dashboard 'Today\u2019s Priorities' panel to the same /todays-focus data used on SEO Strategy Today's Priorities tab (currently it renders static placeholder text)."
+  ],
+  "critical_code_review_comments": [
+    "IssuesView show-resolved toggle appears to be a no-op UI control \u2014 verify the API call includes ignored issues or that the client-side filter branches on the toggle state.",
+    "Dashboard.jsx severity fix was verified for the count cards but the sibling 'Today\u2019s Priorities' panel still uses placeholder copy; ensure both consume the same normalized backend payload to avoid drift."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a", "frontend": "~90%"},
+  "test_credentials": "user_92156@example.com / TestPass123 (owns growmatix.in)",
+  "seed_data_creation": "Used existing account audit. During ignore test one active issue was marked ignored via /issues/{id}/ignore (76 active -> 75 active). Main agent may want to un-ignore for a clean state, but this now provides 2 ignored issues to validate the toggle fix.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Login works, /app/audit auto-selects the growmatix.in audit via useLatestAudit. Overview/Issues/Pages/Crawl Details all render. Ignore has already been invoked once during this run so there are now at least 2 ignored issues on this account \u2014 use that to verify the Show fixed/ignored toggle fix. SEO Strategy and Content Strategy are already generated and cached; if re-testing generation, click Regenerate.",
+  "rca of the issue": "show-resolved-toggle: the frontend likely renders only issues whose status is 'active' regardless of the toggle state, or fetches /issues without an include_ignored/status parameter. Fix by either (a) passing the toggle state to lib/api.js getIssues call, or (b) fetching all issues once and gating the client-side filter on the toggle. Dashboard 'Today\u2019s Priorities' placeholder: Dashboard.jsx is likely missing the useTodaysFocus/getTodaysFocus wiring that SEO Strategy Today's Priorities tab uses."
+}
