@@ -256,7 +256,8 @@ class AIError(RuntimeError):
     pass
 
 
-async def chat_json(system: str, user: str, schema: dict, schema_name: str = "result") -> dict:
+async def chat_json(system: str, user: str, schema: dict, schema_name: str = "result",
+                    max_tokens: int = None) -> dict:
     """Generic structured-output chat with bounded retry + model fallback.
 
     Returns the parsed JSON with a `_meta` key (provider/model/tokens/cost/etc.).
@@ -281,7 +282,7 @@ async def chat_json(system: str, user: str, schema: dict, schema_name: str = "re
     def _payload(model, repair=False):
         msgs = messages if not repair else messages + [
             {"role": "user", "content": "Previous reply was not valid JSON. Reply with ONE valid JSON object matching the schema only."}]
-        p = {"model": model, "temperature": 0, "max_tokens": MAX_AI_OUTPUT_TOKENS_PER_PAGE, "messages": msgs,
+        p = {"model": model, "temperature": 0, "max_tokens": max_tokens or MAX_AI_OUTPUT_TOKENS_PER_PAGE, "messages": msgs,
              "response_format": {"type": "json_schema", "json_schema": {"name": schema_name, "schema": schema, "strict": True}}}
         if "gpt-oss" in model:
             p["reasoning_effort"] = "medium"

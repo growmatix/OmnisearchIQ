@@ -26,6 +26,7 @@ import {
   ProgressView, ReportsView, AccountView,
 } from "./omnisearchiq/pages/Features";
 import ContentStrategyPage from "./omnisearchiq/pages/ContentStrategyPage";
+import ContentStrategyV2 from "./omnisearchiq/pages/ContentStrategyV2";
 import EvidenceInspector from "./omnisearchiq/pages/EvidenceInspector";
 
 const ScrollToTop = () => {
@@ -87,7 +88,8 @@ function App() {
                 <Route index element={<Dashboard />} />
                 <Route path="onboarding" element={<Onboarding />} />
                 <Route path="audit" element={<WebsiteAudit />} />
-                <Route path="content-strategy" element={<ContentStrategyPage />} />
+                <Route path="content-strategy" element={<ContentStrategyV2 />} />
+                <Route path="content-strategy-legacy" element={<ContentStrategyPage />} />
                 <Route path="competitors" element={<CompetitorResearch />} />
                 <Route path="seo-strategy" element={<SEOStrategy />} />
                 <Route path="progress" element={<ProgressView />} />

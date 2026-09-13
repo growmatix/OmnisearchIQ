@@ -76,6 +76,12 @@ export const api = {
   v2Scores: (auditId) => client.get(`/v2/audits/${auditId}/scores`).then((r) => r.data),
   v2SiteIntel: (auditId) => client.get(`/v2/audits/${auditId}/site-intelligence`).then((r) => r.data),
   v2PageScores: (auditId) => client.get(`/v2/audits/${auditId}/page-scores`).then((r) => r.data),
+  // V2 Content Strategy (Step 2A)
+  listContentStrategies: () => client.get("/v2/content-strategies").then((r) => r.data),
+  createContentStrategy: (data) => client.post("/v2/content-strategies", data).then((r) => r.data),
+  getContentStrategy: (id) => client.get(`/v2/content-strategies/${id}`).then((r) => r.data),
+  generateContentStrategy: (id, force = false) => client.post(`/v2/content-strategies/${id}/generate?force=${force}`).then((r) => r.data),
+  deleteContentStrategy: (id) => client.delete(`/v2/content-strategies/${id}`).then((r) => r.data),
 };
 
 export default client;

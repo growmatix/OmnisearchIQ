@@ -1172,6 +1172,102 @@ async def get_site_intelligence(audit_id: str, user=Depends(get_current_user)):
 
 # ---- Step 1D: Scoring + Prioritization (ZERO AI calls) ----
 from .v2 import scoring as _v2score
+# ---- Step 2A: Content Strategy Intelligence ----
+from .v2 import content_strategy as _v2cs
+from pydantic import BaseModel as _CSBase
+from typing import Optional as _Opt, List as _List, Dict as _Dict, Any as _Any
+
+
+class ContentStrategyCreate(_CSBase):
+    name: str
+    mode: str = "existing"           # existing | new | new_with_site
+    scope: str = "Entire Website"
+    business_context: _Dict[str, _Any] = {}
+    keywords_raw: _List[str] = []
+    audit_id: _Opt[str] = None
+
+
+async def _resolve_audit_for_user(user):
+    db = get_db()
+    ws = await db.osq_websites.find_one({"owner_id": user["id"]})
+    if not ws:
+        return None
+    a = await db.osq_audits.find_one({"website_id": ws["id"], "audit_engine_version": "2.0"},
+                                     sort=[("sequence", -1)])
+    return a["id"] if a else None
+
+
+@router.get("/v2/content-strategies")
+async def list_content_strategies(user=Depends(get_current_user)):
+    db = get_db()
+    docs = await db[_v2cs.COL_STRAT].find({"owner_id": user["id"]}).sort("updated_at", -1).to_list(100)
+    return [{"id": d["id"], "name": d["name"], "mode": d["mode"], "scope": d.get("scope"),
+             "status": d.get("status", "draft"), "updated_at": d.get("updated_at"),
+             "generated": bool(d.get("strategy"))} for d in docs]
+
+
+@router.post("/v2/content-strategies")
+async def create_content_strategy(body: ContentStrategyCreate, user=Depends(get_current_user)):
+    db = get_db()
+    audit_id = body.audit_id or (await _resolve_audit_for_user(user)
+                                 if body.mode in ("existing", "new_with_site") else None)
+    doc = {"id": new_id(), "owner_id": user["id"], "name": body.name.strip() or "Untitled strategy",
+           "mode": body.mode, "scope": body.scope, "business_context": body.business_context,
+           "keywords_raw": body.keywords_raw, "audit_id": audit_id, "status": "draft",
+           "strategy": None, "context_hash": None,
+           "created_at": now_iso(), "updated_at": now_iso()}
+    await db[_v2cs.COL_STRAT].insert_one(doc)
+    return {k: v for k, v in doc.items() if k != "_id"}
+
+
+async def _owned_strategy(sid, user):
+    db = get_db()
+    d = await db[_v2cs.COL_STRAT].find_one({"id": sid})
+    if not d:
+        raise HTTPException(status_code=404, detail="Strategy not found.")
+    if d["owner_id"] != user["id"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="No access to this strategy.")
+    return d
+
+
+@router.get("/v2/content-strategies/{sid}")
+async def get_content_strategy_v2(sid: str, user=Depends(get_current_user)):
+    d = await _owned_strategy(sid, user)
+    out = _clean(d)
+    if user.get("role") != "admin":
+        out.pop("_ai_meta", None)
+    return out
+
+
+@router.put("/v2/content-strategies/{sid}")
+async def update_content_strategy(sid: str, body: ContentStrategyCreate, user=Depends(get_current_user)):
+    db = get_db()
+    await _owned_strategy(sid, user)
+    upd = {"name": body.name.strip(), "mode": body.mode, "scope": body.scope,
+           "business_context": body.business_context, "keywords_raw": body.keywords_raw,
+           "updated_at": now_iso()}
+    if body.audit_id:
+        upd["audit_id"] = body.audit_id
+    await db[_v2cs.COL_STRAT].update_one({"id": sid}, {"$set": upd})
+    return _clean(await db[_v2cs.COL_STRAT].find_one({"id": sid}))
+
+
+@router.post("/v2/content-strategies/{sid}/generate")
+async def generate_content_strategy_v2(sid: str, force: bool = False, user=Depends(get_current_user)):
+    d = await _owned_strategy(sid, user)
+    try:
+        strategy, reused, calls = await _v2cs.generate(d, force=force)
+    except _v2ai.AIError as e:
+        raise HTTPException(status_code=503, detail=_friendly_ai_error(str(e), user.get("role") == "admin"))
+    return {"id": sid, "reused": reused, "ai_calls": calls, "strategy": strategy}
+
+
+@router.delete("/v2/content-strategies/{sid}")
+async def delete_content_strategy(sid: str, user=Depends(get_current_user)):
+    db = get_db()
+    await _owned_strategy(sid, user)
+    await db[_v2cs.COL_STRAT].delete_one({"id": sid})
+    return {"status": "deleted", "id": sid}
 
 
 @router.post("/v2/audits/{audit_id}/scores")
