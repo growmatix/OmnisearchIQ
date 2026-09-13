@@ -252,7 +252,8 @@ async def run_crawl(job, on_phase, on_progress):
                        per_host_delay=netsafe.CRAWLER_DELAY_MS / 1000.0)
 
     discovered = set()          # unique normalized URLs seen (any host)
-    excluded_reasons = Counter()
+    excluded_reasons = Counter()   # UNIQUE URL exclusions (customer-facing)
+    exclusion_events = Counter()   # ALL exclusion events incl. duplicates (advanced)
     stored_excluded = {"n": 0}
     counters = {"crawled": 0, "html": 0, "failed": 0, "max_depth": 0}
     root_norm = normalize_url(root)
@@ -261,6 +262,7 @@ async def run_crawl(job, on_phase, on_progress):
 
     async def record_excluded(url, reason, depth=0):
         excluded_reasons[reason] += 1
+        exclusion_events[reason] += 1
         if stored_excluded["n"] < MAX_EXCLUDED_STORE:
             stored_excluded["n"] += 1
             await db.osq_audit_pages.insert_one({
@@ -274,7 +276,7 @@ async def run_crawl(job, on_phase, on_progress):
         """Classify a newly discovered URL. Returns True if eligible to crawl."""
         n = normalize_url(url)
         if n in discovered:
-            excluded_reasons["duplicate normalized URL"] += 1
+            exclusion_events["duplicate normalized URL"] += 1
             return None
         discovered.add(n)
         p = urlparse(n)
@@ -390,17 +392,27 @@ async def run_crawl(job, on_phase, on_progress):
         # remaining eligible URLs not crawled because page limit was hit
         remaining = len(frontier)
         for (u, d) in list(frontier):
-            await record_excluded(u, "crawl page limit", d)
+            exclusion_events["crawl page limit"] += 1
+            if stored_excluded["n"] < MAX_EXCLUDED_STORE:
+                stored_excluded["n"] += 1
+                await db.osq_audit_pages.insert_one({
+                    "id": _nid(), "audit_id": audit_id, "website_id": job["website_id"],
+                    "owner_id": job["owner_id"], "url": u, "final_url": u, "depth": d,
+                    "status_code": None, "excluded": True, "crawled": False,
+                    "exclusion_reason": "crawl page limit", "limit_skipped": True,
+                    "fetched_at": _now()})
 
         await on_phase("processing")
-        excluded_total = sum(excluded_reasons.values())
-        eligible = max(0, len(discovered) - excluded_total - counters["failed"])
+        unique_excluded = sum(excluded_reasons.values())
+        eligible = counters["crawled"] + remaining
         stats = {
             "urls_discovered": len(discovered),
             "urls_eligible": eligible,
             "urls_crawled": counters["crawled"],
             "html_pages": counters["html"],
-            "urls_excluded": excluded_total,
+            "urls_excluded": unique_excluded,
+            "unique_urls_excluded": unique_excluded,
+            "total_exclusion_events": sum(exclusion_events.values()),
             "urls_failed": counters["failed"],
             "remaining_due_to_limit": remaining,
             "max_depth_reached": counters["max_depth"],

@@ -237,6 +237,9 @@ backend:
       - working: true
         agent: "testing"
         comment: "Phase 2.5 crawl + cap-fix validation PASSED. All checks passed: (1) POST /websites/{id}/crawl returns 200 with job_id and status='queued'. (2) Job polling working - observed phases: queued → reading_robots → reading_sitemap → crawling → completed. (3) Crawl completed successfully: 34 pages crawled, 105 pages discovered. (4) Audit statistics present: urls_discovered=105, urls_eligible=0, urls_crawled=34, html_pages=33, urls_excluded=774, urls_failed=0, remaining_due_to_limit=0, max_depth_reached=2, exclusion_reasons={'duplicate normalized URL': 703, 'external domain': 71}, robots_found=True, sitemap_found=True. (5) CRITICAL: OLD artificial caps REMOVED - page_limit=500 (technical_crawl_max), NOT 25. (6) Real crawl data confirmed - all pages reference real URLs from growmatix.in, NO fabricated data. Page fields verified: url, status_code, depth, title, word_count, internal_link_count, canonical, indexable, has_structured_data."
+      - working: true
+        agent: "testing"
+        comment: "CONSISTENCY BUG FIX VERIFIED (25/25 checks passed). Test crawl: 34 pages crawled, 105 discovered. Statistics: urls_discovered=105, urls_eligible=34, urls_crawled=34, html_pages=33, urls_excluded=71, unique_urls_excluded=71, total_exclusion_events=774, urls_failed=0, remaining_due_to_limit=0, max_depth_reached=2, exclusion_reasons={'external domain': 71}. BUG FIX 1 VERIFIED: Eligible=0 while Crawled>0 bug RESOLVED - urls_eligible=34 correctly equals urls_crawled(34) + remaining_due_to_limit(0). BUG FIX 2 VERIFIED: Inflated excluded count bug RESOLVED - unique_urls_excluded=71 counts UNIQUE URLs (not events), total_exclusion_events=774 >= unique_urls_excluded=71, exclusion_reasons does NOT contain 'duplicate normalized URL' or 'crawl page limit' (those are events, not unique exclusions). BUG FIX 3 VERIFIED: External URLs in analyzed pages bug RESOLVED - all 33 analyzed pages have crawled=true, status 200-399, and NO external URLs (all hosts match growmatix.in), 71 excluded pages correctly have excluded=true. Page view separation working correctly (analyzed/excluded/failed/redirects/errors). Regression checks passed: scores endpoint (search_presence_score=97), issues endpoint (75 issues with real URLs), intelligence endpoint (available=true), health endpoint (200). All three critical bugs are RESOLVED."
 
   - task: "OmniSearchIQ Phase 3 Rules + Scores"
     implemented: true
@@ -361,16 +364,15 @@ frontend:
 
 metadata:
   created_by: "testing_agent"
-  version: "1.4"
-  test_sequence: 5
+  version: "1.5"
+  test_sequence: 6
   run_ui: true
-  last_tested: "2026-08-07T14:30:00.000000"
+  last_tested: "2026-08-07T15:45:00.000000"
 
 test_plan:
   current_focus:
-    - "OmniSearchIQ Phases 2.5, 3, 4, 5 fully tested and verified"
-    - "Deterministic pipeline working correctly"
-    - "All 18 review request checks passed"
+    - "OmniSearchIQ Crawl Statistics Consistency Bug Fix Verified"
+    - "All three critical bugs resolved: Eligible=0, inflated excluded count, external URLs in analyzed pages"
   stuck_tasks: []
   test_all: true
   test_priority: "high_first"
@@ -386,3 +388,5 @@ agent_communication:
     message: "Completed AEO Grader endpoint testing. All 5 test scenarios passed (5/5). Test results: (1) POST /api/aeo-grade with valid request including email - returns 200 with all required fields (id, brand, overall_score 0-100, grade A/B/C/D/F, non-empty summary, breakdown array with 5 items, recommendations array, created_at). LLM integration WORKING - received real AI-generated assessments (Acme Analytics: 41/100 Grade D, NoEmail Co: 12/100 Grade F), NOT fallback. (2) Request without email - returns 200 with valid structure. (3) Invalid request with empty brand - correctly returns 400. (4) Lead capture side-effect verified - lead created with service='AEO Grader' and correct email when email provided. (5) Regression check passed - GET /api/ and POST /api/leads still working. No issues found. AEO Grader is production-ready."
   - agent: "testing"
     message: "Completed OmniSearchIQ Phase 1 backend testing. ALL 28 TESTS PASSED (28/28). Test results: (1) Health check - GET /api/osq/health returns correct structure. (2) Auth system - signup, login, /me endpoint all working with correct validation (duplicate email 409, short password 400, wrong password 401, token validation working). Password fields NOT exposed in responses. (3) Admin bootstrap - info@growmatix.in auto-elevated to role=admin, access_tier=full from OSQ_ADMIN_EMAILS env var. (4) Websites/Onboarding - all CRUD operations working, free tier limit enforced (max_websites_free=1, returns 403 on second website), settings correct (crawl_page_limit=25, recrawl_interval_days=7, competitor_limit=3), user isolation working (403 when accessing other user's website). (5) Admin endpoints - config GET/PUT working, users list working (no password exposure), websites list working, access control working (normal user gets 403). (6) Regression tests - all existing endpoints still working (GET /api/, POST /api/leads, POST /api/aeo-grade). NO ISSUES FOUND. OmniSearchIQ Phase 1 is production-ready."
+  - agent: "testing"
+    message: "Completed OmniSearchIQ Crawl Statistics CONSISTENCY BUG FIX verification. ALL 25 CHECKS PASSED (25/25). Test scenario: Signup user_10153@example.com, onboard https://growmatix.in, crawl (34 pages crawled, 105 discovered), validate statistics. CRITICAL BUG FIX 1 VERIFIED ✅: Eligible=0 while Crawled>0 bug RESOLVED - urls_eligible=34 correctly equals urls_crawled(34) + remaining_due_to_limit(0). Previously this would show urls_eligible=0 while urls_crawled>0, now it's consistent. CRITICAL BUG FIX 2 VERIFIED ✅: Inflated excluded count bug RESOLVED - unique_urls_excluded=71 counts UNIQUE excluded URLs (not events), total_exclusion_events=774 >= unique_urls_excluded=71 (events can exceed unique), exclusion_reasons={'external domain': 71} does NOT contain 'duplicate normalized URL' or 'crawl page limit' (those are events, not unique exclusions). Previously unique_urls_excluded would be inflated to 774 (counting events). CRITICAL BUG FIX 3 VERIFIED ✅: External URLs in analyzed pages bug RESOLVED - GET /audits/{id}/pages?view=analyzed returns 33 pages, ALL have crawled=true, status 200-399, and NO external URLs (all hosts match growmatix.in). GET /audits/{id}/pages?view=excluded returns 71 excluded pages (where external URLs belong). Previously external URLs like facebook.com/twitter.com would appear in analyzed view. Page view separation working correctly (analyzed/excluded/failed/redirects/errors all return 200). Regression checks passed: GET /audits/{id}/scores (search_presence_score=97, category_scores present), GET /audits/{id}/issues (75 issues with real URLs), GET /audits/{id}/intelligence (available=true), GET /api/ (200). ALL THREE CRITICAL BUGS ARE RESOLVED. OmniSearchIQ crawl statistics are now CONSISTENT and production-ready."

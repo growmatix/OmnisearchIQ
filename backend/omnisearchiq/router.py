@@ -324,10 +324,22 @@ async def get_audit(audit_id: str, user=Depends(get_current_user)):
 
 
 @router.get("/audits/{audit_id}/pages")
-async def list_audit_pages(audit_id: str, user=Depends(get_current_user), limit: int = 1000):
+async def list_audit_pages(audit_id: str, user=Depends(get_current_user), limit: int = 1000, view: str = "analyzed"):
     db = get_db()
     await _owned_audit(audit_id, user)
-    docs = await db.osq_audit_pages.find({"audit_id": audit_id}).sort("depth", 1).to_list(limit)
+    # view: analyzed | issues | healthy | redirects | errors | excluded | failed | all
+    q = {"audit_id": audit_id}
+    if view == "analyzed":
+        q.update({"crawled": True, "status_code": {"$gte": 200, "$lt": 400}})
+    elif view == "redirects":
+        q.update({"redirected": True})
+    elif view == "errors":
+        q.update({"crawled": True, "status_code": {"$gte": 400}})
+    elif view == "excluded":
+        q.update({"excluded": True})
+    elif view == "failed":
+        q.update({"failed": True})
+    docs = await db.osq_audit_pages.find(q).sort("depth", 1).to_list(limit)
     # return lean rows for the verification table (exclude any heavy fields)
     fields = ["id", "url", "final_url", "depth", "status_code", "error", "redirected",
               "content_type", "title", "meta_description", "canonical", "html_lang",
