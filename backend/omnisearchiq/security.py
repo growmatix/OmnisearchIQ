@@ -1,6 +1,8 @@
 """Auth utilities: password hashing (pbkdf2_sha256, pure-python), JWT tokens
 and FastAPI dependencies for the single shared user system.
 """
+import hashlib
+import secrets
 import jwt
 from datetime import datetime, timezone, timedelta
 from fastapi import Depends, HTTPException
@@ -21,6 +23,17 @@ def verify_password(pw: str, hashed: str) -> bool:
         return pbkdf2_sha256.verify(pw, hashed)
     except Exception:
         return False
+
+
+# ---- Password reset tokens (raw token only ever leaves in the email link) ----
+def generate_reset_token() -> tuple[str, str]:
+    """Return (raw_token, token_hash). Only the hash is persisted."""
+    raw = secrets.token_urlsafe(48)
+    return raw, hash_reset_token(raw)
+
+
+def hash_reset_token(raw: str) -> str:
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
 def create_token(user_id: str, email: str) -> str:

@@ -3,21 +3,26 @@
 All routes are mounted under /api/osq. Paid/feature access is enforced
 server-side. No crawling or score generation happens in Phase 1.
 """
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Request
 from typing import List
 import asyncio
 import logging
+import time
+from datetime import datetime, timezone, timedelta
 
-from .config import get_db, ADMIN_EMAILS, get_platform_config
+from .config import get_db, ADMIN_EMAILS, get_platform_config, APP_BASE_URL, RESET_TOKEN_EXPIRE_MINUTES
 from .security import (
     hash_password, verify_password, create_token,
     get_current_user, require_admin,
+    generate_reset_token, hash_reset_token,
 )
 from .models import (
     SignupRequest, LoginRequest, AuthResponse, PublicUser,
+    ForgotPasswordRequest, ResetPasswordRequest,
     WebsiteCreate, Website, WebsiteSettings, WebsiteUpdate,
     PlatformConfigUpdate, UserAdminUpdate, new_id, now_iso, Audit,
 )
+from .email import send_password_reset_email
 
 router = APIRouter(prefix="/api/osq", tags=["omnisearchiq"])
 
@@ -73,6 +78,103 @@ async def login(body: LoginRequest):
         raise HTTPException(status_code=401, detail="Invalid email or password.")
     token = create_token(user["id"], user["email"])
     return {"token": token, "user": _public_user(user)}
+
+
+# ---------------- Password reset (no account enumeration) ----------------
+COL_RESET = "osq_password_reset_tokens"
+_RESET_MSG = "If an account exists for this email address, we've sent password reset instructions."
+_RESET_INVALID = "This password reset link is invalid or has expired."
+
+# In-memory sliding-window rate limiting (single-process dev). Throttles actual
+# dispatch while the customer response stays generic — no enumeration.
+_RESET_RL: dict = {}
+_RL_EMAIL_MAX, _RL_EMAIL_WINDOW = 3, 900       # 3 per 15 min per email
+_RL_IP_MAX, _RL_IP_WINDOW = 12, 3600           # 12 per hour per IP
+
+
+def _rl_ok(key: str, max_n: int, window: int) -> bool:
+    now = time.time()
+    hits = [t for t in _RESET_RL.get(key, []) if now - t < window]
+    if len(hits) >= max_n:
+        _RESET_RL[key] = hits
+        return False
+    hits.append(now)
+    _RESET_RL[key] = hits
+    return True
+
+
+def _reset_allowed(email: str, ip: str) -> bool:
+    # evaluate both so each window is recorded; allow only if both pass
+    e_ok = _rl_ok(f"email:{email}", _RL_EMAIL_MAX, _RL_EMAIL_WINDOW)
+    ip_ok = _rl_ok(f"ip:{ip}", _RL_IP_MAX, _RL_IP_WINDOW)
+    return e_ok and ip_ok
+
+
+@router.post("/auth/forgot-password")
+async def forgot_password(body: ForgotPasswordRequest, request: Request):
+    """Always returns the same generic response (no account enumeration)."""
+    db = get_db()
+    email = body.email.lower().strip()
+    ip = request.client.host if request.client else "unknown"
+    if _reset_allowed(email, ip):
+        user = await db.osq_users.find_one({"email": email})
+        if user and APP_BASE_URL:
+            # supersede any prior active tokens for this user
+            await db[COL_RESET].update_many(
+                {"user_id": user["id"], "used": False},
+                {"$set": {"used": True, "superseded": True}})
+            raw, token_hash = generate_reset_token()
+            expires = datetime.now(timezone.utc) + timedelta(minutes=RESET_TOKEN_EXPIRE_MINUTES)
+            await db[COL_RESET].insert_one({
+                "id": new_id(), "user_id": user["id"], "token_hash": token_hash,
+                "created_at": now_iso(), "expires_at": expires.isoformat(),
+                "used": False, "used_at": None,
+            })
+            reset_url = f"{APP_BASE_URL}/reset-password?token={raw}"
+            await send_password_reset_email(email, reset_url, RESET_TOKEN_EXPIRE_MINUTES)
+    return {"message": _RESET_MSG}
+
+
+async def _valid_reset_doc(db, token: str):
+    if not token:
+        return None
+    doc = await db[COL_RESET].find_one({"token_hash": hash_reset_token(token)})
+    if not doc or doc.get("used"):
+        return None
+    try:
+        if datetime.fromisoformat(doc["expires_at"]) < datetime.now(timezone.utc):
+            return None
+    except Exception:
+        return None
+    return doc
+
+
+@router.get("/auth/reset-password/validate")
+async def validate_reset_token(token: str = ""):
+    db = get_db()
+    doc = await _valid_reset_doc(db, token)
+    return {"valid": bool(doc)}
+
+
+@router.post("/auth/reset-password")
+async def reset_password(body: ResetPasswordRequest):
+    db = get_db()
+    if not body.password or len(body.password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters.")
+    doc = await _valid_reset_doc(db, body.token)
+    if not doc:
+        raise HTTPException(status_code=400, detail=_RESET_INVALID)
+    user = await db.osq_users.find_one({"id": doc["user_id"]})
+    if not user:
+        raise HTTPException(status_code=400, detail=_RESET_INVALID)
+    await db.osq_users.update_one({"id": user["id"]},
+                                  {"$set": {"password": hash_password(body.password)}})
+    await db[COL_RESET].update_one({"id": doc["id"]},
+                                   {"$set": {"used": True, "used_at": now_iso()}})
+    # invalidate any other active tokens for this user
+    await db[COL_RESET].update_many({"user_id": user["id"], "used": False},
+                                    {"$set": {"used": True, "superseded": True}})
+    return {"status": "success", "message": "Password reset successfully."}
 
 
 @router.get("/auth/me", response_model=PublicUser)

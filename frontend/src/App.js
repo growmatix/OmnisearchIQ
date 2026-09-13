@@ -16,7 +16,7 @@ import { AuthProvider } from "./omnisearchiq/context/AuthContext";
 import { ThemeProvider } from "./omnisearchiq/context/ThemeContext";
 import ProtectedRoute from "./omnisearchiq/components/ProtectedRoute";
 import AppShell from "./omnisearchiq/components/AppShell";
-import { Login, Signup } from "./omnisearchiq/pages/Auth";
+import { Login, Signup, ForgotPassword, ResetPassword } from "./omnisearchiq/pages/Auth";
 import Onboarding from "./omnisearchiq/pages/Onboarding";
 import WebsiteAudit from "./omnisearchiq/pages/WebsiteAudit";
 import Dashboard from "./omnisearchiq/pages/Dashboard";
@@ -70,6 +70,8 @@ function App() {
               {/* OmniSearchIQ auth */}
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
 
               {/* OmniSearchIQ app shell (scoped theme root) */}
               <Route

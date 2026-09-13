@@ -1,8 +1,8 @@
-import React, { useState } from "react";
-import { Link, useNavigate, useLocation } from "react-router-dom";
-import { Sparkles, Loader2 } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Link, useNavigate, useLocation, useSearchParams } from "react-router-dom";
+import { Sparkles, Loader2, Eye, EyeOff, CheckCircle2, XCircle, MailCheck } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { getIntendedUrl } from "../lib/api";
+import { getIntendedUrl, api } from "../lib/api";
 
 const AuthLayout = ({ title, subtitle, children, footer }) => (
   <div className="min-h-screen flex items-center justify-center bg-[#060A16] p-4">
@@ -52,6 +52,9 @@ export const Login = () => {
           className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-500 focus:outline-none focus:border-[#34E3A6]/50" />
         <input data-testid="login-password-input" type="password" placeholder="Password" value={form.password} onChange={set("password")}
           className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-500 focus:outline-none focus:border-[#34E3A6]/50" />
+        <div className="flex justify-end -mt-1">
+          <Link to="/forgot-password" data-testid="forgot-password-link" className="text-xs text-slate-400 hover:text-[#34E3A6] transition-colors">Forgot password?</Link>
+        </div>
         {err && <p className="text-sm text-red-400">{err}</p>}
         <button data-testid="login-submit-button" type="submit" disabled={loading} className="btn-primary w-full justify-center disabled:opacity-70">
           {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Signing in…</> : "Sign in"}
@@ -93,6 +96,153 @@ export const Signup = () => {
         {err && <p className="text-sm text-red-400">{err}</p>}
         <button data-testid="register-submit-button" type="submit" disabled={loading} className="btn-primary w-full justify-center disabled:opacity-70">
           {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Creating…</> : "Create free account"}
+        </button>
+      </form>
+    </AuthLayout>
+  );
+};
+
+const INPUT_CLS = "w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-500 focus:outline-none focus:border-[#34E3A6]/50";
+
+export const ForgotPassword = () => {
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await api.forgotPassword(email);
+    } catch (_e) {
+      // Intentionally ignore errors — never reveal account existence or provider issues.
+    } finally {
+      setLoading(false);
+      setSent(true);
+    }
+  };
+
+  return (
+    <AuthLayout title="Forgot your password?"
+      subtitle="Enter the email address associated with your OmniSearchIQ account and we'll send you a secure link to reset your password."
+      footer={<><Link to="/login" className="text-[#34E3A6] font-medium">Back to Login</Link></>}>
+      {sent ? (
+        <div className="text-center space-y-4" data-testid="forgot-password-sent">
+          <MailCheck className="h-10 w-10 text-[#34E3A6] mx-auto" />
+          <p className="text-slate-300 text-sm">If an account exists for this email address, we've sent password reset instructions.</p>
+          <Link to="/login" className="btn-primary w-full justify-center" data-testid="forgot-back-to-login">Back to Login</Link>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          <input data-testid="forgot-email-input" type="email" required placeholder="Email address" value={email} onChange={(e) => setEmail(e.target.value)} className={INPUT_CLS} />
+          <button data-testid="forgot-submit-button" type="submit" disabled={loading || !email} className="btn-primary w-full justify-center disabled:opacity-70">
+            {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Sending…</> : "Send Reset Link"}
+          </button>
+        </form>
+      )}
+    </AuthLayout>
+  );
+};
+
+const PwReq = ({ ok, label }) => (
+  <li className={`flex items-center gap-1.5 ${ok ? "text-[#34E3A6]" : "text-slate-500"}`}>
+    {ok ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />} {label}
+  </li>
+);
+
+export const ResetPassword = () => {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const token = params.get("token") || "";
+  const [state, setState] = useState("validating"); // validating | invalid | form | success
+  const [pw, setPw] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [show, setShow] = useState(false);
+  const [err, setErr] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      if (!token) { setState("invalid"); return; }
+      try {
+        const r = await api.validateResetToken(token);
+        if (active) setState(r.valid ? "form" : "invalid");
+      } catch (_e) {
+        if (active) setState("invalid");
+      }
+    })();
+    return () => { active = false; };
+  }, [token]);
+
+  const lenOk = pw.length >= 6;
+  const matchOk = pw.length > 0 && pw === confirm;
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setErr("");
+    if (!lenOk) { setErr("Password must be at least 6 characters."); return; }
+    if (!matchOk) { setErr("Passwords do not match."); return; }
+    setLoading(true);
+    try {
+      await api.resetPassword(token, pw);
+      setState("success");
+    } catch (e2) {
+      const d = e2?.response?.data?.detail;
+      setErr(typeof d === "string" ? d : "This password reset link is invalid or has expired.");
+      if (e2?.response?.status === 400 && typeof d === "string" && d.toLowerCase().includes("invalid")) setState("invalid");
+    } finally { setLoading(false); }
+  };
+
+  if (state === "validating") {
+    return (
+      <AuthLayout title="Reset password" subtitle="Verifying your reset link…">
+        <div className="flex justify-center py-6" data-testid="reset-validating"><Loader2 className="h-6 w-6 animate-spin text-[#34E3A6]" /></div>
+      </AuthLayout>
+    );
+  }
+
+  if (state === "invalid") {
+    return (
+      <AuthLayout title="Reset link expired" subtitle="This password reset link is invalid or has expired."
+        footer={<><Link to="/login" className="text-[#34E3A6] font-medium">Back to Login</Link></>}>
+        <div className="text-center space-y-4" data-testid="reset-invalid">
+          <XCircle className="h-10 w-10 text-red-400 mx-auto" />
+          <Link to="/forgot-password" className="btn-primary w-full justify-center" data-testid="reset-request-new-link">Request a New Reset Link</Link>
+        </div>
+      </AuthLayout>
+    );
+  }
+
+  if (state === "success") {
+    return (
+      <AuthLayout title="All set" subtitle="Password reset successfully.">
+        <div className="text-center space-y-4" data-testid="reset-success">
+          <CheckCircle2 className="h-10 w-10 text-[#34E3A6] mx-auto" />
+          <button onClick={() => navigate("/login", { replace: true })} className="btn-primary w-full justify-center" data-testid="reset-continue-to-login">Continue to Login</button>
+        </div>
+      </AuthLayout>
+    );
+  }
+
+  return (
+    <AuthLayout title="Set a new password" subtitle="Choose a new password for your OmniSearchIQ account."
+      footer={<><Link to="/login" className="text-[#34E3A6] font-medium">Back to Login</Link></>}>
+      <form onSubmit={submit} className="space-y-4" data-testid="reset-form">
+        <div className="relative">
+          <input data-testid="reset-password-input" type={show ? "text" : "password"} placeholder="New password" value={pw} onChange={(e) => setPw(e.target.value)} className={INPUT_CLS} />
+          <button type="button" onClick={() => setShow((s) => !s)} data-testid="reset-toggle-visibility" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white">
+            {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        </div>
+        <input data-testid="reset-confirm-input" type={show ? "text" : "password"} placeholder="Confirm new password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={INPUT_CLS} />
+        <ul className="text-xs space-y-1" data-testid="reset-requirements">
+          <PwReq ok={lenOk} label="At least 6 characters" />
+          <PwReq ok={matchOk} label="Passwords match" />
+        </ul>
+        {err && <p className="text-sm text-red-400" data-testid="reset-error">{err}</p>}
+        <button data-testid="reset-submit-button" type="submit" disabled={loading || !lenOk || !matchOk} className="btn-primary w-full justify-center disabled:opacity-70">
+          {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Resetting…</> : "Reset Password"}
         </button>
       </form>
     </AuthLayout>

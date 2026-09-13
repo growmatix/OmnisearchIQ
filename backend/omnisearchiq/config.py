@@ -18,6 +18,12 @@ ADMIN_EMAILS = [
     if e.strip()
 ]
 
+# ---- Password reset / transactional email (configurable, no hard-coded URLs) ----
+APP_BASE_URL = os.environ.get("OSQ_APP_BASE_URL", "").rstrip("/")
+RESET_TOKEN_EXPIRE_MINUTES = int(os.environ.get("OSQ_RESET_TOKEN_EXPIRE_MINUTES", "30"))
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
+RESEND_FROM = os.environ.get("OSQ_EMAIL_FROM", "OmniSearchIQ <onboarding@resend.dev>")
+
 _client = None
 
 
