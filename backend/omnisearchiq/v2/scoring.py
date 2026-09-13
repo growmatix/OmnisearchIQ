@@ -93,6 +93,19 @@ def _conf(cov):
     return "High" if cov >= 0.85 else "Moderate" if cov >= 0.5 else "Low / Partial"
 
 
+STATUS_THRESHOLDS = {"established": 0.70, "provisional": 0.20}  # configurable
+
+
+def _status(cov):
+    if cov is None:
+        return "NOT_APPLICABLE"
+    if cov >= STATUS_THRESHOLDS["established"]:
+        return "ESTABLISHED"
+    if cov >= STATUS_THRESHOLDS["provisional"]:
+        return "PROVISIONAL"
+    return "INSUFFICIENT_EVIDENCE"
+
+
 def page_score(pk):
     dims = page_dimensions(pk)
     eligible = [c for c in dims if c in CATEGORY_WEIGHTS and c != "Topical Authority"]
@@ -100,12 +113,18 @@ def page_score(pk):
     earned = sum(dims[c][0] * CATEGORY_WEIGHTS[c] for c in with_data)
     possible = sum(CATEGORY_WEIGHTS[c] for c in with_data)
     score = round(100 * earned / possible) if possible else None
+    # page coverage = share of eligible dimensions actually evaluated (count-based,
+    # so a page missing contextual dimensions is honestly flagged PROVISIONAL/low)
     cov = round(len(with_data) / len(eligible), 3) if eligible else 0
+    status = _status(cov)
     ranked = sorted(with_data, key=lambda c: dims[c][0])
     return {
         "url": pk["page_identity"]["normalized_url"],
         "page_type": (pk.get("ai_analysis") or {}).get("page_type"),
-        "score": score, "analysis_coverage": cov, "confidence": _conf(cov),
+        # customer-facing score suppressed when evidence is insufficient (<20%)
+        "score": None if status == "INSUFFICIENT_EVIDENCE" else score,
+        "internal_score": score, "score_status": status,
+        "analysis_coverage": cov, "confidence": _conf(cov),
         "dimensions": {c: round(dims[c][0], 2) for c in with_data},
         "weakest": [{"dim": c, "value": round(dims[c][0], 2)} for c in ranked[:3]],
         "strongest": [{"dim": c, "value": round(dims[c][0], 2)} for c in ranked[::-1][:3]],
@@ -161,15 +180,20 @@ def compute(audit_id, pages, site_intel):
             cov = round(cat_pages_data[cat] / cat_pages_total[cat], 3) if cat_pages_total[cat] else 0
         if val is None:
             categories.append({"category": cat, "weight": weight, "score": None,
+                               "internal_score": None,
                                "analysis_coverage": cov, "confidence": "Insufficient Evidence",
-                               "status": "Partial / No Data", "contribution": 0})
+                               "score_status": "INSUFFICIENT_EVIDENCE", "contribution_to_overall": 0})
             continue
         sc = round(100 * val)
         contribution = val * weight
         tot_earned += contribution
         tot_weight += weight
+        st = _status(cov)
         categories.append({
-            "category": cat, "weight": weight, "score": sc,
+            "category": cat, "weight": weight,
+            # suppress customer-facing number when <20% coverage; keep internal
+            "score": None if st == "INSUFFICIENT_EVIDENCE" else sc,
+            "internal_score": sc, "score_status": st,
             "analysis_coverage": cov, "confidence": _conf(cov),
             "eligible_pages": cat_pages_total[cat] or (len(site_intel.get("clusters", [])) if cat == "Topical Authority" else 0),
             "pages_with_data": cat_pages_data[cat],
@@ -178,10 +202,15 @@ def compute(audit_id, pages, site_intel):
             "positive_pages": pos_neg[cat]["pos"], "negative_pages": pos_neg[cat]["neg"],
         })
     overall = round(100 * tot_earned / tot_weight) if tot_weight else None
-    overall_cov = round(mean([c["analysis_coverage"] for c in categories if c["score"] is not None]), 3)
+    # weighted coverage: category coverage weighted by category weight (importance)
+    overall_cov = round(sum(c["analysis_coverage"] * c["weight"] for c in categories)
+                        / sum(c["weight"] for c in categories), 3) if categories else 0
+    overall_status = _status(overall_cov)
     return {
         "search_presence_score": overall, "proprietary": True,
+        "score_status": overall_status,
         "score_label": _label(overall), "analysis_coverage": overall_cov,
+        "coverage_basis": "category-weight-weighted",
         "confidence": _conf(overall_cov),
         "reconciliation": {"sum_earned": round(tot_earned, 3), "sum_weights": round(tot_weight, 3),
                            "formula": "round(100 * sum(category_value*weight) / sum(valid weights))"},
