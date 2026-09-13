@@ -924,13 +924,13 @@ async def ai_summary(audit_id: str, user=Depends(get_current_user)):
         return c
     return {
         "audit_id": audit_id, "analyzed_pages": len(docs),
-        "ratings": {"seo": _dist("seo"), "aeo": _dist("aeo"), "geo": _dist("geo"),
-                    "content_quality": _dist("content_quality")},
+        "ratings": {"seo": _dist("seo_assessment"), "aeo": _dist("aeo_assessment"),
+                    "geo": _dist("geo_assessment"), "content_quality": _dist("content_assessment")},
         "pages": [{"url": d["page_identity"]["normalized_url"],
-                   "page_type": d["ai_analysis"].get("detected_page_type"),
-                   "seo": d["ai_analysis"].get("seo", {}).get("rating"),
-                   "aeo": d["ai_analysis"].get("aeo", {}).get("rating"),
-                   "geo": d["ai_analysis"].get("geo", {}).get("rating"),
-                   "high_issues": sum(1 for i in d["ai_analysis"].get("key_issues", []) if i.get("severity") == "high")}
+                   "page_type": d["ai_analysis"].get("page_type"),
+                   "seo": d["ai_analysis"].get("seo_assessment", {}).get("rating"),
+                   "aeo": d["ai_analysis"].get("aeo_assessment", {}).get("rating"),
+                   "geo": d["ai_analysis"].get("geo_assessment", {}).get("rating"),
+                   "high_issues": sum(1 for i in d["ai_analysis"].get("findings", []) if i.get("severity") == "high")}
                   for d in docs],
     }
