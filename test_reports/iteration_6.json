@@ -1,0 +1,23 @@
+{
+  "summary": "Frontend-only validation of OmniSearchIQ Website Audit V2 UI wiring against the persisted Nukleus V2 audit. All acceptance criteria from Step 1E passed: V2 auto-resolves with 'Engine V2 · evidence' badge, Overview donut shows 76 with 'Good' label and Provisional chip+banner, coverage bar and pills visible, all 12 dimension cards render with correct ESTABLISHED numbers (Technical SEO=100, On-Page SEO=95, Topical Authority=56, Internal Linking=76, Structured Data=90) and '—' + 'Insufficient evidence' chip for INSUFFICIENT_EVIDENCE dimensions (AEO, GEO, AI Readiness, Semantic SEO, Entity Clarity, Trust & Expertise, Content). Dimension cards navigate to their category tabs. Today's Focus, Top Priorities, and Site Intelligence sections render with expected sub-blocks (Topic Clusters, Search Journey Gaps, Potential Overlaps, Internal Authority Opportunities). Priority-card click opens v2-priority-detail drawer with 'Why this matters', 'Recommended action', and 42 affected sample pages (external links). Issues tab renders 10 ranked priority cards with severity/priority/effort/impact badges and filter chips (All, Quick Wins (2), Critical (0), High (2), Medium (3), Strategic (5)) with correct data-testid v2-issue-filter-*. All 7 category tabs (SEO, Technical SEO, Content, AEO, GEO & AI, Internal Links, Schema) render CategoryViewV2 with correct testids; Content tab shows Content/Semantic SEO/Topical Authority/Trust & Expertise; GEO & AI tab shows GEO/AI Readiness/Entity Clarity/Trust & Expertise. Pages tab renders 50 rows (of 104) with Score/Status/Coverage/Weakest Area columns; search filter works; row click opens v2-page-detail drawer. CRITICAL provider-leak scan across Overview + Issues + all category tabs + Pages + drawers found NO occurrences of 'together', 'minimax', 'gpt-oss', 'openai', 'gpt-', or 'token'.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Filter chips in IssuesViewV2 have data-testid (v2-issue-filter-all/quick/critical/high/medium/strategic) — good. Consider also adding data-testid to individual priority cards and filter counts for easier automation.",
+    "Pages search returned 0 rows for query 'home' — Homepage row exists at https://nukleus.work/ so URL substring 'home' is not present; expected behavior but could be improved by also searching page 'type' column (e.g. 'Homepage')."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped per request)", "frontend": "100%"},
+  "test_credentials": "algo.kundan@gmail.com / TestPass123 (Nukleus owner, works)",
+  "seed_data_creation": "None — used existing persisted V2 audit 26cfd80c-c332-4a80-b91b-d929b78fe84c",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All V2 UI wiring for Website Audit passes. Frontend testids are stable: audit-overview-v2, v2-dimension-cards, v2-top-priorities, v2-site-intelligence, v2-priority-detail, issues-view-v2, v2-issue-filter-{all|quick|critical|high|medium|strategic}, category-view-v2-{seo|technical-seo|content|aeo|geo-ai|internal-links|schema}, pages-view-v2, v2-page-detail, audit-tab-*. Login: algo.kundan@gmail.com / TestPass123. Note: the bottom-left sidebar shows 'Champ Free' after login as algo.kundan — may be a display bug or shared workspace label; did not block functionality and was out of scope for this UI wiring test.",
+  "rca of the issue": "N/A — no defects found."
+}

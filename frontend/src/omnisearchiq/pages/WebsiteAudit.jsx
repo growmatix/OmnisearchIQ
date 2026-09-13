@@ -8,10 +8,15 @@ import AuditOverview from "./audit/AuditOverview";
 import IssuesView from "./audit/IssuesView";
 import CategoryView from "./audit/CategoryView";
 import PagesView from "./audit/PagesView";
+import AuditOverviewV2 from "./audit/AuditOverviewV2";
+import IssuesViewV2 from "./audit/IssuesViewV2";
+import CategoryViewV2 from "./audit/CategoryViewV2";
+import PagesViewV2 from "./audit/PagesViewV2";
 import AuditPage from "./AuditPage";
 
 const TABS = ["Overview", "Issues", "SEO", "Technical SEO", "Content",
   "AEO", "GEO & AI", "Internal Links", "Schema", "Pages", "Crawl Details"];
+const CATEGORY_TABS = ["SEO", "Technical SEO", "Content", "AEO", "GEO & AI", "Internal Links", "Schema"];
 
 const WebsiteAudit = () => {
   const [params] = useSearchParams();
@@ -21,7 +26,8 @@ const WebsiteAudit = () => {
     autostart ? "Crawl Details" : (TABS.includes(initial) ? initial : "Overview"));
   const { loading, site, audit } = useResolvedAudit();
   const auditId = audit?.id;
-  const analyzed = audit && (audit.analyzed || audit.analysis);
+  const isV2 = audit && String(audit.audit_engine_version) === "2.0";
+  const analyzed = isV2 ? true : (audit && (audit.analyzed || audit.analysis));
 
   return (
     <div className="space-y-6" data-testid="website-audit-page">
@@ -54,12 +60,24 @@ const WebsiteAudit = () => {
         : !site ? <AnalysisPrompt title="Add your website to begin" description="Start an audit to unlock your Search Presence Score and findings." />
           : (
             <>
-              {tab === "Overview" && <AuditOverview auditId={auditId} analyzed={analyzed} onTab={setTab} />}
-              {tab === "Issues" && (analyzed ? <IssuesView auditId={auditId} /> : <AnalysisPrompt />)}
-              {["SEO", "Technical SEO", "Content", "AEO", "GEO & AI", "Internal Links", "Schema"].includes(tab) &&
-                (analyzed ? <CategoryView tab={tab} auditId={auditId} /> : <AnalysisPrompt />)}
-              {tab === "Pages" && (analyzed ? <PagesView auditId={auditId} audit={audit} /> : <AnalysisPrompt />)}
-              {tab === "Crawl Details" && <AuditPage />}
+              {isV2 ? (
+                <>
+                  {tab === "Overview" && <AuditOverviewV2 auditId={auditId} onTab={setTab} />}
+                  {tab === "Issues" && <IssuesViewV2 auditId={auditId} />}
+                  {CATEGORY_TABS.includes(tab) && <CategoryViewV2 tab={tab} auditId={auditId} />}
+                  {tab === "Pages" && <PagesViewV2 auditId={auditId} />}
+                  {tab === "Crawl Details" && <AuditPage />}
+                </>
+              ) : (
+                <>
+                  {tab === "Overview" && <AuditOverview auditId={auditId} analyzed={analyzed} onTab={setTab} />}
+                  {tab === "Issues" && (analyzed ? <IssuesView auditId={auditId} /> : <AnalysisPrompt />)}
+                  {CATEGORY_TABS.includes(tab) &&
+                    (analyzed ? <CategoryView tab={tab} auditId={auditId} /> : <AnalysisPrompt />)}
+                  {tab === "Pages" && (analyzed ? <PagesView auditId={auditId} audit={audit} /> : <AnalysisPrompt />)}
+                  {tab === "Crawl Details" && <AuditPage />}
+                </>
+              )}
             </>
           )}
     </div>

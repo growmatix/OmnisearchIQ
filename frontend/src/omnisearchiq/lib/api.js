@@ -69,6 +69,10 @@ export const api = {
   v2Urls: (auditId, view) => client.get(`/v2/audits/${auditId}/urls`, { params: { view } }).then((r) => r.data),
   v2Pages: (auditId) => client.get(`/v2/audits/${auditId}/pages`).then((r) => r.data),
   v2PageKnowledge: (pageId) => client.get(`/v2/pages/${pageId}/knowledge`).then((r) => r.data),
+  // V2 intelligence layer (scores, site intelligence, per-page scores)
+  v2Scores: (auditId) => client.get(`/v2/audits/${auditId}/scores`).then((r) => r.data),
+  v2SiteIntel: (auditId) => client.get(`/v2/audits/${auditId}/site-intelligence`).then((r) => r.data),
+  v2PageScores: (auditId) => client.get(`/v2/audits/${auditId}/page-scores`).then((r) => r.data),
 };
 
 export default client;

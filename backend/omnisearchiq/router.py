@@ -1053,3 +1053,19 @@ async def get_scores(audit_id: str, user=Depends(get_current_user)):
     if not sc:
         raise HTTPException(status_code=404, detail="Scores not calculated yet.")
     return sc
+
+
+@router.get("/v2/audits/{audit_id}/page-scores")
+async def get_page_scores(audit_id: str, user=Depends(get_current_user), limit: int = 1000):
+    """Deterministic per-page V2 scores (coverage-aware). ZERO AI calls."""
+    db = get_db()
+    await _owned_audit(audit_id, user)
+    pages = await db[_v2score.COL_PAGES].find({"audit_id": audit_id}).sort(
+        "architecture.depth", 1).to_list(limit)
+    out = []
+    for pk in pages:
+        try:
+            out.append(_v2score.page_score(pk))
+        except Exception:  # noqa: BLE001 — skip malformed page docs, never 500 the tab
+            continue
+    return out
