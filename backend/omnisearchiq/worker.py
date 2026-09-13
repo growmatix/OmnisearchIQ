@@ -1,0 +1,92 @@
+"""Background worker for OmniSearchIQ crawl jobs.
+
+Built as a separable component: it can run in-process (default, started from the
+FastAPI app) OR as a standalone external process later (`python -m
+omnisearchiq.worker`) — controlled by env `OSQ_WORKER_MODE`.
+
+Jobs live in `osq_jobs`. Phases: queued -> preparing -> discovering -> crawling
+-> processing -> completed | failed.
+"""
+import asyncio
+import os
+from datetime import datetime, timezone
+
+from .config import get_db
+from .crawler import run_crawl
+
+WORKER_MODE = os.environ.get("OSQ_WORKER_MODE", "inproc")
+POLL_INTERVAL = float(os.environ.get("OSQ_WORKER_POLL_SECONDS", "3"))
+
+_started = False
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+async def _set_job(db, job_id, **fields):
+    fields["updated_at"] = _now()
+    await db.osq_jobs.update_one({"id": job_id}, {"$set": fields})
+
+
+async def _process_job(db, job):
+    job_id = job["id"]
+    pct = {"n": 0}
+
+    async def on_phase(phase):
+        status_map = {
+            "preparing": 5, "discovering": 12, "crawling": 20,
+            "processing": 92, "completed": 100,
+        }
+        await _set_job(db, job_id, status=phase, phase=phase, progress=status_map.get(phase, pct["n"]))
+        if phase in ("preparing",):
+            await db.osq_audits.update_one({"id": job["audit_id"]}, {"$set": {"status": "running", "started_at": _now()}})
+
+    async def on_progress(crawled, discovered):
+        limit = max(1, job.get("page_limit", 25))
+        pct["n"] = min(90, 20 + int(70 * crawled / limit))
+        await _set_job(db, job_id, progress=pct["n"], pages_crawled=crawled, pages_discovered=discovered)
+
+    try:
+        await _set_job(db, job_id, started_at=_now())
+        await run_crawl(job, on_phase, on_progress)
+        await _set_job(db, job_id, status="completed", phase="completed", progress=100, finished_at=_now(), error=None)
+    except Exception as e:
+        await _set_job(db, job_id, status="failed", phase="failed", error=str(e)[:500], finished_at=_now())
+        await db.osq_audits.update_one({"id": job["audit_id"]}, {"$set": {"status": "failed", "finished_at": _now()}})
+
+
+async def _requeue_stale(db):
+    """On startup, recover jobs left mid-flight by a restart."""
+    active = ["preparing", "discovering", "crawling", "processing", "running"]
+    await db.osq_jobs.update_many({"status": {"$in": active}},
+                                  {"$set": {"status": "queued", "phase": "queued", "progress": 0}})
+
+
+async def run_forever():
+    db = get_db()
+    await _requeue_stale(db)
+    while True:
+        try:
+            job = await db.osq_jobs.find_one({"status": "queued"}, sort=[("created_at", 1)])
+            if job:
+                job.pop("_id", None)
+                await _set_job(db, job["id"], status="preparing", phase="preparing", progress=2)
+                await _process_job(db, job)
+            else:
+                await asyncio.sleep(POLL_INTERVAL)
+        except Exception:
+            await asyncio.sleep(POLL_INTERVAL)
+
+
+def start_inproc_worker():
+    """Start the worker as an asyncio task inside the web app (dev default)."""
+    global _started
+    if _started or WORKER_MODE == "external":
+        return
+    _started = True
+    asyncio.create_task(run_forever())
+
+
+if __name__ == "__main__":
+    asyncio.run(run_forever())

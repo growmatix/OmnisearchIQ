@@ -153,6 +153,78 @@ backend:
         agent: "testing"
         comment: "POST /api/aeo-grade working perfectly. All 5 test scenarios passed: (1) Valid request with email - returns 200 with all required fields (id, brand, overall_score 0-100, grade A/B/C/D/F, non-empty summary, breakdown array with 5 items each having label and score 0-100, recommendations array of strings, created_at). LLM integration WORKING - received real AI-generated assessments, NOT fallback. (2) Request without email - returns 200 with valid structure (email is optional). (3) Invalid request with empty brand - correctly returns 400. (4) Lead capture side-effect verified - when email provided, lead created with service='AEO Grader', correct email, and message containing score. (5) Regression check passed - GET /api/ and POST /api/leads still working. Test data: Acme Analytics scored 41/100 (Grade D), NoEmail Co scored 12/100 (Grade F)."
 
+  - task: "OmniSearchIQ Health Check"
+    implemented: true
+    working: true
+    file: "/app/backend/omnisearchiq/router.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "GET /api/osq/health returns 200 with correct JSON structure: {status:'ok', module:'omnisearchiq', maintenance_mode:false}. Health endpoint working correctly."
+
+  - task: "OmniSearchIQ Auth System"
+    implemented: true
+    working: true
+    file: "/app/backend/omnisearchiq/router.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "All auth endpoints working correctly. (1) POST /api/osq/auth/signup with valid data returns 200 with token and user (role='user', access_tier='free'). Password field NOT exposed in response. (2) Duplicate signup correctly returns 409. (3) Short password (<6 chars) correctly returns 400. (4) POST /api/osq/auth/login with correct credentials returns 200 with token. Wrong password returns 401. (5) GET /api/osq/auth/me with valid token returns 200 with user data (no password field). Without token returns 401. With garbage token returns 401. All validation and security checks passed."
+
+  - task: "OmniSearchIQ Admin Bootstrap"
+    implemented: true
+    working: true
+    file: "/app/backend/omnisearchiq/router.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "Admin bootstrap working correctly. Signup with email info@growmatix.in (from OSQ_ADMIN_EMAILS env var) creates user with role='admin' and access_tier='full'. GET /api/osq/auth/me confirms admin role and full tier. Admin auto-elevation from env var working as expected."
+
+  - task: "OmniSearchIQ Websites/Onboarding"
+    implemented: true
+    working: true
+    file: "/app/backend/omnisearchiq/router.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "All website/onboarding endpoints working correctly. (1) GET /api/osq/websites returns empty list [] initially. (2) POST /api/osq/websites creates website with correct fields (id, owner_id, is_primary=true, onboarding_complete=true). (3) Free tier limit enforced - second website creation returns 403 (max_websites_free=1). (4) GET /api/osq/websites returns list with 1 website. (5) GET /api/osq/websites/{id} returns website and settings with correct values (crawl_page_limit=25 for free tier, recrawl_interval_days=7, competitor_limit=3). (6) PUT /api/osq/websites/{id} updates website fields correctly. (7) User isolation working - second user cannot access first user's website (403), and has empty website list. All CRUD operations and access control verified."
+
+  - task: "OmniSearchIQ Admin Endpoints"
+    implemented: true
+    working: true
+    file: "/app/backend/omnisearchiq/router.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "All admin endpoints working correctly. (1) GET /api/osq/admin/config returns 200 with all required numeric limits (free_crawl_pages=25, full_crawl_pages=500, recrawl_interval_days=7, competitor_limit=3, etc.) and features object. (2) PUT /api/osq/admin/config updates config correctly (tested free_crawl_pages update to 30). (3) GET /api/osq/admin/users returns list of users with NO password fields exposed. (4) GET /api/osq/admin/websites returns list of all websites. (5) Access control working - normal user token correctly denied access to admin endpoints (403). All admin functionality and security verified."
+
+  - task: "Regression Tests (Existing Endpoints)"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "All existing endpoints still working after OmniSearchIQ integration. (1) GET /api/ returns 200 with {message:'Growmatix API running'}. (2) POST /api/leads creates lead and returns 200. (3) POST /api/aeo-grade returns 200 with valid grade structure. No regression issues detected. OmniSearchIQ module successfully integrated without breaking existing functionality."
+
 frontend:
   - task: "Home Page Load"
     implemented: true
@@ -228,16 +300,15 @@ frontend:
 
 metadata:
   created_by: "testing_agent"
-  version: "1.2"
-  test_sequence: 3
+  version: "1.3"
+  test_sequence: 4
   run_ui: true
-  last_tested: "2026-08-07T09:53:33.780689"
+  last_tested: "2026-08-07T12:15:00.000000"
 
 test_plan:
   current_focus:
-    - "AEO Grader API tested and verified"
-    - "All backend endpoints tested and verified"
-    - "All frontend flows tested and verified"
+    - "OmniSearchIQ Phase 1 backend fully tested and verified"
+    - "All existing endpoints regression tested and working"
   stuck_tasks: []
   test_all: true
   test_priority: "high_first"
@@ -249,3 +320,5 @@ agent_communication:
     message: "Completed comprehensive frontend UI testing. All 6 critical flows tested and passed (6/6). Test results: (1) Home page load - hero, stats bar, animations working. (2) Navigation - route changes and smooth-scrolling working. (3) Platform tabs - all 5 tabs functional with content switching. (4) AI Workflows demo - page loads, workflow nodes present, template library displays. (5) Contact form - real backend integration confirmed, POST /api/leads returns 200, success toast appears. (6) Chat widget - real AI responses confirmed (NOT mocked), POST /api/chat working, multi-turn conversation functional. Minor issues: Cloudflare RUM network errors (non-critical), 'Run live demo' button doesn't show 'Running…' state (very minor UI issue). Overall: Frontend is fully functional and production-ready."
   - agent: "testing"
     message: "Completed AEO Grader endpoint testing. All 5 test scenarios passed (5/5). Test results: (1) POST /api/aeo-grade with valid request including email - returns 200 with all required fields (id, brand, overall_score 0-100, grade A/B/C/D/F, non-empty summary, breakdown array with 5 items, recommendations array, created_at). LLM integration WORKING - received real AI-generated assessments (Acme Analytics: 41/100 Grade D, NoEmail Co: 12/100 Grade F), NOT fallback. (2) Request without email - returns 200 with valid structure. (3) Invalid request with empty brand - correctly returns 400. (4) Lead capture side-effect verified - lead created with service='AEO Grader' and correct email when email provided. (5) Regression check passed - GET /api/ and POST /api/leads still working. No issues found. AEO Grader is production-ready."
+  - agent: "testing"
+    message: "Completed OmniSearchIQ Phase 1 backend testing. ALL 28 TESTS PASSED (28/28). Test results: (1) Health check - GET /api/osq/health returns correct structure. (2) Auth system - signup, login, /me endpoint all working with correct validation (duplicate email 409, short password 400, wrong password 401, token validation working). Password fields NOT exposed in responses. (3) Admin bootstrap - info@growmatix.in auto-elevated to role=admin, access_tier=full from OSQ_ADMIN_EMAILS env var. (4) Websites/Onboarding - all CRUD operations working, free tier limit enforced (max_websites_free=1, returns 403 on second website), settings correct (crawl_page_limit=25, recrawl_interval_days=7, competitor_limit=3), user isolation working (403 when accessing other user's website). (5) Admin endpoints - config GET/PUT working, users list working (no password exposure), websites list working, access control working (normal user gets 403). (6) Regression tests - all existing endpoints still working (GET /api/, POST /api/leads, POST /api/aeo-grade). NO ISSUES FOUND. OmniSearchIQ Phase 1 is production-ready."

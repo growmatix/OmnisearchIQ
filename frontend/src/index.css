@@ -209,8 +209,52 @@ h1, h2, h3, h4, h5, .font-display {
 }
 .animate-scan { animation: scan 5.5s ease-in-out infinite; }
 
+/* ===== OmniSearchIQ app-shell scoped theme (does not affect marketing site) ===== */
+#osq-root { min-height: 100vh; }
+.osq-dark {
+  --osq-bg: #060A16;
+  --osq-panel: #0B1120;
+  --osq-card: #101A30;
+  --osq-border: rgba(255,255,255,0.08);
+  --osq-text: #E8EDF5;
+  --osq-muted: #93A0B4;
+  background: var(--osq-bg);
+  color: var(--osq-text);
+}
+.osq-light {
+  --osq-bg: #F4F7FB;
+  --osq-panel: #FFFFFF;
+  --osq-card: #FFFFFF;
+  --osq-border: rgba(15,23,42,0.10);
+  --osq-text: #0B1120;
+  --osq-muted: #566072;
+  background: var(--osq-bg);
+  color: var(--osq-text);
+}
+.osq-surface { background: var(--osq-panel); border: 1px solid var(--osq-border); }
+.osq-card { background: var(--osq-card); border: 1px solid var(--osq-border); }
+.osq-muted { color: var(--osq-muted); }
+.osq-input {
+  width: 100%;
+  background: var(--osq-card);
+  border: 1px solid var(--osq-border);
+  border-radius: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  color: var(--osq-text);
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+.osq-input:focus { border-color: #34E3A6; }
+.osq-input::placeholder { color: var(--osq-muted); opacity: 0.7; }
+
 /* dashed workflow line draw */
 @keyframes dash { to { stroke-dashoffset: 0; } }
+
+/* landing hero concept list entrance */
+@keyframes revealUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .reveal, .animate-scan, .animate-marquee, .animate-marquee-reverse, .animate-floaty { animation: none !important; transition: none !important; }
+}
 
 /* Hero growth chart bars */
 @keyframes barRise {

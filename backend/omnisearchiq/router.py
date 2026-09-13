@@ -1,0 +1,353 @@
+"""OmniSearchIQ Phase 1 API routes (auth, onboarding/websites, admin).
+
+All routes are mounted under /api/osq. Paid/feature access is enforced
+server-side. No crawling or score generation happens in Phase 1.
+"""
+from fastapi import APIRouter, HTTPException, Depends
+from typing import List
+
+from .config import get_db, ADMIN_EMAILS, get_platform_config
+from .security import (
+    hash_password, verify_password, create_token,
+    get_current_user, require_admin,
+)
+from .models import (
+    SignupRequest, LoginRequest, AuthResponse, PublicUser,
+    WebsiteCreate, Website, WebsiteSettings, WebsiteUpdate,
+    PlatformConfigUpdate, UserAdminUpdate, new_id, now_iso, Audit,
+)
+
+router = APIRouter(prefix="/api/osq", tags=["omnisearchiq"])
+
+
+def _public_user(u: dict) -> dict:
+    return {
+        "id": u["id"], "name": u.get("name", ""), "email": u["email"],
+        "role": u.get("role", "user"), "access_tier": u.get("access_tier", "free"),
+        "created_at": u.get("created_at", now_iso()),
+    }
+
+
+# ---------------- Health ----------------
+@router.get("/health")
+async def health():
+    cfg = await get_platform_config()
+    return {"status": "ok", "module": "omnisearchiq", "maintenance_mode": cfg.get("maintenance_mode", False)}
+
+
+# ---------------- Auth ----------------
+@router.post("/auth/signup", response_model=AuthResponse)
+async def signup(body: SignupRequest):
+    db = get_db()
+    email = body.email.lower().strip()
+    if not body.name.strip() or not body.password:
+        raise HTTPException(status_code=400, detail="Name, email and password are required.")
+    if len(body.password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters.")
+    if await db.osq_users.find_one({"email": email}):
+        raise HTTPException(status_code=409, detail="An account with this email already exists.")
+
+    is_admin = email in ADMIN_EMAILS
+    user = {
+        "id": new_id(),
+        "name": body.name.strip(),
+        "email": email,
+        "password": hash_password(body.password),
+        "role": "admin" if is_admin else "user",
+        "access_tier": "full" if is_admin else "free",
+        "created_at": now_iso(),
+    }
+    await db.osq_users.insert_one(user)
+    token = create_token(user["id"], user["email"])
+    return {"token": token, "user": _public_user(user)}
+
+
+@router.post("/auth/login", response_model=AuthResponse)
+async def login(body: LoginRequest):
+    db = get_db()
+    email = body.email.lower().strip()
+    user = await db.osq_users.find_one({"email": email})
+    if not user or not verify_password(body.password, user.get("password", "")):
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+    token = create_token(user["id"], user["email"])
+    return {"token": token, "user": _public_user(user)}
+
+
+@router.get("/auth/me", response_model=PublicUser)
+async def me(user=Depends(get_current_user)):
+    return _public_user(user)
+
+
+# ---------------- Onboarding / Websites ----------------
+@router.post("/websites", response_model=Website)
+async def create_website(body: WebsiteCreate, user=Depends(get_current_user)):
+    db = get_db()
+    cfg = await get_platform_config()
+    tier = user.get("access_tier", "free")
+    max_sites = cfg["max_websites_full"] if tier == "full" else cfg["max_websites_free"]
+
+    existing = await db.osq_websites.count_documents({"owner_id": user["id"]})
+    if existing >= max_sites:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Your plan allows {max_sites} website(s). Upgrade to add more.",
+        )
+    if not body.url.strip() or not body.business_name.strip():
+        raise HTTPException(status_code=400, detail="Website URL and Business Name are required.")
+
+    website = Website(
+        owner_id=user["id"],
+        is_primary=(existing == 0),
+        **{k: v for k, v in body.dict().items() if k not in ("target_topics", "competitors")},
+    )
+    await db.osq_websites.insert_one(website.dict())
+
+    crawl_limit = cfg["full_crawl_pages"] if tier == "full" else cfg["free_crawl_pages"]
+    settings = WebsiteSettings(
+        website_id=website.id,
+        owner_id=user["id"],
+        crawl_page_limit=crawl_limit,
+        recrawl_interval_days=cfg["recrawl_interval_days"],
+        competitor_limit=cfg["competitor_limit"],
+        competitor_crawl_pages=cfg["competitor_crawl_pages"],
+        target_topics=body.target_topics,
+        competitors=body.competitors,
+    )
+    await db.osq_website_settings.insert_one(settings.dict())
+    return website
+
+
+@router.get("/websites", response_model=List[Website])
+async def list_websites(user=Depends(get_current_user)):
+    db = get_db()
+    docs = await db.osq_websites.find({"owner_id": user["id"]}).sort("created_at", 1).to_list(50)
+    return [Website(**{k: v for k, v in d.items() if k != "_id"}) for d in docs]
+
+
+async def _owned_website(website_id: str, user: dict):
+    db = get_db()
+    doc = await db.osq_websites.find_one({"id": website_id})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Website not found.")
+    if doc["owner_id"] != user["id"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="You do not have access to this website.")
+    return doc
+
+
+@router.get("/websites/{website_id}")
+async def get_website(website_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    doc = await _owned_website(website_id, user)
+    doc.pop("_id", None)
+    settings = await db.osq_website_settings.find_one({"website_id": website_id})
+    if settings:
+        settings.pop("_id", None)
+    return {"website": doc, "settings": settings}
+
+
+@router.put("/websites/{website_id}", response_model=Website)
+async def update_website(website_id: str, body: WebsiteUpdate, user=Depends(get_current_user)):
+    db = get_db()
+    await _owned_website(website_id, user)
+    updates = {k: v for k, v in body.dict().items() if v is not None and k not in ("target_topics", "competitors")}
+    updates["updated_at"] = now_iso()
+    if updates:
+        await db.osq_websites.update_one({"id": website_id}, {"$set": updates})
+    set_updates = {}
+    if body.target_topics is not None:
+        set_updates["target_topics"] = body.target_topics
+    if body.competitors is not None:
+        set_updates["competitors"] = body.competitors
+    if set_updates:
+        set_updates["updated_at"] = now_iso()
+        await db.osq_website_settings.update_one({"website_id": website_id}, {"$set": set_updates})
+    doc = await db.osq_websites.find_one({"id": website_id})
+    doc.pop("_id", None)
+    return Website(**doc)
+
+
+# ---------------- Admin ----------------
+@router.get("/admin/config")
+async def admin_get_config(admin=Depends(require_admin)):
+    return await get_platform_config()
+
+
+@router.put("/admin/config")
+async def admin_update_config(body: PlatformConfigUpdate, admin=Depends(require_admin)):
+    db = get_db()
+    await get_platform_config()  # ensure seeded
+    updates = {k: v for k, v in body.dict().items() if v is not None}
+    if updates:
+        await db.osq_config.update_one({"key": "platform"}, {"$set": updates})
+    return await get_platform_config()
+
+
+@router.get("/admin/users")
+async def admin_list_users(admin=Depends(require_admin)):
+    db = get_db()
+    docs = await db.osq_users.find().sort("created_at", -1).to_list(500)
+    return [_public_user({**d}) for d in docs]
+
+
+@router.put("/admin/users/{user_id}")
+async def admin_update_user(user_id: str, body: UserAdminUpdate, admin=Depends(require_admin)):
+    db = get_db()
+    target = await db.osq_users.find_one({"id": user_id})
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found.")
+    updates = {k: v for k, v in body.dict().items() if v is not None}
+    if updates:
+        await db.osq_users.update_one({"id": user_id}, {"$set": updates})
+    target = await db.osq_users.find_one({"id": user_id})
+    return _public_user(target)
+
+
+@router.get("/admin/websites")
+async def admin_list_websites(admin=Depends(require_admin)):
+    db = get_db()
+    docs = await db.osq_websites.find().sort("created_at", -1).to_list(500)
+    return [{k: v for k, v in d.items() if k != "_id"} for d in docs]
+
+
+@router.get("/admin/jobs")
+async def admin_list_jobs(admin=Depends(require_admin)):
+    db = get_db()
+    docs = await db.osq_jobs.find().sort("created_at", -1).to_list(200)
+    return [{k: v for k, v in d.items() if k != "_id"} for d in docs]
+
+
+# ---------------- Phase 2: Crawler / Jobs / Audits / Pages ----------------
+_ACTIVE_JOB_STATES = ["queued", "preparing", "discovering", "crawling", "processing", "running"]
+
+
+def _clean(d: dict) -> dict:
+    return {k: v for k, v in d.items() if k != "_id"}
+
+
+@router.post("/websites/{website_id}/crawl")
+async def start_crawl(website_id: str, page_limit: int = None, user=Depends(get_current_user)):
+    db = get_db()
+    cfg = await get_platform_config()
+    if cfg.get("maintenance_mode"):
+        raise HTTPException(status_code=503, detail="OmniSearchIQ is in maintenance mode. Please try again shortly.")
+    website = await _owned_website(website_id, user)
+
+    # prevent duplicate concurrent crawls for the same website
+    active = await db.osq_jobs.find_one({"website_id": website_id, "status": {"$in": _ACTIVE_JOB_STATES}})
+    if active:
+        raise HTTPException(status_code=409, detail="A crawl is already running for this website.")
+
+    # --- Three distinct limits (see Phase 2.5). Effective = min(technical, entitlement) ---
+    is_admin = user.get("role") == "admin"
+    tier = user.get("access_tier", "free")
+    tech_max = int(cfg.get("technical_crawl_max", 500))
+    if cfg.get("enforce_tier_entitlement", False):
+        entitlement = int(cfg["full_crawl_pages"] if (tier == "full" or is_admin) else cfg["free_crawl_pages"])
+    else:
+        # Phase 2/2.5 development: entitlement not yet enforced (Phase 6). Use technical max.
+        entitlement = tech_max
+    effective = min(tech_max, entitlement)
+    # optional explicit override (clamped to technical max; anyone during dev, admin always)
+    if page_limit:
+        effective = min(int(page_limit), tech_max)
+    effective = max(1, effective)
+
+    seq = await db.osq_audits.count_documents({"website_id": website_id}) + 1
+    audit = Audit(website_id=website_id, owner_id=website["owner_id"], sequence=seq,
+                  status="pending", page_limit=effective)
+    audit_doc = audit.dict()
+    audit_doc["page_limit"] = effective
+    audit_doc["started_wall"] = now_iso()
+    await db.osq_audits.insert_one(audit_doc)
+
+    job = {
+        "id": new_id(),
+        "website_id": website_id,
+        "owner_id": website["owner_id"],
+        "audit_id": audit.id,
+        "type": "crawl",
+        "status": "queued",
+        "phase": "queued",
+        "progress": 0,
+        "page_limit": effective,
+        "pages_crawled": 0,
+        "pages_discovered": 0,
+        "error": None,
+        "created_at": now_iso(),
+        "updated_at": now_iso(),
+    }
+    await db.osq_jobs.insert_one(job)
+    return _clean(job)
+
+
+@router.get("/jobs/{job_id}")
+async def get_job(job_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    job = await db.osq_jobs.find_one({"id": job_id})
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found.")
+    if job["owner_id"] != user["id"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="No access to this job.")
+    return _clean(job)
+
+
+@router.get("/websites/{website_id}/jobs")
+async def list_website_jobs(website_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    await _owned_website(website_id, user)
+    docs = await db.osq_jobs.find({"website_id": website_id}).sort("created_at", -1).to_list(50)
+    return [_clean(d) for d in docs]
+
+
+@router.get("/websites/{website_id}/audits")
+async def list_website_audits(website_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    await _owned_website(website_id, user)
+    docs = await db.osq_audits.find({"website_id": website_id}).sort("sequence", -1).to_list(100)
+    return [_clean(d) for d in docs]
+
+
+async def _owned_audit(audit_id: str, user: dict):
+    db = get_db()
+    audit = await db.osq_audits.find_one({"id": audit_id})
+    if not audit:
+        raise HTTPException(status_code=404, detail="Audit not found.")
+    if audit["owner_id"] != user["id"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="No access to this audit.")
+    return audit
+
+
+@router.get("/audits/{audit_id}")
+async def get_audit(audit_id: str, user=Depends(get_current_user)):
+    audit = await _owned_audit(audit_id, user)
+    return _clean(audit)
+
+
+@router.get("/audits/{audit_id}/pages")
+async def list_audit_pages(audit_id: str, user=Depends(get_current_user), limit: int = 1000):
+    db = get_db()
+    await _owned_audit(audit_id, user)
+    docs = await db.osq_audit_pages.find({"audit_id": audit_id}).sort("depth", 1).to_list(limit)
+    # return lean rows for the verification table (exclude any heavy fields)
+    fields = ["id", "url", "final_url", "depth", "status_code", "error", "redirected",
+              "content_type", "title", "meta_description", "canonical", "html_lang",
+              "h1_count", "word_count", "image_count", "images_missing_alt",
+              "internal_link_count", "external_link_count", "has_structured_data",
+              "hreflang_count", "fetched_at", "indexable", "crawled", "excluded",
+              "failed", "exclusion_reason"]
+    return [{f: d.get(f) for f in fields} for d in docs]
+
+
+@router.get("/pages/{page_id}")
+async def get_page_detail(page_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    page = await db.osq_audit_pages.find_one({"id": page_id})
+    if not page:
+        raise HTTPException(status_code=404, detail="Page not found.")
+    if page["owner_id"] != user["id"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="No access to this page.")
+    snap = await db.osq_page_snapshots.find_one({"page_id": page_id})
+    if snap:
+        snap.pop("_id", None)
+        snap.pop("html", None)  # keep response lean; HTML stored but not returned by default
+    return {"page": _clean(page), "snapshot": snap}

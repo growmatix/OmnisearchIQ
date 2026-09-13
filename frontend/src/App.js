@@ -1,12 +1,28 @@
 import React, { useEffect } from "react";
 import "./App.css";
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation, Navigate } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import ChatWidget from "./components/ChatWidget";
 import Home from "./pages/Home";
 import AIWorkflows from "./pages/AIWorkflows";
+import Landing from "./omnisearchiq/pages/Landing";
 import { Toaster } from "./components/ui/toaster";
+
+// OmniSearchIQ (SaaS module)
+import { AuthProvider } from "./omnisearchiq/context/AuthContext";
+import { ThemeProvider } from "./omnisearchiq/context/ThemeContext";
+import ProtectedRoute from "./omnisearchiq/components/ProtectedRoute";
+import AppShell from "./omnisearchiq/components/AppShell";
+import { Login, Signup } from "./omnisearchiq/pages/Auth";
+import Onboarding from "./omnisearchiq/pages/Onboarding";
+import WebsiteAudit from "./omnisearchiq/pages/WebsiteAudit";
+import Dashboard from "./omnisearchiq/pages/Dashboard";
+import Admin from "./omnisearchiq/pages/Admin";
+import {
+  ContentStrategy, CompetitorResearch, SEOStrategy,
+  ProgressView, ReportsView, AccountView,
+} from "./omnisearchiq/pages/Features";
 
 const ScrollToTop = () => {
   const { pathname } = useLocation();
@@ -16,19 +32,80 @@ const ScrollToTop = () => {
   return null;
 };
 
+// Marketing site (existing) — untouched.
+const MarketingSite = () => (
+  <>
+    <Navbar />
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/ai-workflows" element={<AIWorkflows />} />
+    </Routes>
+    <Footer />
+    <ChatWidget />
+  </>
+);
+
 function App() {
   return (
     <div className="App">
       <BrowserRouter>
         <ScrollToTop />
-        <Navbar />
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/ai-workflows" element={<AIWorkflows />} />
-        </Routes>
-        <Footer />
-        <ChatWidget />
-        <Toaster />
+        <AuthProvider>
+          <ThemeProvider>
+            <Routes>
+              {/* OmniSearchIQ public product landing page (no auth) */}
+              <Route path="/omnisearchiq" element={<Landing />} />
+
+              {/* OmniSearchIQ auth */}
+              <Route path="/login" element={<Login />} />
+              <Route path="/signup" element={<Signup />} />
+
+              {/* OmniSearchIQ app shell (scoped theme root) */}
+              <Route
+                path="/app"
+                element={
+                  <ProtectedRoute>
+                    <div id="osq-root" className="osq-dark">
+                      <AppShell />
+                    </div>
+                  </ProtectedRoute>
+                }
+              >
+                <Route index element={<Dashboard />} />
+                <Route path="onboarding" element={<Onboarding />} />
+                <Route path="audit" element={<WebsiteAudit />} />
+                <Route path="content-strategy" element={<ContentStrategy />} />
+                <Route path="competitors" element={<CompetitorResearch />} />
+                <Route path="seo-strategy" element={<SEOStrategy />} />
+                <Route path="progress" element={<ProgressView />} />
+                <Route path="reports" element={<ReportsView />} />
+                <Route path="account" element={<AccountView />} />
+                {/* aliases — keep old routes working, mapped into new IA */}
+                <Route path="intelligence" element={<Navigate to="/app/audit" replace />} />
+                <Route path="strategy" element={<Navigate to="/app/seo-strategy" replace />} />
+                <Route path="content" element={<Navigate to="/app/content-strategy" replace />} />
+              </Route>
+
+              {/* Admin (scoped theme root) */}
+              <Route
+                path="/admin"
+                element={
+                  <ProtectedRoute adminOnly>
+                    <div id="osq-root" className="osq-dark">
+                      <AppShell />
+                    </div>
+                  </ProtectedRoute>
+                }
+              >
+                <Route index element={<Admin />} />
+              </Route>
+
+              {/* Existing marketing site */}
+              <Route path="/*" element={<MarketingSite />} />
+            </Routes>
+            <Toaster />
+          </ThemeProvider>
+        </AuthProvider>
       </BrowserRouter>
     </div>
   );
