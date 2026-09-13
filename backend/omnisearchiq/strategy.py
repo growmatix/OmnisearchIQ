@@ -5,6 +5,7 @@ from real audit findings (Phase 3 issues + Phase 4 intelligence). No LLM, no
 external paid APIs, and no fabricated keyword volume/difficulty/CPC.
 """
 import logging
+import re
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 import uuid
@@ -143,6 +144,38 @@ async def generate_seo_strategy(audit_id):
     return strategy
 
 
+def _sem_coverage(m):
+    wc = m.get("word_count", 0) or 0
+    hs = m.get("headings") or {}
+    nh = len((hs.get("h2") or []) + (hs.get("h3") or []))
+    q = sum(1 for h in ((hs.get("h2") or []) + (hs.get("h3") or [])) if str(h).strip().endswith("?"))
+    score = min(40, wc / 25) + min(20, nh * 3) + min(20, len(m.get("secondary_topics") or []) * 6) + (20 if q else 0)
+    return int(min(100, score))
+
+
+def _dedupe_questions(qs):
+    seen, out = set(), []
+    for q in qs:
+        key = " ".join(sorted(t for t in re.findall(r"[a-z]+", q.lower()) if t not in
+                              {"what", "is", "a", "an", "the", "does", "do", "of", "in", "for", "to", "how", "are"}))
+        if key and key not in seen:
+            seen.add(key)
+            out.append(q)
+    return out
+
+
+def _gen_questions(topic, ptype, intent):
+    t = topic
+    qs = [f"What is {t}?", f"What are the benefits of {t}?", f"Who is {t} for?"]
+    if ptype in ("Service", "Service + Location", "Product", "Location") or intent == "Commercial":
+        qs += [f"How much does {t} cost?", f"What is included in {t}?", f"How do I get started with {t}?"]
+    if ptype == "Comparison" or " vs " in t.lower():
+        qs += [f"Which is better in {t}?", f"What is the difference in {t}?"]
+    if ptype in ("Guide", "Article", "List"):
+        qs += [f"How does {t} work?", f"What should I consider for {t}?"]
+    return qs[:6]
+
+
 async def generate_content_strategy(audit_id):
     db, audit, issues = await _load(audit_id)
     if not audit:
@@ -151,62 +184,185 @@ async def generate_content_strategy(audit_id):
     tmap = intel.get("topic_map") or {}
     ownership = intel.get("topic_ownership") or []
     primary = intel.get("primary_topics") or {}
+    quality = intel.get("analysis_quality") or {"state": "Reliable", "flags": []}
 
-    # content gaps: thin/low-depth/weak-coverage pages + missing subtopics
-    gap_issues = [i for i in issues if i["rule_id"] in ("CONTENT-001", "CONTENT-002", "TOPIC-001", "TOPIC-009")]
-    content_gaps = [{"url": i["url"], "issue": i["name"], "evidence": i.get("evidence", {})} for i in gap_issues][:20]
-    missing_topics = [{"topic": t["topic"], "coverage_score": t["coverage_score"], "missing": t["missing_areas"]}
-                      for t in ownership if t["coverage_score"] < 60][:12]
+    # per-url issue categories
+    url_cats = defaultdict(set)
+    for i in issues:
+        url_cats[i["url"]].add(i["category"])
 
-    # question opportunities from topic map questions + AEO findings
-    aeo_q = [i["url"] for i in issues if i["rule_id"] in ("AEO-002", "AEO-012", "AEO-016")]
-    question_opportunities = [{"question": q} for q in (tmap.get("questions") or [])][:20]
-
-    # keyword intelligence WITHOUT external metrics (derived terms only)
-    kw = Counter()
+    # ---- Existing content (strategic) ----
+    existing = []
     for u, m in primary.items():
+        cats = url_cats.get(u, set())
+        cov = _sem_coverage(m)
+        wc = m.get("word_count", 0) or 0
+        if wc < 150:
+            action, reason = "Expand", "Very little content for the topic."
+        elif "content" in cats and any(i["rule_id"] == "CONTENT-003" for i in issues if i["url"] == u):
+            action, reason = "Consolidate / Review", "Overlaps heavily with another page."
+        elif cov < 55:
+            action, reason = "Improve", "Limited depth and supporting concepts."
+        elif cov < 72:
+            action, reason = "Refresh", "Solid base but missing questions or structure."
+        else:
+            action, reason = "Keep", "Well-covered for its topic."
+        existing.append({
+            "url": u, "page_type": m.get("content_type"), "primary_topic": m.get("detected_primary_topic"),
+            "secondary_topics": m.get("secondary_topics", []), "intent": m.get("intent"),
+            "cluster": (m.get("detected_primary_topic") or "").split(" in ")[0],
+            "semantic_coverage": cov, "confidence": m.get("confidence"),
+            "seo": "on_page" not in cats, "aeo": "aeo" not in cats, "geo": "geo" not in cats,
+            "recommended_action": action, "reason": reason,
+            "priority": ("High Priority" if action in ("Expand", "Improve") and m.get("importance", 0) >= 40
+                         else "Strategic Expansion" if action in ("Expand", "Improve") else "Maintenance"),
+        })
+    existing.sort(key=lambda x: -(1 if x["recommended_action"] in ("Expand", "Improve") else 0))
+
+    # ---- Clusters (topical authority) ----
+    def _pages_of(us):
+        return [primary[u] for u in us if u in primary]
+    clusters = []
+    for t in ownership:
+        us = t["relevant_pages"]
+        pm = _pages_of(us)
+        types = Counter(x.get("content_type") for x in pm)
+        pillar = max(us, key=lambda u: primary.get(u, {}).get("importance", 0)) if us else None
+        clusters.append({
+            "cluster": t["topic"], "coverage_score": t["coverage_score"],
+            "page_count": t["relevant_page_count"], "pages": us[:8],
+            "pillar_page": pillar, "pillar_status": ("Strengthen Existing Pillar" if t["relevant_page_count"] >= 3 else "Pillar Opportunity"),
+            "page_types": dict(types), "questions_answered": t.get("questions_answered", 0),
+            "internal_connections": t.get("internal_connections", 0), "missing_areas": t.get("missing_areas", []),
+            "aeo_readiness": max(0, 100 - sum(1 for x in pm for c in [url_cats.get(x_url, set()) for x_url in us] if "aeo" in c) * 10) if pm else 0,
+        })
+
+    # ---- Content gaps (multi-level) ----
+    gaps = []
+
+    def _gap(name, gtype, parent, cov, why, action, priority="High Priority", intent="", existing_page=None, suggested=None):
+        gaps.append({"gap": name, "type": gtype, "parent_topic": parent, "current_coverage": cov,
+                     "why": why, "recommended_action": action, "intent": intent,
+                     "existing_page": existing_page, "suggested_page": suggested,
+                     "aeo_value": "High" if gtype in ("Question Gap", "AEO Gap") else "Medium",
+                     "geo_value": "High" if gtype == "GEO Gap" else "Medium",
+                     "priority": priority, "confidence": "Medium"})
+    for t in ownership:
+        if t["relevant_page_count"] < 3:
+            _gap(f"Strengthen the '{t['topic']}' cluster", "Topic Cluster Gap", t["topic"],
+                 f"{t['relevant_page_count']} page(s)", "Only a few pages support this topic — add supporting content to build authority.",
+                 "Create Supporting Page", suggested=f"More content around {t['topic']}")
+        if t.get("questions_answered", 0) == 0:
+            _gap(f"Answer key questions about '{t['topic']}'", "Question Gap", t["topic"], "0 Q&A",
+                 "This topic has no clear question/answer content for answer engines.", "Add FAQ / direct answers", intent="Informational")
+    for i in issues:
+        if i["rule_id"] in ("CONTENT-001", "CONTENT-002"):
+            _gap(f"Deepen: {(primary.get(i['url']) or {}).get('detected_primary_topic', i['url'])}", "Page Gap",
+                 (primary.get(i["url"]) or {}).get("detected_primary_topic", ""), f"{i.get('evidence', {}).get('word_count', '?')} words",
+                 "Page is thin for its topic and page type.", "Expand this page", existing_page=i["url"], priority="High Priority")
+        elif i["category"] == "aeo":
+            _gap(f"Improve answer readiness: {i['name']}", "AEO Gap", (primary.get(i["url"]) or {}).get("detected_primary_topic", ""),
+                 "Partial", "Content is hard to extract as a direct answer.", "Add concise direct answers", existing_page=i["url"], priority="Quick Win")
+        elif i["category"] == "geo":
+            _gap(f"Improve generative readiness: {i['name']}", "GEO Gap", (primary.get(i["url"]) or {}).get("detected_primary_topic", ""),
+                 "Partial", "Entities/facts are hard for AI systems to extract and attribute.", "Clarify entities & add evidence", existing_page=i["url"], priority="Strategic Expansion")
+    # de-dup gaps by (name)
+    seen, gaps_u = set(), []
+    for g in gaps:
+        if g["gap"] not in seen:
+            seen.add(g["gap"])
+            gaps_u.append(g)
+    gaps = gaps_u[:40]
+
+    # ---- Topic opportunities ----
+    topic_opps = []
+    for t in ownership:
+        cov = t["coverage_score"]
+        action = ("Build Pillar Page" if t["relevant_page_count"] >= 3 and t.get("internal_connections", 0) < t["relevant_page_count"]
+                  else "Expand Existing Topic" if cov >= 60 else "Strengthen Weak Cluster")
+        topic_opps.append({"topic": t["topic"], "ownership": f"{t['relevant_page_count']} pages", "coverage": cov,
+                           "pages": t["relevant_pages"][:6], "semantic_coverage": cov,
+                           "aeo": "Opportunity" if t.get("questions_answered", 0) == 0 else "OK",
+                           "geo": "Opportunity", "missing_areas": t.get("missing_areas", []),
+                           "recommended_action": action,
+                           "priority": ("High Priority" if cov < 60 else "Strategic Expansion")})
+
+    # ---- Question opportunities (generated + deduped) ----
+    existing_qs = set()
+    for u, m in primary.items():
+        for h in ((m.get("headings") or {}).get("h2") or []) + ((m.get("headings") or {}).get("h3") or []):
+            if str(h).strip().endswith("?"):
+                existing_qs.add(str(h).strip().lower())
+    q_out = []
+    for u, m in list(primary.items()):
+        if m.get("importance", 0) < 30:
+            continue
+        for q in _gen_questions(m["detected_primary_topic"], m.get("content_type"), m.get("intent")):
+            answered = any(qq in existing_qs for qq in [q.lower()] if qq)
+            q_out.append({"question": q, "parent_topic": m["detected_primary_topic"], "intent": m.get("intent"),
+                          "journey_stage": ("Decision" if "cost" in q.lower() or "get started" in q.lower()
+                                            else "Evaluation" if "difference" in q.lower() or "better" in q.lower() or "included" in q.lower()
+                                            else "Discovery"),
+                          "answered": answered, "recommended_page": u,
+                          "recommended_format": ("Comparison table" if "difference" in q.lower() or "better" in q.lower()
+                                                 else "Direct answer + FAQ"),
+                          "aeo_value": "High", "priority": ("Quick Win" if not answered else "Maintenance")})
+    # dedupe canonical questions
+    dd = _dedupe_questions([q["question"] for q in q_out])
+    q_seen, questions = set(), []
+    for q in q_out:
+        if q["question"] in dd and q["question"] not in q_seen:
+            q_seen.add(q["question"])
+            questions.append(q)
+    questions = [q for q in questions if not q["answered"]][:24]
+
+    strong = [t["topic"] for t in ownership if t["coverage_score"] >= 75][:8]
+    weak = [t["topic"] for t in ownership if 40 <= t["coverage_score"] < 70][:8]
+    to_improve = [e for e in existing if e["recommended_action"] in ("Improve", "Expand", "Refresh")][:20]
+    to_create = [{"suggested_topic": t["topic"], "reason": "Under-covered topic cluster", "content_type": "Supporting article",
+                  "priority": "Strategic Expansion"} for t in ownership if t["coverage_score"] < 60][:10]
+
+    # keyword themes (own content only)
+    kw = Counter()
+    for m in primary.values():
         kw[m.get("detected_primary_topic", "")] += 2
         for s in (m.get("secondary_topics") or []):
             kw[s] += 1
-        for c in (m.get("supporting_concepts") or []):
-            kw[c] += 1
-    keyword_intelligence = {
-        "note": "Derived from your own content — no external search volume, difficulty or CPC.",
-        "themes": [{"term": t, "prominence": n} for t, n in kw.most_common(25) if t],
-    }
-
-    # potential cannibalization: same detected primary topic on multiple important pages
-    topic_pages = defaultdict(list)
-    for u, m in primary.items():
-        topic_pages[m.get("detected_primary_topic")].append(u)
-    cannibalization = [{"topic": t, "pages": us[:6]} for t, us in topic_pages.items() if t and len(us) > 1][:12]
-
-    # search journey coverage by intent
     intents = Counter(m.get("intent", "Informational") for m in primary.values())
     stages = ["Informational", "Commercial", "Transactional", "Navigational", "Local"]
-    search_journey = {
-        "coverage": {s: intents.get(s, 0) for s in stages},
-        "missing_stages": [s for s in stages if intents.get(s, 0) == 0 and s in ("Commercial", "Transactional")],
-    }
 
     strategy = {
-        "content_health_summary": (f"{len(content_gaps)} pages need content improvement; "
-                                   f"{len(missing_topics)} topics are under-covered."),
-        "strong_topics": [t["topic"] for t in ownership if t["coverage_score"] >= 70][:8],
-        "weak_topics": [t["topic"] for t in ownership if 40 <= t["coverage_score"] < 70][:8],
-        "missing_topics": missing_topics,
-        "pages_to_improve": content_gaps,
-        "pages_to_create": [{"suggested_topic": m["topic"], "reason": "Low coverage / missing supporting content"}
-                            for m in missing_topics][:10],
-        "question_opportunities": question_opportunities,
-        "content_gaps": content_gaps,
-        "keyword_intelligence": keyword_intelligence,
-        "potential_cannibalization": cannibalization,
-        "search_journey": search_journey,
+        "analysis_quality": quality,
+        "content_health_summary": (f"Your site covers {len(ownership)} topic clusters. "
+                                   f"{len(strong)} are strong, {len(weak)} need work, and we found "
+                                   f"{len(gaps)} content gaps and {len(questions)} question opportunities."),
+        "strong_topics": strong, "weak_topics": weak,
+        "clusters": clusters,
+        "content_gaps": gaps,
+        "missing_topics": [{"topic": t["topic"], "coverage_score": t["coverage_score"], "missing": t["missing_areas"]}
+                           for t in ownership if t["coverage_score"] < 60][:12],
+        "topic_opportunities": topic_opps,
+        "pages_to_improve": to_improve,
+        "pages_to_create": to_create,
+        "question_opportunities": questions,
+        "existing_content": existing,
+        "keyword_intelligence": {"note": "Derived from your own content — no external volume/difficulty/CPC.",
+                                 "themes": [{"term": t, "prominence": n} for t, n in kw.most_common(25) if t]},
+        "search_journey": {"coverage": {s: intents.get(s, 0) for s in stages},
+                           "missing_stages": [s for s in stages if intents.get(s, 0) == 0 and s in ("Commercial", "Transactional")]},
+        "content_plan": {
+            "top_priorities": [g["gap"] for g in gaps if g["priority"] == "High Priority"][:6],
+            "pages_to_improve": [e["url"] for e in to_improve][:8],
+            "content_to_create": [t["suggested_topic"] for t in to_create][:8],
+            "questions_to_answer": [q["question"] for q in questions][:8],
+            "days_1_30": [g["gap"] for g in gaps if g["priority"] == "High Priority"][:6],
+            "days_31_60": [o["topic"] for o in topic_opps if o["priority"] == "High Priority"][:6],
+            "days_61_90": [t["suggested_topic"] for t in to_create][:6],
+        },
         "topic_map": tmap,
         "generated_at": _now(),
-        "disclaimer": "Content strategy is derived from your real crawl and topic analysis.",
+        "disclaimer": "Content strategy is derived from your real crawl and topic analysis. It improves readiness — it does not guarantee rankings, traffic or AI citations.",
     }
     await db.osq_audits.update_one({"id": audit_id}, {"$set": {"content_strategy": strategy}})
-    logger.info("[strategy] content strategy generated audit=%s", audit_id)
+    logger.info("[strategy] content strategy generated audit=%s gaps=%s q=%s", audit_id, len(gaps), len(questions))
     return strategy

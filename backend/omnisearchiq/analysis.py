@@ -7,6 +7,7 @@ Structured Data, Trust. Everything is deterministic. NO LLM.
 """
 import json
 import logging
+import re
 from collections import Counter, defaultdict
 from urllib.parse import urlparse
 from datetime import datetime, timezone
@@ -114,56 +115,82 @@ def _nid():
     return str(uuid.uuid4())
 
 
-def classify_page(page, site_host):
-    """Deterministic page type + search intent + importance."""
+def classify_page(page, site_host, brand=""):
+    """Deterministic page type + primary/secondary search intent + importance.
+    Returns dict: page_type, intent, intent_secondary, importance."""
     url = (page.get("url") or "").lower()
     path = urlparse(url).path
     title = (page.get("title") or "").lower()
+    h1 = (page.get("h1_text") or "").lower()
+    blob = f"{path} {title} {h1}"
     depth = page.get("depth", 0)
+
+    has_vs = (" vs " in f" {title} ") or ("-vs-" in path) or (" versus " in blob)
+    has_in_loc = bool(re.search(r"\bin\s+[a-z]", title)) or bool(re.search(r"-in-[a-z]", path))
+    is_blog = any(k in path for k in ("/blog/", "/insights/", "/articles/", "/article/", "/news/", "/resources/", "/post/"))
+    is_service = any(k in path for k in ("/service", "/solutions", "/workspace", "/office", "/coworking", "/desk", "/space")) or "services" in title
+    is_product = any(k in path for k in ("/product", "/shop", "/item", "/plans", "/pricing"))
 
     ptype = "Other"
     if path in ("", "/"):
         ptype = "Homepage"
     elif any(k in path for k in ("/contact",)):
         ptype = "Contact"
-    elif any(k in path for k in ("/about", "/about-us")):
+    elif any(k in path for k in ("/about", "/about-us", "/team", "/who-we-are")):
         ptype = "About"
-    elif any(k in path for k in ("/privacy", "/terms", "/legal", "/disclaimer")):
+    elif any(k in path for k in ("/privacy", "/terms", "/legal", "/disclaimer", "/refund", "/cookie")):
         ptype = "Legal"
-    elif any(k in path for k in ("/blog/", "/article", "/news", "/post")):
-        ptype = "Article"
-    elif any(k in path for k in ("/product", "/shop", "/item")):
-        ptype = "Product"
-    elif any(k in path for k in ("/service", "/solutions")):
-        ptype = "Service"
-    elif any(k in path for k in ("/category", "/collection")):
-        ptype = "Category"
-    elif any(k in path for k in ("/faq", "/faqs", "/help")):
+    elif any(k in path for k in ("/author/", "/authors/")):
+        ptype = "Author"
+    elif any(k in blob for k in ("/faq", "faqs", "frequently asked")):
         ptype = "FAQ"
-    elif any(k in path for k in ("/guide", "/how-to", "/tutorial")):
-        ptype = "Guide"
+    elif has_vs:
+        ptype = "Comparison"
+    elif is_blog:
+        if any(k in blob for k in ("how to", "how-to", "/guide", "guide", "tutorial", "step by step")):
+            ptype = "Guide"
+        elif re.search(r"\b(top|best)\b|\b\d+\s+(ways|tips|things|reasons|types)\b", title) or re.search(r"/\d+-", path):
+            ptype = "List"
+        elif any(k in blob for k in ("case study", "case-study", "success story")):
+            ptype = "Case Study"
+        else:
+            ptype = "Article"
+    elif is_service and has_in_loc:
+        ptype = "Service + Location"
+    elif has_in_loc and any(k in blob for k in ("office", "space", "coworking", "desk", "workspace", "location", "near")):
+        ptype = "Location"
+    elif is_service:
+        ptype = "Service"
+    elif is_product:
+        ptype = "Product"
+    elif any(k in path for k in ("/category", "/collection", "/topics")):
+        ptype = "Category"
 
-    intent = "Informational"
-    if any(k in url for k in ("buy", "cart", "checkout", "signup", "sign-up", "pricing", "demo", "order", "contact")):
-        intent = "Transactional"
-    elif any(k in url for k in ("best", "review", "compare", "vs", "top-", "alternatives")):
-        intent = "Commercial"
-    elif ptype in ("Homepage", "About") or any(k in url for k in ("login", "account")):
+    # ---- intent (primary + secondary) ----
+    intent, intent_secondary = "Informational", None
+    if any(k in blob for k in ("buy", "cart", "checkout", "sign-up", "signup", "order", "book ", "book-", "get-started", "get started", "free trial", "demo", "quote")):
+        intent, intent_secondary = "Transactional", ("Local" if has_in_loc else "Commercial")
+    elif ptype in ("Service + Location", "Location"):
+        intent, intent_secondary = "Commercial", "Local"
+    elif ptype == "Comparison":
+        intent, intent_secondary = "Commercial", "Informational"
+    elif ptype in ("Service", "Product", "Category") or any(k in blob for k in ("pricing", "plans", "best ", "review", "top ", "alternatives", "solutions")):
+        intent, intent_secondary = "Commercial", ("Local" if has_in_loc else None)
+    elif ptype in ("Homepage", "About") or any(k in path for k in ("/login", "/account", "/dashboard")):
         intent = "Navigational"
-    elif any(k in url for k in ("location", "near-me", "city")):
-        intent = "Local"
+    elif ptype in ("Article", "Guide", "List", "FAQ", "Case Study") or any(k in blob for k in ("what is", "what-is", "how does", "why ", "how to")):
+        intent, intent_secondary = "Informational", ("Commercial" if is_service else None)
+    if has_in_loc and intent != "Local" and intent_secondary != "Local":
+        intent_secondary = intent_secondary or "Local"
 
-    # importance 0-100: shallow depth + inbound links + homepage
     inl = page.get("_inbound", 0)
-    imp = 0
-    imp += max(0, 40 - depth * 12)          # depth 0 ->40, 1->28, 2->16...
-    imp += min(40, inl * 4)                  # inbound links
+    imp = max(0, 40 - depth * 12) + min(40, inl * 4)
     if ptype == "Homepage":
         imp += 25
-    if ptype in ("Service", "Product", "Category"):
-        imp += 10
+    if ptype in ("Service", "Service + Location", "Product", "Category", "Location"):
+        imp += 12
     importance = max(0, min(100, imp))
-    return ptype, intent, importance
+    return {"page_type": ptype, "intent": intent, "intent_secondary": intent_secondary, "importance": importance}
 
 
 def primary_topic(page):
@@ -264,8 +291,9 @@ async def analyze_audit(audit_id):
 
     # classify pages
     for p in pages:
-        pt, intent, imp = classify_page(p, site_host)
-        p["_ptype"], p["_intent"], p["_importance"] = pt, intent, imp
+        c = classify_page(p, site_host)
+        p["_ptype"], p["_intent"], p["_importance"] = c["page_type"], c["intent"], c["importance"]
+        p["_intent2"] = c["intent_secondary"]
 
     issues = []
 

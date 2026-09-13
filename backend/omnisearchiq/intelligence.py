@@ -14,10 +14,81 @@ from datetime import datetime, timezone
 import uuid
 
 from .config import get_db
-from .analysis import SEV_POINTS, CATEGORY_WEIGHTS as P3_WEIGHTS
+from .analysis import SEV_POINTS, CATEGORY_WEIGHTS as P3_WEIGHTS, classify_page
 
 logger = logging.getLogger("omnisearchiq.intelligence")
 RULES_VERSION = "1.0"
+
+BRAND_SEP = re.compile(r"\s*[\|\-–—:·»<>]\s*")
+GENERIC_TOPIC = {"home", "homepage", "welcome", "untitled", "index", "blog", "page", "services", "products"}
+SMALL_WORDS = {"in", "of", "for", "as", "to", "the", "a", "an", "and", "or", "vs", "at", "on", "with", "by", "your"}
+
+
+def _title_case(s):
+    ws = s.split()
+    out = []
+    for i, w in enumerate(ws):
+        if w.isupper() and len(w) <= 4:
+            out.append(w)
+        elif w.lower() in SMALL_WORDS and 0 < i < len(ws) - 1:
+            out.append(w.lower())
+        else:
+            out.append(w[:1].upper() + w[1:])
+    return " ".join(out)
+
+
+def _clean_title(title, brand):
+    if not title:
+        return ""
+    parts = [p.strip() for p in BRAND_SEP.split(title) if p.strip()]
+    if brand:
+        bl = brand.lower()
+        kept = [p for p in parts if bl not in p.lower()]
+        parts = kept or parts
+    # pick the longest meaningful segment (usually the topic, not the brand)
+    parts.sort(key=lambda p: -len(p.split()))
+    return parts[0] if parts else title.strip()
+
+
+def _humanize_slug(url):
+    seg = urlparse(url).path.strip("/").split("/")
+    seg = [s for s in seg if s]
+    last = seg[-1] if seg else ""
+    last = re.sub(r"\.(html?|php|aspx|jsp)$", "", last)
+    words = [w for w in re.split(r"[-_%]+", last) if w and not w.isdigit()]
+    return " ".join(words).strip()
+
+
+def _phrase_topic(title, h1, url, brand, text):
+    """Choose a meaningful multi-word primary topic from real page evidence."""
+    ct = _clean_title(title, brand)
+    slug = _humanize_slug(url)
+    h1c = _clean_title(h1, brand)
+    candidates = []
+    for c, base in ((ct, 30), (h1c, 22), (slug, 20)):
+        n = len((c or "").split())
+        if c and c.lower() not in GENERIC_TOPIC and 2 <= n <= 10:
+            candidates.append((base + min(n, 6), c))
+    chosen = ""
+    if candidates:
+        candidates.sort(key=lambda x: -x[0])
+        chosen = candidates[0][1]
+    else:
+        chosen = ct or slug or h1c or (title or "").strip()
+    chosen = _title_case(re.sub(r"\s+", " ", chosen)).strip()[:90] or "Untitled"
+
+    # confidence from cross-signal agreement + body prominence
+    ptoks = set(tok(chosen))
+    agree, total = 0, 0
+    for src in (title, h1, slug):
+        if src and ptoks:
+            total += 1
+            if len(ptoks & set(tok(src))) / max(1, len(ptoks)) >= 0.5:
+                agree += 1
+    body_hit = (len(ptoks & set(tok(text))) / max(1, len(ptoks))) if ptoks else 0
+    conf = int(min(100, (agree / max(1, total)) * 60 + body_hit * 40)) if total else 40
+    level = "High" if conf >= 75 else "Medium" if conf >= 50 else "Low"
+    return chosen, conf, level
 
 # Phase 4 category weights (rulebook); merged with Phase 3 for Search Presence.
 P4_WEIGHTS = {"aeo": 10, "geo": 10, "ai_readiness": 8, "topical_authority": 9,
@@ -96,6 +167,31 @@ def cosine(a, b):
     return num / (da * db) if da and db else 0.0
 
 
+def _analysis_quality(page_meta):
+    """Deterministic sanity checks on topic/intent/type extraction quality."""
+    n = max(1, len(page_meta))
+    metas = list(page_meta.values())
+    single = sum(1 for m in metas if len((m["detected_primary_topic"] or "").split()) <= 1) / n
+    other = sum(1 for m in metas if m["content_type"] == "Other") / n
+    intents = Counter(m["intent"] for m in metas)
+    top_intent = (intents.most_common(1)[0][1] / n) if intents else 0
+    confs = Counter(m["confidence"] for m in metas)
+    flat_conf = (confs.most_common(1)[0][1] / n) if confs else 0
+    flags = []
+    if single > 0.4:
+        flags.append("Many pages have single-word topics")
+    if other > 0.6:
+        flags.append("Most pages are unclassified")
+    if top_intent > 0.9:
+        flags.append("Search intent looks uniform")
+    if flat_conf > 0.8:
+        flags.append("Topic confidence looks uniform")
+    state = "Reliable" if not flags else "Needs Review" if len(flags) >= 2 else "Partial"
+    return {"state": state, "flags": flags,
+            "single_word_topic_pct": round(single * 100),
+            "unclassified_pct": round(other * 100)}
+
+
 async def analyze_intelligence(audit_id):
     db = get_db()
     audit = await db.osq_audits.find_one({"id": audit_id})
@@ -129,25 +225,36 @@ async def analyze_intelligence(audit_id):
         docs[p["url"]] = tf
         for t in set(tokens):
             df[t] += 1
-        # primary topic (weighted signals)
-        path = urlparse(p["url"]).path
-        signal_terms = Counter()
-        for w, src in [(PRIMARY_WEIGHTS["title"], title), (PRIMARY_WEIGHTS["h1"], h1),
-                       (PRIMARY_WEIGHTS["url"], path.replace("-", " ").replace("/", " ")),
-                       (PRIMARY_WEIGHTS["headings"], " ".join((headings.get("h2") or []) + (headings.get("h3") or []))),
-                       (PRIMARY_WEIGHTS["meta"], p.get("meta_description") or "")]:
-            for t in set(tok(src)):
-                signal_terms[t] += w
-        top = [t for t, _ in signal_terms.most_common(6)]
-        conf = min(100, (25 if title else 0) + (20 if h1 else 0) + 15 + (10 if top else 0))
+        # real page-type + intent (persisted classification, not defaults)
+        cls = classify_page(p, "", brand)
+        p["_ptype"], p["_intent"], p["_importance"] = cls["page_type"], cls["intent"], cls["importance"]
+        # phrase-first primary topic from real evidence
+        primary, conf, conf_level = _phrase_topic(title, h1, p["url"], brand, text)
+        # secondary topics from cleaned subheadings
+        subs = []
+        for hh in ((headings.get("h2") or []) + (headings.get("h3") or []))[:12]:
+            c = _clean_title(hh, brand)
+            if c and 2 <= len(c.split()) <= 8 and c.lower() != primary.lower():
+                subs.append(_title_case(c)[:70])
+        seen, secondary = set(), []
+        for sname in subs:
+            k = sname.lower()
+            if k not in seen:
+                seen.add(k)
+                secondary.append(sname)
+        # location entities (proper-noun after "in")
+        locs = re.findall(r"\bin\s+([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)", title + " " + h1)
         page_meta[p["url"]] = {
-            "detected_primary_topic": (top[0] if top else (title[:60] or "unknown")),
-            "secondary_topics": top[1:4],
+            "detected_primary_topic": primary,
+            "secondary_topics": secondary[:4],
             "confidence": conf,
-            "intent": p.get("_intent") or "Informational",
-            "content_type": p.get("_ptype") or "Other",
-            "supporting_concepts": [t for t, _ in tf.most_common(8) if t not in top][:6],
-            "importance": p.get("_importance", 0),
+            "confidence_level": conf_level,
+            "intent": cls["intent"],
+            "intent_secondary": cls["intent_secondary"],
+            "content_type": cls["page_type"],
+            "location_entities": list(dict.fromkeys(locs))[:3],
+            "supporting_concepts": [t for t, _ in tf.most_common(10) if t not in set(tok(primary))][:6],
+            "importance": cls["importance"] or p.get("_importance", 0),
             "word_count": p.get("word_count", 0),
             "headings": headings,
             "text": text,
@@ -264,9 +371,19 @@ async def analyze_intelligence(audit_id):
 
     # ---- clustering + topical authority + topic map ----
     # cluster by dominant primary topic term
+    # cluster by the core concept of each primary topic (strip location + modifiers)
+    def _cluster_key(topic, locs):
+        t = topic.lower()
+        for loc in (locs or []):
+            t = t.replace(" in " + loc.lower(), "").replace(loc.lower(), "")
+        toks = [w for w in tok(t) if w not in STOP]
+        # drop trailing location-ish / generic single tokens, keep first 2 meaningful
+        head = toks[:2] if len(toks) >= 2 else toks[:1]
+        return _title_case(" ".join(head)) if head else topic
+
     clusters = defaultdict(list)
     for u, m in page_meta.items():
-        clusters[m["detected_primary_topic"]].append(u)
+        clusters[_cluster_key(m["detected_primary_topic"], m.get("location_entities"))].append(u)
 
     # collect questions across site
     all_questions = []
@@ -351,6 +468,7 @@ async def analyze_intelligence(audit_id):
         "topic_ownership": topic_ownership,
         "topic_map": topic_map,
         "target_topic_override": target_topic or None,
+        "analysis_quality": _analysis_quality(page_meta),
         "disclaimer": "Readiness signals are derived from your website content only. "
                       "OmniSearchIQ does not measure actual visibility in ChatGPT, Gemini or Perplexity.",
         "computed_at": _now(),

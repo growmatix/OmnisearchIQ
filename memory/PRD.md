@@ -28,6 +28,12 @@ Build **OmniSearchIQ**, a deterministic Search Intelligence SaaS, inside the Gro
 - NO LLM / mock data for OmniSearchIQ metrics. NO billing yet. Do not lightly alter `netsafe.py`.
 - Old audits keep old scoring; new scoring applies to reprocessed Nukleus + all new audits.
 
+## Phase 5.1 — Content Intelligence Correction (done, real data)
+- Root cause fixed: `classify_page` output was never persisted → intelligence defaulted every page to Other/Informational; primary topic used single highest-freq token.
+- Now: phrase-first primary topics (title/H1/URL evidence + agreement); real page-type + primary/secondary intent (Homepage/Service/Service+Location/Location/Comparison/Guide/List/FAQ/Article/Case Study/Product/Category/About/Contact/Legal/Author/Other); CALCULATED confidence (High/Med/Low); concept-based clusters; multi-level content gaps (Question/AEO/GEO/Topic Cluster/Page); deduped question opportunities (intent+journey); strategic existing-content actions + site-derived semantic coverage; analysis-quality sanity state (Reliable/Partial/Needs Review). Honest language (no ranking/AI-citation guarantees).
+- Frontend: new `ContentStrategyPage.jsx` — 7 tabs (Overview, Content Gaps, Topic Map, Topic Opportunities, Question Opportunities, Existing Content, Content Plan) with tooltips.
+- Verified on TWO domains: Nukleus (topics like "Virtual Office in India", "Hot Desk vs Dedicated Desk"; quality Reliable, 3% single-word) and Growmatix B2B agency ("B2B Digital Marketing Agency", "Digital PR for B2B"). Generic, not hard-coded. Frontend iteration_3.json: 100% (10/10) pass, no regressions.
+
 ## Backlog / Roadmap
 - P0: Re-Audit / Fix-Verification / Progress UI (Progress screen still coming-soon; lifecycle statuses computed).
 - P1: Competitor Intelligence (coming-soon). P1: Exports/Reporting PDF/CSV (coming-soon).

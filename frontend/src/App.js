@@ -22,9 +22,10 @@ import WebsiteAudit from "./omnisearchiq/pages/WebsiteAudit";
 import Dashboard from "./omnisearchiq/pages/Dashboard";
 import Admin from "./omnisearchiq/pages/Admin";
 import {
-  ContentStrategy, CompetitorResearch, SEOStrategy,
+  CompetitorResearch, SEOStrategy,
   ProgressView, ReportsView, AccountView,
 } from "./omnisearchiq/pages/Features";
+import ContentStrategyPage from "./omnisearchiq/pages/ContentStrategyPage";
 
 const ScrollToTop = () => {
   const { pathname } = useLocation();
@@ -83,7 +84,7 @@ function App() {
                 <Route index element={<Dashboard />} />
                 <Route path="onboarding" element={<Onboarding />} />
                 <Route path="audit" element={<WebsiteAudit />} />
-                <Route path="content-strategy" element={<ContentStrategy />} />
+                <Route path="content-strategy" element={<ContentStrategyPage />} />
                 <Route path="competitors" element={<CompetitorResearch />} />
                 <Route path="seo-strategy" element={<SEOStrategy />} />
                 <Route path="progress" element={<ProgressView />} />
