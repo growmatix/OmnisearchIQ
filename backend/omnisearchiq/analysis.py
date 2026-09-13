@@ -502,48 +502,23 @@ async def analyze_audit(audit_id):
     if issues:
         await db.osq_issues.insert_many(issues)
 
-    # ---------- deterministic scoring ----------
-    eligible = max(1, len(html_pages))
-    DIVISOR = 18  # max expected penalty points per page before score hits 0
-    cat_pen = Counter()
-    for it in issues:
-        if it["status"] in ("fixed", "ignored"):
-            continue
-        cat_pen[it["category"]] += SEV_POINTS.get(it["severity"], 1)
+    # ---------- deterministic scoring (prevalence-based, auditable) ----------
+    from .scoring import compute_scores
+    eligible = len(html_pages)
+    queued = await db.osq_audit_pages.count_documents(
+        {"audit_id": audit_id, "excluded": {"$ne": True},
+         "failed": {"$ne": True}, "crawled": {"$ne": True}})
+    targeted = eligible + queued
+    summary = compute_scores(issues, eligible, targeted)
+    summary["rules_version"] = RULES_VERSION
+    summary["analyzed_at"] = now
+    summary["audit_version"] = audit.get("sequence", 1)
 
-    scores = {}
-    for cat in CATEGORY_WEIGHTS:
-        pen = cat_pen.get(cat, 0)
-        score = max(0, round(100 - 100 * pen / (eligible * DIVISOR)))
-        scores[cat] = score
-
-    # Search Presence = weighted avg over implemented cats (renormalised)
-    total_w = sum(CATEGORY_WEIGHTS.values())
-    sp = round(sum(scores[c] * CATEGORY_WEIGHTS[c] for c in CATEGORY_WEIGHTS) / total_w)
-
-    active = [i for i in issues if i["status"] not in ("fixed", "ignored")]
-    summary = {
-        "search_presence_score": sp,
-        "category_scores": scores,
-        "issue_counts": {
-            "total": len(active),
-            "critical": sum(1 for i in active if i["severity"] == "Critical"),
-            "high": sum(1 for i in active if i["severity"] == "High"),
-            "medium": sum(1 for i in active if i["severity"] == "Medium"),
-            "low": sum(1 for i in active if i["severity"] == "Low"),
-            "opportunity": sum(1 for i in active if i["severity"] == "Opportunity"),
-            "fixed": sum(1 for i in issues if i["status"] == "fixed"),
-            "recurring": sum(1 for i in issues if i["status"] == "recurring"),
-            "new": sum(1 for i in issues if i["status"] == "new"),
-        },
-        "rules_version": RULES_VERSION,
-        "analyzed_at": now,
-        "eligible_pages": eligible,
-    }
     await db.osq_audits.update_one({"id": audit_id}, {"$set": {
         "analysis": summary, "analyzed": True}})
     await db.osq_scores.delete_many({"audit_id": audit_id})
     await db.osq_scores.insert_one({"id": _nid(), "audit_id": audit_id,
                                     "website_id": audit["website_id"], **summary})
-    logger.info("[analysis] audit=%s SP=%s issues=%s", audit_id, sp, len(active))
+    logger.info("[analysis] audit=%s SP=%s issues=%s", audit_id,
+                summary.get("search_presence_score"), len(issues))
     return summary

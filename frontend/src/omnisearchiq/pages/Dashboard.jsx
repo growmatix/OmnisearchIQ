@@ -8,6 +8,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { PageHeader } from "../components/EmptyState";
 import { Tip } from "../components/ui";
+import { ScoreDonut, band } from "../components/audit-ui";
 
 const HEALTH = [
   { label: "SEO Health", tip: "How well your pages are optimised for traditional search engines." },
@@ -49,21 +50,11 @@ const Dashboard = () => {
           const a = audits[0];
           setAudit(a);
           try {
-            const sc = await api.getAuditScores(a.id);
+            const sc = await api.scoreSummary(a.id);
             if (sc && sc.search_presence_score != null) setScores(sc);
-            const iss = await api.listAuditIssues(a.id);
-            const sev = (i) => (i.severity || "").toLowerCase();
-            const act = (iss || []).filter((i) => !["fixed", "ignored"].includes(i.status));
-            setAttn({
-              critical: act.filter((i) => sev(i) === "critical").length,
-              high: act.filter((i) => sev(i) === "high").length,
-              quick: act.filter((i) => i.priority === "Quick Win").length,
-              opportunities: act.filter((i) => sev(i) === "opportunity").length,
-            });
-            try {
-              const f = await api.todaysFocus(a.id);
-              setPriorities(f?.todays_focus || []);
-            } catch (e) { /* ignore */ }
+            const isum = await api.issuesSummary(a.id);
+            setAttn(isum?.by_severity || null);
+            setPriorities(isum?.top_issues || []);
           } catch (e) { /* analysis may be pending */ }
         }
       } catch (e) { /* ignore */ } finally { setLoading(false); }
@@ -107,43 +98,54 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Search Presence Score (empty until Phase 3) */}
+      {/* Search Presence Score */}
       <div className="osq-card rounded-2xl p-8 mb-6 flex flex-col md:flex-row items-center gap-8">
-        <div className="relative h-36 w-36 shrink-0">
-          <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
-            <circle cx="60" cy="60" r="52" fill="none" stroke="var(--osq-border)" strokeWidth="10" />
-            <circle cx="60" cy="60" r="52" fill="none" stroke="#34E3A6" strokeWidth="10" strokeDasharray="12 340" strokeLinecap="round" opacity="0.4" />
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            {scores ? (<><span className="text-3xl font-display font-bold gradient-text">{scores.search_presence_score}</span><span className="text-[10px] osq-muted">/ 100</span></>) : <Gauge className="h-8 w-8 osq-muted" />}
-          </div>
-        </div>
+        <ScoreDonut value={scores ? scores.search_presence_score : null} size={144} />
         <div>
-          <h2 className="text-xl font-display font-bold flex items-center">Search Presence Score <Tip text="OmniSearchIQ's proprietary 0-100 measure combining SEO, technical, content, AEO, GEO and topical-authority readiness." /></h2>
+          <h2 className="text-xl font-display font-bold flex items-center">Search Presence Score <Tip text="OmniSearchIQ's deterministic 0-100 measure combining SEO, technical, content, AEO, GEO and topical-authority readiness." /></h2>
           {scores ? (
-            <p className="osq-muted mt-2 max-w-md">Status: <span className="text-[#34E3A6] font-semibold">{scores.search_presence_score >= 85 ? "Excellent" : scores.search_presence_score >= 70 ? "Strong" : scores.search_presence_score >= 50 ? "Needs Improvement" : "Weak"}</span> — a proprietary assessment across SEO, technical health, content, AEO, GEO and related signals.</p>
+            <>
+              <p className="osq-muted mt-2 max-w-md">Status: <span className="font-semibold" style={{ color: band(scores.search_presence_score).color }}>{band(scores.search_presence_score).label}</span> — assessed across 13 categories from your real crawl.</p>
+              <div className="flex flex-wrap gap-2 mt-3 text-xs">
+                <span className="px-2.5 py-1 rounded-full bg-white/6"><span className="osq-muted">Coverage:</span> {scores.analysis_coverage}%</span>
+                <span className="px-2.5 py-1 rounded-full bg-white/6"><span className="osq-muted">Confidence:</span> {scores.confidence}</span>
+                <span className="px-2.5 py-1 rounded-full bg-white/6"><span className="osq-muted">Pages:</span> {scores.eligible_pages}</span>
+              </div>
+            </>
           ) : (
-            <p className="osq-muted mt-2 max-w-md">Complete an analysis to unlock your Search Presence Score. It will summarise how ready your website is for traditional search, answer engines and AI-driven discovery.</p>
+            <p className="osq-muted mt-2 max-w-md">Complete an analysis to unlock your Search Presence Score. It summarises how ready your website is for traditional search, answer engines and AI-driven discovery.</p>
           )}
         </div>
       </div>
 
-      {/* Health categories */}
+      {/* Health categories — clickable */}
       <h2 className="text-lg font-display font-bold mb-3">Health Categories</h2>
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-8">
         {HEALTH.map((h) => {
-          const KEYMAP = { "SEO Health": "on_page", "Technical Health": "technical", "Content Health": "content", "AEO Readiness": "aeo", "GEO & AI Readiness": "geo", "Topical Authority": "topical_authority" };
-          const val = scores && scores.category_scores ? scores.category_scores[KEYMAP[h.label]] : null;
+          const MAP = {
+            "SEO Health": { cat: "on_page", tab: "SEO" },
+            "Technical Health": { cat: "technical", tab: "Technical SEO" },
+            "Content Health": { cat: "content", tab: "Content" },
+            "AEO Readiness": { cat: "aeo", tab: "AEO" },
+            "GEO & AI Readiness": { cat: "geo", tab: "GEO & AI" },
+            "Topical Authority": { cat: "topical_authority", tab: "Content" },
+          };
+          const conf = MAP[h.label];
+          const card = scores?.category_scorecards ? scores.category_scorecards[conf.cat] : null;
+          const val = card ? card.score : null;
           return (
-          <div key={h.label} className="osq-card rounded-2xl p-5">
-            <p className="font-semibold flex items-center">{h.label}<Tip text={h.tip} /></p>
-            {val != null ? (
-              <p className="mt-2 text-2xl font-display font-bold gradient-text">{val}<span className="text-xs osq-muted font-normal"> / 100</span></p>
-            ) : (
-              <p className="osq-muted text-xs mt-2">Analyzed after your audit</p>
-            )}
-          </div>
-        );})}
+            <button key={h.label} onClick={() => navigate(`/app/audit?tab=${encodeURIComponent(conf.tab)}`)} data-testid={`dash-health-${conf.cat}`}
+              className="osq-card rounded-2xl p-5 text-left hover:border-[#34E3A6]/40 border border-transparent transition-colors group">
+              <p className="font-semibold flex items-center">{h.label}<Tip text={h.tip} /></p>
+              {scores ? (
+                <p className="mt-2 text-2xl font-display font-bold" style={{ color: val == null ? "#64748b" : band(val).color }}>{val == null ? "N/A" : val}<span className="text-xs osq-muted font-normal">{val == null ? "" : " / 100"}</span></p>
+              ) : (
+                <p className="osq-muted text-xs mt-2">Analyzed after your audit</p>
+              )}
+              {scores && <p className="text-[11px] osq-muted mt-1 group-hover:text-[#34E3A6]">View Analysis →</p>}
+            </button>
+          );
+        })}
       </div>
 
       <div className="grid lg:grid-cols-2 gap-6 mb-8">
@@ -151,33 +153,33 @@ const Dashboard = () => {
           <h2 className="text-lg font-display font-bold flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-amber-400" /> What Needs Your Attention</h2>
           {attn ? (
             <div className="grid grid-cols-2 gap-3 mt-4">
-              {[["Critical", attn.critical, "critical"], ["High Priority", attn.high, "high"], ["Quick Wins", attn.quick, "quick"], ["Opportunities", attn.opportunities, "opportunity"]].map(([label, n]) => (
-                <button key={label} onClick={() => navigate("/app/audit")} className="rounded-xl border border-white/10 p-3 text-left hover:border-[#34E3A6]/40 transition-colors">
-                  <p className="text-2xl font-display font-bold">{n}</p>
-                  <p className="osq-muted text-xs">{label}</p>
+              {[["Critical", attn.critical], ["High Priority", attn.high], ["Medium", attn.medium], ["Opportunities", attn.opportunity]].map(([label, n]) => (
+                <button key={label} onClick={() => navigate("/app/audit?tab=Issues")} className="rounded-xl border border-white/10 p-3 text-left hover:border-[#34E3A6]/40 transition-colors">
+                  <p className="text-2xl font-display font-bold">{n || 0}</p>
+                  <p className="osq-muted text-xs">{label} <span className="opacity-60">issue types</span></p>
                 </button>
               ))}
             </div>
           ) : (
-            <p className="osq-muted text-sm mt-3">Critical issues, high-priority fixes, quick wins and content opportunities will appear here after your first audit is analyzed.</p>
+            <p className="osq-muted text-sm mt-3">Critical issues, high-priority fixes and opportunities will appear here after your first audit is analyzed.</p>
           )}
         </div>
         <div className="osq-card rounded-2xl p-6">
           <h2 className="text-lg font-display font-bold flex items-center gap-2"><Target className="h-5 w-5 text-[#34E3A6]" /> Today's Priorities</h2>
           {priorities && priorities.length ? (
             <div className="mt-4 space-y-2">
-              {priorities.map((p, i) => (
-                <button key={i} onClick={() => navigate("/app/seo-strategy")} className="w-full text-left rounded-xl border border-white/10 p-3 hover:border-[#34E3A6]/40 transition-colors">
+              {priorities.slice(0, 5).map((p, i) => (
+                <button key={i} onClick={() => navigate("/app/audit?tab=Issues")} className="w-full text-left rounded-xl border border-white/10 p-3 hover:border-[#34E3A6]/40 transition-colors">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="font-medium text-sm">{p.issue}</p>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#34E3A6]/12 text-[#34E3A6] shrink-0">{p.priority}</span>
+                    <p className="font-medium text-sm">{p.name}</p>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#34E3A6]/12 text-[#34E3A6] shrink-0">{p.impact} impact</span>
                   </div>
-                  <p className="osq-muted text-xs mt-1 truncate">{p.affected_url}</p>
+                  <p className="osq-muted text-xs mt-1">{p.affected_page_count} affected page(s) · {p.difficulty} · {p.tab}</p>
                 </button>
               ))}
             </div>
           ) : (
-            <p className="osq-muted text-sm mt-3">Your 3-5 highest-impact actions, drawn from real audit findings, will be listed here once analysis is available.</p>
+            <p className="osq-muted text-sm mt-3">Your highest-impact actions, drawn from real grouped findings, will be listed here once analysis is available.</p>
           )}
         </div>
       </div>

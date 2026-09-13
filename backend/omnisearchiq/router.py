@@ -492,6 +492,143 @@ async def get_audit_scores(audit_id: str, user=Depends(get_current_user)):
                                       "message": "Analysis not available for this audit."}
 
 
+# ---------------- Grouped Issues (authoritative) ----------------
+@router.get("/audits/{audit_id}/score-summary")
+async def get_score_summary(audit_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    audit = await _owned_audit(audit_id, user)
+    website = await db.osq_websites.find_one({"id": audit["website_id"]})
+    analysis = audit.get("analysis") or {}
+    return {
+        "available": bool(analysis) and analysis.get("search_presence_score") is not None,
+        "website": {"url": (website or {}).get("url"),
+                    "business_name": (website or {}).get("business_name")},
+        "audit": {"id": audit_id, "sequence": audit.get("sequence"),
+                  "status": audit.get("status"),
+                  "finished_at": audit.get("finished_at") or analysis.get("analyzed_at")},
+        **analysis,
+    }
+
+
+@router.get("/audits/{audit_id}/issue-groups")
+async def list_issue_groups(audit_id: str, user=Depends(get_current_user),
+                            tab: str = None, category: str = None,
+                            severity: str = None, status: str = None,
+                            include_resolved: bool = False,
+                            with_occurrences: bool = False):
+    db = get_db()
+    await _owned_audit(audit_id, user)
+    q = {"audit_id": audit_id}
+    if tab:
+        q["tab"] = tab
+    if category:
+        q["category"] = category
+    if severity:
+        q["severity"] = severity
+    if status:
+        q["status"] = status
+    elif not include_resolved:
+        q["status"] = {"$nin": ["fixed", "ignored"]}
+    proj = {"_id": 0, "fix_steps": 0}
+    if not with_occurrences:
+        proj.update({"occurrences": 0, "clusters": 0})
+    docs = await db.osq_issue_groups.find(q, proj).to_list(2000)
+    order = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3, "Opportunity": 4}
+    docs.sort(key=lambda g: (order.get(g.get("severity"), 5), -g.get("affected_page_count", 0)))
+    return docs
+
+
+@router.get("/issue-groups/{group_id}")
+async def get_issue_group(group_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    g = await db.osq_issue_groups.find_one({"id": group_id})
+    if not g:
+        raise HTTPException(status_code=404, detail="Issue group not found.")
+    if g["owner_id"] != user["id"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="No access.")
+    return _clean(g)
+
+
+@router.post("/issue-groups/{group_id}/ignore")
+async def ignore_issue_group(group_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    g = await db.osq_issue_groups.find_one({"id": group_id})
+    if not g:
+        raise HTTPException(status_code=404, detail="Issue group not found.")
+    if g["owner_id"] != user["id"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="No access.")
+    urls = [o["url"] for o in (g.get("occurrences") or [])]
+    await db.osq_issues.update_many(
+        {"audit_id": g["audit_id"], "rule_id": g["rule_id"], "url": {"$in": urls},
+         "status": {"$nin": ["ignored", "fixed"]}},
+        {"$set": {"status": "ignored"}})
+    await db.osq_ignores.insert_one({
+        "id": new_id(), "website_id": g["website_id"], "owner_id": g["owner_id"],
+        "scope": "group", "rule_id": g["rule_id"], "url": None,
+        "group_id": group_id, "created_at": now_iso()})
+    await _recompute_after_change(g["audit_id"])
+    return {"status": "ignored", "group_id": group_id}
+
+
+@router.get("/audits/{audit_id}/issues-summary")
+async def get_issues_summary(audit_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    await _owned_audit(audit_id, user)
+    groups = await db.osq_issue_groups.find(
+        {"audit_id": audit_id}, {"_id": 0, "occurrences": 0, "clusters": 0, "fix_steps": 0}
+    ).to_list(2000)
+    active = [g for g in groups if g.get("status") not in ("fixed", "ignored")]
+
+    def _sev(gs, s):
+        return sum(1 for g in gs if g.get("severity") == s)
+
+    by_tab = {}
+    for g in active:
+        t = g.get("tab", "Issues")
+        b = by_tab.setdefault(t, {"tab": t, "groups": 0, "pages_attention": 0,
+                                  "high_priority": 0, "opportunities": 0})
+        b["groups"] += 1
+        b["pages_attention"] += g.get("affected_page_count", 0)
+        if g.get("severity") in ("Critical", "High"):
+            b["high_priority"] += 1
+        if g.get("severity") == "Opportunity":
+            b["opportunities"] += 1
+
+    by_category = {}
+    for g in active:
+        c = g.get("category")
+        by_category.setdefault(c, 0)
+        by_category[c] += 1
+
+    return {
+        "total_groups": len(active),
+        "total_occurrences": sum(g.get("occurrence_count", 0) for g in active),
+        "affected_pages": sum(g.get("affected_page_count", 0) for g in active),
+        "by_severity": {
+            "critical": _sev(active, "Critical"), "high": _sev(active, "High"),
+            "medium": _sev(active, "Medium"), "low": _sev(active, "Low"),
+            "opportunity": _sev(active, "Opportunity"),
+        },
+        "by_status": {
+            "open": sum(1 for g in groups if g.get("status") == "open"),
+            "recurring": sum(1 for g in groups if g.get("status") == "recurring"),
+            "fixed": sum(1 for g in groups if g.get("status") == "fixed"),
+            "ignored": sum(1 for g in groups if g.get("status") == "ignored"),
+        },
+        "by_tab": list(by_tab.values()),
+        "by_category": by_category,
+        "top_issues": sorted(
+            [{"id": g["id"], "name": g["name"], "tab": g["tab"], "category": g["category"],
+              "severity": g["severity"], "impact": g.get("impact"),
+              "difficulty": g.get("difficulty"), "recommendation_type": g.get("recommendation_type"),
+              "affected_page_count": g.get("affected_page_count", 0),
+              "occurrence_count": g.get("occurrence_count", 0)}
+             for g in active],
+            key=lambda x: ({"Critical": 0, "High": 1, "Medium": 2, "Low": 3, "Opportunity": 4}
+                           .get(x["severity"], 5), -x["affected_page_count"]))[:8],
+    }
+
+
 @router.post("/issues/{issue_id}/ignore")
 async def ignore_issue(issue_id: str, user=Depends(get_current_user)):
     db = get_db()
@@ -505,7 +642,29 @@ async def ignore_issue(issue_id: str, user=Depends(get_current_user)):
         "id": new_id(), "website_id": issue["website_id"], "owner_id": user["id"],
         "scope": "issue", "rule_id": issue["rule_id"], "url": issue["url"],
         "issue_id": issue_id, "created_at": now_iso()})
+    await _recompute_after_change(issue["audit_id"])
     return {"status": "ignored", "issue_id": issue_id}
+
+
+async def _recompute_after_change(audit_id: str):
+    """Recompute scores + rebuild issue groups after a status change (ignore).
+    Does NOT recrawl or re-run rule detection."""
+    db = get_db()
+    from .scoring import compute_scores
+    from .grouping import build_issue_groups
+    audit = await db.osq_audits.find_one({"id": audit_id})
+    if not audit:
+        return
+    prev = audit.get("analysis") or {}
+    all_issues = await db.osq_issues.find({"audit_id": audit_id}).to_list(50000)
+    eligible = prev.get("eligible_pages") or 1
+    targeted = prev.get("targeted_pages") or eligible
+    summary = compute_scores(all_issues, eligible, targeted)
+    summary.update({k: prev.get(k) for k in ("rules_version", "analyzed_at",
+                                             "audit_version", "phase4") if prev.get(k)})
+    await db.osq_audits.update_one({"id": audit_id}, {"$set": {"analysis": summary}})
+    await db.osq_scores.update_one({"audit_id": audit_id}, {"$set": summary}, upsert=True)
+    await build_issue_groups(audit_id)
 
 
 @router.post("/websites/{website_id}/ignore-rule")

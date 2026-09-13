@@ -305,6 +305,11 @@ async def _osq_startup():
     # Background-job worker. In-process by default; can run as an external
     # worker later via OSQ_WORKER_MODE=external (keeps long jobs off requests).
     start_inproc_worker()
+    try:
+        from omnisearchiq.grouping import ensure_indexes as _osq_indexes
+        await _osq_indexes()
+    except Exception:
+        pass
 
 app.add_middleware(
     CORSMiddleware,

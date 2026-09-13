@@ -74,20 +74,26 @@ export const band = (v) =>
       : v >= 50 ? { label: "Needs Improvement", color: "#fbbf24" }
         : { label: "Weak", color: "#fb7185" };
 
-export const ScoreDonut = ({ value, size = 144 }) => {
+export const ScoreDonut = ({ value, size = 144, status }) => {
   const C = 2 * Math.PI * 52;
+  const na = value == null;
   const b = band(value ?? 0);
-  const dash = ((value || 0) / 100) * C;
+  const color = na ? "#64748b" : b.color;
+  const pct = Math.max(0, Math.min(100, value ?? 0));
+  const offset = C - (pct / 100) * C;
   return (
     <div className="relative shrink-0" style={{ height: size, width: size }} data-testid="score-donut">
       <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
         <circle cx="60" cy="60" r="52" fill="none" stroke="var(--osq-border)" strokeWidth="10" />
-        <circle cx="60" cy="60" r="52" fill="none" stroke={b.color} strokeWidth="10"
-          strokeDasharray={`${dash} ${C}`} strokeLinecap="round" style={{ transition: "stroke-dasharray .8s ease" }} />
+        {!na && (
+          <circle cx="60" cy="60" r="52" fill="none" stroke={color} strokeWidth="10"
+            strokeDasharray={C} strokeDashoffset={offset} strokeLinecap="round"
+            style={{ transition: "stroke-dashoffset .8s ease" }} />
+        )}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-3xl font-display font-bold" style={{ color: b.color }}>{value ?? "—"}</span>
-        <span className="text-[10px] osq-muted">/ 100</span>
+        <span className="text-3xl font-display font-bold" style={{ color }}>{na ? "N/A" : value}</span>
+        <span className="text-[10px] osq-muted">{na ? (status === "not_analyzed" ? "Not analysed" : "No data") : "/ 100"}</span>
       </div>
     </div>
   );
@@ -125,6 +131,12 @@ export const HealthPill = ({ worst }) => {
 
 // ---- Right slide-over drawer ----
 export const Drawer = ({ open, onClose, title, children }) => {
+  React.useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex justify-end" data-testid="detail-drawer">

@@ -331,36 +331,20 @@ async def analyze_intelligence(audit_id):
     if issues:
         await db.osq_issues.insert_many(issues)
 
-    # ---- recompute FULL scoring (Phase 3 + Phase 4) ----
-    all_issues = await db.osq_issues.find({"audit_id": audit_id}).to_list(20000)
-    eligible = max(1, len(pages))
-    DIV = 18
-    cat_pen = Counter()
-    for it in all_issues:
-        if it.get("status") in ("fixed", "ignored"):
-            continue
-        cat_pen[it["category"]] += SEV_POINTS.get(it["severity"], 1)
-    scores = {}
-    for cat in FULL_WEIGHTS:
-        scores[cat] = max(0, round(100 - 100 * cat_pen.get(cat, 0) / (eligible * DIV)))
-    tw = sum(FULL_WEIGHTS.values())
-    sp = round(sum(scores[c] * FULL_WEIGHTS[c] for c in FULL_WEIGHTS) / tw)
-
-    prev = (audit.get("analysis") or {})
-    active = [i for i in all_issues if i.get("status") not in ("fixed", "ignored")]
-    summary = {
-        **prev, "search_presence_score": sp, "category_scores": scores,
-        "issue_counts": {
-            "total": len(active),
-            "critical": sum(1 for i in active if i["severity"] == "Critical"),
-            "high": sum(1 for i in active if i["severity"] == "High"),
-            "medium": sum(1 for i in active if i["severity"] == "Medium"),
-            "low": sum(1 for i in active if i["severity"] == "Low"),
-            "opportunity": sum(1 for i in active if i["severity"] == "Opportunity"),
-        },
-        "rules_version": RULES_VERSION, "analyzed_at": _now(),
-        "eligible_pages": eligible, "phase4": True,
-    }
+    # ---- recompute authoritative scoring (Phase 3 + Phase 4, prevalence-based) ----
+    from .scoring import compute_scores
+    from .grouping import build_issue_groups
+    all_issues = await db.osq_issues.find({"audit_id": audit_id}).to_list(50000)
+    eligible = len(pages)
+    queued = await db.osq_audit_pages.count_documents(
+        {"audit_id": audit_id, "excluded": {"$ne": True},
+         "failed": {"$ne": True}, "crawled": {"$ne": True}})
+    targeted = eligible + queued
+    summary = compute_scores(all_issues, eligible, targeted)
+    summary["rules_version"] = RULES_VERSION
+    summary["analyzed_at"] = _now()
+    summary["phase4"] = True
+    summary["audit_version"] = audit.get("sequence", 1)
     intelligence = {
         "primary_topics": {u: {k: v for k, v in m.items() if k not in ("headings", "text")}
                            for u, m in list(page_meta.items())[:200]},
@@ -374,5 +358,7 @@ async def analyze_intelligence(audit_id):
     await db.osq_audits.update_one({"id": audit_id}, {"$set": {
         "analysis": summary, "intelligence": intelligence, "intelligence_done": True}})
     await db.osq_scores.update_one({"audit_id": audit_id}, {"$set": summary}, upsert=True)
-    logger.info("[intelligence] audit=%s SP=%s p4_issues=%s topics=%s", audit_id, sp, len(issues), len(topic_ownership))
+    await build_issue_groups(audit_id)
+    logger.info("[intelligence] audit=%s SP=%s p4_issues=%s topics=%s", audit_id,
+                summary.get("search_presence_score"), len(issues), len(topic_ownership))
     return {"summary": summary, "intelligence": intelligence}

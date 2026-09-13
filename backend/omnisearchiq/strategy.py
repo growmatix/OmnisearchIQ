@@ -82,8 +82,8 @@ async def generate_seo_strategy(audit_id):
     scores = audit["analysis"].get("category_scores", {})
     sp = audit["analysis"].get("search_presence_score")
 
-    strengths = [CAT_LABEL[c] for c, s in scores.items() if s >= 75]
-    weaknesses = [CAT_LABEL[c] for c, s in scores.items() if s <= 55]
+    strengths = [CAT_LABEL[c] for c, s in scores.items() if s is not None and s >= 75]
+    weaknesses = [CAT_LABEL[c] for c, s in scores.items() if s is not None and s <= 55]
     band = ("strong" if (sp or 0) >= 75 else "developing" if (sp or 0) >= 50 else "at-risk")
 
     top5 = [{"issue": i["name"], "url": i["url"], "priority": i.get("priority"),

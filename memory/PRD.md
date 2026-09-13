@@ -1,34 +1,35 @@
 # OmniSearchIQ — Product Requirements & State
 
 ## Original problem statement
-Build **OmniSearchIQ**, a Search Intelligence SaaS, *inside* the existing Growmatix marketing site (React + FastAPI + MongoDB). URL-first onboarding, a custom SSRF-safe crawler, and **100% deterministic** rule-based scoring / intelligence / strategy (NO LLMs for core audits). The marketing site stays intact; the SaaS lives behind JWT auth at `/app`. Frontend must show **only real backend data** (no mocks/placeholders). Monetization/billing is the final phase (deferred).
+Build **OmniSearchIQ**, a deterministic Search Intelligence SaaS, inside the Growmatix marketing site (React + FastAPI + MongoDB). URL-first onboarding, custom SSRF-safe crawler, and **100% deterministic** rule-based scoring / intelligence / strategy (NO LLM for core audits). Marketing site stays intact; SaaS lives behind JWT auth at `/app`. Frontend shows **only real backend data**. Monetization/billing is the FINAL phase (deferred — DO NOT BUILD).
 
 ## Architecture
-- Backend: `/app/backend/server.py` + `/app/backend/omnisearchiq/` (router, models, security, netsafe, crawler, worker, analysis [Phase 3], intelligence [Phase 4], strategy [Phase 5]). All routes under `/api/osq`.
-- Frontend: `/app/frontend/src/omnisearchiq/` — AppShell, AuthContext/ThemeContext, `lib/api.js`, `lib/useOsq.js` (useLatestAudit), pages, shared `components/audit-ui.jsx`.
-- Data: JWT auth (email+password). Deterministic scoring across 13 categories → Search Presence Score.
+- Backend `/app/backend/omnisearchiq/`: router, models, security, netsafe, crawler, worker, analysis (P3 rules), intelligence (P4), strategy (P5), **rulebook** (content library + tab/difficulty/rec-type/who mappings), **scoring** (prevalence engine), **grouping** (issue groups). Routes under `/api/osq`.
+- Frontend `/app/frontend/src/omnisearchiq/`: AppShell, Auth/Theme context, `lib/api.js`, `lib/osqQueries.js` (React Query hooks), `lib/useOsq.js`, `components/audit-ui.jsx` + `components/issues-ui.jsx`, pages + `pages/audit/*`.
+- Data: JWT auth. 13 scored categories → Search Presence Score. Collections: osq_users, osq_websites, osq_audits, osq_audit_pages, osq_page_snapshots, osq_issues, **osq_issue_groups**, osq_scores, osq_ignores, osq_jobs.
 
-## Implemented (as of 2026-06)
-- Marketing site premium revamp; Matix AI chat widget (Emergent LLM key, gpt-5.4) — only LLM usage.
-- Phase 1 Foundation (auth, websites, admin), Phase 2 SSRF-safe crawler, Phase 2.5/2.75 UX (URL-first, IA), Phase 3 rule engine + scoring, Phase 4 intelligence (TF-IDF/topics), Phase 5 strategy.
-- **Frontend Batch 1**: Dashboard real-data integration + `/audits/{id}/reanalyze`.
-- **Frontend Batch 2 (this session, 2026-06)**: Website Audit redesigned into tabs — **Overview** (Search Presence donut, Why-this-score, What-Needs-Your-Attention, 13 category ScoreBars, Fix-These-First from `/todays-focus`), **Issues** (grouped-by-category accordions, severity filters, show fixed/ignored toggle, expandable rows with evidence/verification, Ignore action), **Pages** (customer-friendly inventory with health/primary-topic/priority + detail drawer via `/pages/{id}`), **Crawl Details** (relocated raw crawler UI).
-- **Frontend Batch 3 (this session)**: **SEO Strategy** (Overview/Today's Priorities/90-Day Roadmap) and **Content Strategy** (Overview/Content Gaps/Topic Map+Ownership/Topic Opportunities/Question Opportunities/Existing Content) with Generate/Regenerate → `POST /seo-strategy`, `POST /content-strategy`.
-- **Bug fixes**: Dashboard severity-casing (counts were always 0 → now correct); Dashboard "Today's Priorities" wired to `/todays-focus`.
-- Added API client methods: getSeoStrategy/genSeoStrategy/getContentStrategy/genContentStrategy/setTargetTopic/ignoreIssue.
+## Implemented
+- Phases 1-5 backend (auth, SSRF crawler, rules, intelligence, strategy).
+- Frontend Batch 1-3: Dashboard, Website Audit, SEO/Content Strategy real-data integration.
+- **Phases 3-5 FINAL CORRECTION (2026-06):**
+  - **Scoring v2.0** (`scoring.py`): prevalence-based penalties (affected%×severity×importance, floor 0.3), NO page-count dilution; severity CAPS (live Critical→≤72, High→≤88); per-category auditability (eligible/passed/failed rules, eligible/analysed pages, penalty, breakdown); categories with 0 eligible checks = `not_analyzed` (score null, excluded from SP weighting) — never silently 100; Analysis Coverage (analysed / eligible-internal, external/excluded excluded); Confidence (Complete/Partial/Limited/Insufficient); provisional flag; scoring_version/rule_version/audit_version; "why this score" reconciliation breakdown.
+  - **Grouped issues** (`grouping.py` → osq_issue_groups): ONE authoritative group per rule with nested duplicate-value clusters (title/meta/h1/content) and broken-link clusters (by destination); occurrence counts (images count many per page); group status lifecycle (open/fixed/recurring/ignored); human content library (what it means / what we found / why it matters / numbered fix steps / recommendation type / difficulty / who fixes it / verification).
+  - **Endpoints:** GET score-summary, issues-summary, issue-groups (?tab/category/severity/status/include_resolved/with_occurrences), issue-group/{id}; POST issue-groups/{id}/ignore (recomputes scores + rebuilds groups). Kept legacy /scores, /issues.
+  - **Website Audit 11 tabs:** Overview, Issues, SEO, Technical SEO, Content, AEO, GEO & AI, Internal Links, Schema, Pages, Crawl Details (one authoritative issue system; category tabs are filtered views).
+  - **UI:** grouped Issues table + rich Issue Group detail drawer (adaptive affected-pages tables, duplicate clusters, Copy Fix, Ignore, Technical Details expander, Escape-to-close); CategoryScorecard with reconciliation + caps badge; clickable Health cards → category tabs; **fixed score-ring** (canonical strokeDashoffset; Dashboard hardcoded 12/340 ring removed); customer-friendly Pages (issue types vs occurrences, per-page category dots, pagination, grouped Page Detail); Dashboard grouped counts + grouped priorities.
+  - **Performance (Batch D):** React Query caching (staleTime 5m) so tab switches read cache (no recompute on navigation); compact summary endpoints + lean group projections (heavy occurrences lazy-loaded only in detail/Pages); Mongo indexes (audit_id+category/status/tab/severity, pages, audits); Pages pagination; stable AppShell (only content swaps). Measured tab switch ~200-260ms, no shell blanking.
 
-## Verified
-- Tested via frontend testing agent (iteration_1.json) + manual screenshots/curl against a real analyzed audit (growmatix.in, SP=97, 76 issues, intelligence + strategies). All tabs render real data on desktop + mobile (390px). Issues toggle verified 75↔76 with Ignored badge. No mocks.
-
-## Test account
-- user_92156@example.com / TestPass123 (owns growmatix.in with a fully-analyzed audit). See `/app/memory/test_credentials.md`.
-
-## Backlog / Roadmap
-- **P0**: Re-Audit / Fix-Verification / Progress UI (Progress screen still a coming-soon state; backend lifecycle statuses new/open/recurring/fixed already computed).
-- **P1**: Competitor Intelligence module (screen is coming-soon).
-- **P1**: Exports & Reporting — PDF/CSV/XLSX (Reports screen coming-soon).
-- **P2**: Production / hosting / migration readiness.
-- **P3 (FINAL, do not build yet)**: Monetization, pricing, feature gating, payments.
+## Verified (real data)
+- Nukleus (104 pages) reprocessed: SP 97→94 (95 after an ignore), auditable; on_page 75, content 88, images 87 (dilution fixed); 353 raw issues → 12 groups; duplicate-content clustering.
+- Growmatix (34 pages) reprocessed: SP 95, technical 83; 8 groups. Fresh crawl completed end-to-end (worker auto-builds groups, scoring_version 2.0). Strategies generate without crash.
+- Frontend testing agent iteration_2.json: 100% of 10 items pass, no blocking bugs.
 
 ## Guardrails
-- NO LLMs / mock data for OmniSearchIQ metrics. NO billing yet. Do not lightly alter `netsafe.py` (WAF-bypass headers are intentional).
+- NO LLM / mock data for OmniSearchIQ metrics. NO billing yet. Do not lightly alter `netsafe.py`.
+- Old audits keep old scoring; new scoring applies to reprocessed Nukleus + all new audits.
+
+## Backlog / Roadmap
+- P0: Re-Audit / Fix-Verification / Progress UI (Progress screen still coming-soon; lifecycle statuses computed).
+- P1: Competitor Intelligence (coming-soon). P1: Exports/Reporting PDF/CSV (coming-soon).
+- P2: Production/hosting/migration readiness.
+- P3 (FINAL, do NOT build): Monetization, pricing, feature gating, payments.

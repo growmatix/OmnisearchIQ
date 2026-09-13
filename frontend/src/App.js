@@ -8,6 +8,8 @@ import Home from "./pages/Home";
 import AIWorkflows from "./pages/AIWorkflows";
 import Landing from "./omnisearchiq/pages/Landing";
 import { Toaster } from "./components/ui/toaster";
+import { Toaster as SonnerToaster } from "sonner";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 // OmniSearchIQ (SaaS module)
 import { AuthProvider } from "./omnisearchiq/context/AuthContext";
@@ -32,6 +34,12 @@ const ScrollToTop = () => {
   return null;
 };
 
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { staleTime: 5 * 60 * 1000, gcTime: 30 * 60 * 1000, refetchOnWindowFocus: false, retry: 1 },
+  },
+});
+
 // Marketing site (existing) — untouched.
 const MarketingSite = () => (
   <>
@@ -52,6 +60,7 @@ function App() {
         <ScrollToTop />
         <AuthProvider>
           <ThemeProvider>
+            <QueryClientProvider client={queryClient}>
             <Routes>
               {/* OmniSearchIQ public product landing page (no auth) */}
               <Route path="/omnisearchiq" element={<Landing />} />
@@ -104,6 +113,8 @@ function App() {
               <Route path="/*" element={<MarketingSite />} />
             </Routes>
             <Toaster />
+            <SonnerToaster position="bottom-right" theme="dark" richColors />
+            </QueryClientProvider>
           </ThemeProvider>
         </AuthProvider>
       </BrowserRouter>

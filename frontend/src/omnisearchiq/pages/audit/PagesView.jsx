@@ -1,148 +1,127 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { FileText, ExternalLink, CheckCircle2, XCircle, Search } from "lucide-react";
-import { api } from "../../lib/api";
-import {
-  SEV_META, sevKey, sevRank, PRIO_META, HealthPill, PriorityBadge, SeverityBadge,
-  Drawer, EvidenceList, AnalysisPrompt, OsqLoader, CATEGORY_META,
-} from "../../components/audit-ui";
+import React, { useMemo, useState } from "react";
+import { Search, ExternalLink, FileText } from "lucide-react";
+import { OsqLoader, HealthPill, PriorityBadge, SeverityBadge, Drawer, sevRank, sevKey } from "../../components/audit-ui";
+import { useAuditPages, useIssueGroups } from "../../lib/osqQueries";
 
-const PageDrawer = ({ pageId, url, topic, issues, onClose }) => {
-  const [detail, setDetail] = useState(null);
-  useEffect(() => {
-    (async () => { try { setDetail(await api.getPage(pageId)); } catch (e) { setDetail(null); } })();
-  }, [pageId]);
-  const p = detail?.page;
-  return (
-    <Drawer open onClose={onClose} title={topic?.detected_primary_topic || p?.title || url}>
-      <a href={url} target="_blank" rel="noreferrer" className="text-sm text-[#22D3EE] hover:underline break-all flex items-center gap-1 mb-5">
-        {url} <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-      </a>
-      {topic && (
-        <div className="osq-card rounded-xl p-4 mb-4 grid grid-cols-2 gap-3 text-sm">
-          <div><p className="osq-muted text-xs">Primary topic</p><p className="font-medium">{topic.detected_primary_topic}</p></div>
-          <div><p className="osq-muted text-xs">Confidence</p><p className="font-medium">{topic.confidence}%</p></div>
-          <div><p className="osq-muted text-xs">Search intent</p><p className="font-medium">{topic.intent}</p></div>
-          <div><p className="osq-muted text-xs">Page type</p><p className="font-medium">{topic.content_type}</p></div>
-          {topic.secondary_topics?.length > 0 && (
-            <div className="col-span-2"><p className="osq-muted text-xs">Secondary topics</p><p className="font-medium">{topic.secondary_topics.join(", ")}</p></div>
-          )}
-        </div>
-      )}
-      {p && (
-        <div className="osq-card rounded-xl p-4 mb-4 grid grid-cols-3 gap-3 text-sm">
-          <div><p className="osq-muted text-xs">Words</p><p className="font-medium">{p.word_count ?? "—"}</p></div>
-          <div><p className="osq-muted text-xs">Internal links</p><p className="font-medium">{p.internal_link_count ?? "—"}</p></div>
-          <div><p className="osq-muted text-xs">Indexable</p><p className="font-medium">{p.indexable == null ? "—" : p.indexable ? "Yes" : "No"}</p></div>
-          <div className="col-span-3"><p className="osq-muted text-xs">Title</p><p className="font-medium">{p.title || "—"}</p></div>
-          <div className="col-span-3"><p className="osq-muted text-xs">Meta description</p><p>{p.meta_description || "—"}</p></div>
-        </div>
-      )}
-      <p className="font-semibold mb-2">Issues on this page ({issues.length})</p>
-      {issues.length === 0 ? <p className="osq-muted text-sm">No active issues found. 🎉</p> : (
-        <div className="space-y-2">
-          {issues.map((i) => (
-            <div key={i.id} className="rounded-xl border border-white/10 p-3">
-              <div className="flex items-center gap-2"><SeverityBadge severity={i.severity} /><span className="font-medium text-sm">{i.name}</span></div>
-              <EvidenceList evidence={i.evidence} />
-              {i.verification && <p className="text-xs osq-muted mt-1">Verify: {i.verification}</p>}
-            </div>
-          ))}
-        </div>
-      )}
-    </Drawer>
-  );
+const PRIO_RANK = { "Fix First": 5, "High Impact": 4, "Strategic": 3, "Quick Win": 2, "Maintenance": 1 };
+const TAB_DOT = ["SEO", "Content", "AEO", "GEO & AI"];
+
+const Dot = ({ sev }) => {
+  const c = !sev ? "bg-[#34E3A6]" : sevRank(sev) >= 4 ? "bg-rose-400" : sevRank(sev) >= 3 ? "bg-amber-400" : "bg-sky-400";
+  return <span className={`inline-block h-2.5 w-2.5 rounded-full ${c}`} title={sev || "OK"} />;
 };
 
-const PagesView = ({ audit }) => {
-  const [pages, setPages] = useState(null);
-  const [issues, setIssues] = useState([]);
-  const [loading, setLoading] = useState(true);
+const PagesView = ({ auditId, audit }) => {
+  const { data: pages, isLoading } = useAuditPages(auditId);
+  const { data: groups } = useIssueGroups(auditId, { with_occurrences: true });
   const [q, setQ] = useState("");
+  const [limit, setLimit] = useState(50);
   const [sel, setSel] = useState(null);
 
   const topics = audit?.intelligence?.primary_topics || {};
 
-  useEffect(() => {
-    (async () => {
-      if (!audit) { setLoading(false); return; }
-      try {
-        const [p, iss] = await Promise.all([api.listAuditPages(audit.id), api.listAuditIssues(audit.id)]);
-        setPages(p || []); setIssues(iss || []);
-      } catch (e) { setPages([]); } finally { setLoading(false); }
-    })();
-  }, [audit]);
-
-  const issuesByUrl = useMemo(() => {
+  // url -> [{group meta, sev, tab}]
+  const byUrl = useMemo(() => {
     const m = {};
-    for (const i of issues) {
-      if (i.status === "fixed" || i.status === "ignored") continue;
-      (m[i.url] = m[i.url] || []).push(i);
+    for (const g of groups || []) {
+      for (const o of (g.occurrences || [])) {
+        (m[o.url] = m[o.url] || []).push({ name: g.name, severity: g.severity, tab: g.tab, priority: g.priority, rule_id: g.rule_id, evidence: o.evidence });
+      }
     }
     return m;
-  }, [issues]);
+  }, [groups]);
 
   const rows = useMemo(() => {
-    if (!pages) return [];
-    return pages.map((p) => {
-      const pIssues = issuesByUrl[p.url] || [];
-      let worst = "healthy", topPrio = null;
-      for (const i of pIssues) {
-        if (sevRank(i.severity) > sevRank(worst === "healthy" ? "" : worst)) worst = sevKey(i.severity);
-        if (!topPrio || (PRIO_META[i.priority]?.rank || 0) > (PRIO_META[topPrio]?.rank || 0)) topPrio = i.priority;
+    return (pages || []).map((p) => {
+      const gs = byUrl[p.url] || [];
+      const worst = gs.reduce((w, x) => (sevRank(x.severity) > sevRank(w) ? x.severity : w), null);
+      const prio = gs.reduce((w, x) => ((PRIO_RANK[x.priority] || 0) > (PRIO_RANK[w] || 0) ? x.priority : w), null);
+      const tabSev = {};
+      for (const x of gs) {
+        if (!tabSev[x.tab] || sevRank(x.severity) > sevRank(tabSev[x.tab])) tabSev[x.tab] = x.severity;
       }
-      return { page: p, topic: topics[p.url], issues: pIssues, worst, priority: topPrio };
-    }).filter((r) => !q || r.page.url.toLowerCase().includes(q.toLowerCase()) || (r.topic?.detected_primary_topic || "").toLowerCase().includes(q.toLowerCase()))
-      .sort((a, b) => b.issues.length - a.issues.length);
-  }, [pages, issuesByUrl, topics, q]);
+      return { ...p, groups: gs, issueTypes: gs.length, worst, prio, tabSev, topic: topics[p.url]?.detected_primary_topic };
+    }).filter((r) => !q || r.url.toLowerCase().includes(q.toLowerCase()) || (r.title || "").toLowerCase().includes(q.toLowerCase()))
+      .sort((a, b) => sevRank(b.worst) - sevRank(a.worst));
+  }, [pages, byUrl, q, topics]);
 
-  if (loading) return <OsqLoader />;
-  if (!audit || !audit.analysis) return <AnalysisPrompt />;
-  if ((pages || []).length === 0) return <div className="osq-card rounded-2xl p-10 text-center osq-muted">No analyzed pages found for this audit.</div>;
+  if (isLoading) return <OsqLoader />;
 
   return (
     <div className="space-y-4" data-testid="pages-view">
       <div className="relative max-w-sm">
         <Search className="h-4 w-4 osq-muted absolute left-3 top-1/2 -translate-y-1/2" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search pages or topics…"
-          className="w-full pl-9 pr-3 py-2 rounded-xl osq-card border border-white/10 text-sm focus:border-[#34E3A6]/50 outline-none" data-testid="pages-search" />
+        <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(50); }} placeholder="Search pages…" data-testid="pages-search"
+          className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-white/5 border border-white/10 focus:border-[#34E3A6]/40 outline-none" />
       </div>
-      <div className="osq-card rounded-2xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left osq-muted border-b" style={{ borderColor: "var(--osq-border)" }}>
-                <th className="px-4 py-3 font-medium">Page</th>
-                <th className="px-4 py-3 font-medium">Health</th>
-                <th className="px-4 py-3 font-medium">Primary Topic</th>
-                <th className="px-4 py-3 font-medium">Words</th>
-                <th className="px-4 py-3 font-medium">Index</th>
-                <th className="px-4 py-3 font-medium">Issues</th>
-                <th className="px-4 py-3 font-medium">Priority</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.page.id} onClick={() => setSel(r)} className="border-b hover:bg-white/[0.03] cursor-pointer" style={{ borderColor: "var(--osq-border)" }} data-testid="page-row">
-                  <td className="px-4 py-3 max-w-xs">
-                    <p className="font-medium truncate" title={r.page.title || r.page.url}>{r.page.title || "(untitled)"}</p>
-                    <p className="osq-muted text-xs truncate" title={r.page.url}>{r.page.url}</p>
-                  </td>
-                  <td className="px-4 py-3"><HealthPill worst={r.worst} /></td>
-                  <td className="px-4 py-3 max-w-[160px]"><span className="truncate block">{r.topic?.detected_primary_topic || "—"}</span></td>
-                  <td className="px-4 py-3">{r.page.word_count ?? "—"}</td>
-                  <td className="px-4 py-3">{r.page.indexable == null ? "—" : r.page.indexable ? <CheckCircle2 className="h-4 w-4 text-[#34E3A6]" /> : <XCircle className="h-4 w-4 text-rose-400" />}</td>
-                  <td className="px-4 py-3">{r.issues.length}</td>
-                  <td className="px-4 py-3">{r.priority ? <PriorityBadge priority={r.priority} /> : <span className="osq-muted text-xs">—</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <p className="osq-muted text-xs">{rows.length} analysed page(s)</p>
 
-      {sel && <PageDrawer pageId={sel.page.id} url={sel.page.url} topic={sel.topic} issues={sel.issues} onClose={() => setSel(null)} />}
+      <div className="osq-card rounded-2xl overflow-x-auto">
+        <table className="w-full text-sm min-w-[720px]">
+          <thead>
+            <tr className="text-[11px] uppercase tracking-wide osq-muted border-b border-white/8">
+              <th className="text-left px-4 py-3">Page</th>
+              <th className="px-3">HTTP</th><th className="px-3">Health</th>
+              <th className="text-left px-3">Primary Topic</th>
+              <th className="px-3">SEO</th><th className="px-3">Content</th><th className="px-3">AEO</th><th className="px-3">GEO</th>
+              <th className="px-3">Issue Types</th><th className="px-3">Priority</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.slice(0, limit).map((r) => (
+              <tr key={r.id} onClick={() => setSel(r)} data-testid="page-row"
+                className="border-b border-white/6 hover:bg-white/[0.03] cursor-pointer">
+                <td className="px-4 py-3 max-w-[280px]">
+                  <p className="font-medium truncate">{r.title || r.url}</p>
+                  <p className="osq-muted text-xs truncate">{r.url}</p>
+                </td>
+                <td className="px-3 text-center"><span className={r.status_code >= 400 ? "text-rose-400" : r.status_code >= 300 ? "text-amber-400" : "text-[#34E3A6]"}>{r.status_code}</span></td>
+                <td className="px-3 text-center"><HealthPill worst={r.worst ? sevKey(r.worst) : "healthy"} /></td>
+                <td className="px-3 max-w-[160px]"><span className="truncate block osq-muted text-xs capitalize">{r.topic || "—"}</span></td>
+                {TAB_DOT.map((t) => <td key={t} className="px-3 text-center"><Dot sev={r.tabSev[t]} /></td>)}
+                <td className="px-3 text-center font-medium">{r.issueTypes}</td>
+                <td className="px-3 text-center">{r.prio ? <PriorityBadge priority={r.prio} /> : <span className="osq-muted text-xs">—</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {rows.length > limit && (
+        <button onClick={() => setLimit(limit + 50)} className="btn-secondary text-sm mx-auto" data-testid="pages-load-more">Show more</button>
+      )}
+
+      <Drawer open={!!sel} onClose={() => setSel(null)} title={sel?.title || sel?.url || "Page"}>
+        {sel && (
+          <div className="space-y-4">
+            <a href={sel.url} target="_blank" rel="noreferrer" className="text-sm text-[#34E3A6] inline-flex items-center gap-1 break-all">{sel.url}<ExternalLink className="h-3 w-3 shrink-0" /></a>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <Meta label="HTTP" value={sel.status_code} />
+              <Meta label="Words" value={sel.word_count ?? "—"} />
+              <Meta label="Indexable" value={sel.indexable === false ? "No" : "Yes"} />
+            </div>
+            {sel.topic && <div className="rounded-lg border border-white/8 p-3"><p className="text-xs osq-muted">Primary topic</p><p className="text-sm font-medium capitalize">{sel.topic}</p></div>}
+            <div>
+              <p className="text-sm font-display font-bold mb-2 flex items-center gap-2"><FileText className="h-4 w-4 text-[#34E3A6]" /> Issues on this page ({sel.issueTypes})</p>
+              {sel.groups.length === 0 ? <p className="osq-muted text-sm">No issues detected — this page is healthy.</p> : (
+                <div className="space-y-2">
+                  {sel.groups.map((g, i) => (
+                    <div key={i} className="rounded-lg border border-white/8 p-3 flex items-start justify-between gap-3">
+                      <div className="min-w-0"><p className="text-sm font-medium">{g.name}</p><p className="osq-muted text-xs">{g.tab}</p></div>
+                      <SeverityBadge severity={g.severity} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </Drawer>
     </div>
   );
 };
+
+const Meta = ({ label, value }) => (
+  <div className="rounded-lg border border-white/8 p-3"><p className="text-lg font-display font-bold">{value}</p><p className="text-[11px] osq-muted">{label}</p></div>
+);
 
 export default PagesView;

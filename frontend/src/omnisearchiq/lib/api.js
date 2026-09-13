@@ -56,6 +56,12 @@ export const api = {
   genContentStrategy: (auditId) => client.post(`/audits/${auditId}/content-strategy`).then((r) => r.data),
   setTargetTopic: (websiteId, topic) => client.put(`/websites/${websiteId}/target-topic`, { target_topic: topic }).then((r) => r.data),
   ignoreIssue: (issueId) => client.post(`/issues/${issueId}/ignore`).then((r) => r.data),
+  // grouped issues + summaries (authoritative)
+  scoreSummary: (auditId) => client.get(`/audits/${auditId}/score-summary`).then((r) => r.data),
+  issuesSummary: (auditId) => client.get(`/audits/${auditId}/issues-summary`).then((r) => r.data),
+  issueGroups: (auditId, params) => client.get(`/audits/${auditId}/issue-groups`, { params }).then((r) => r.data),
+  issueGroup: (groupId) => client.get(`/issue-groups/${groupId}`).then((r) => r.data),
+  ignoreIssueGroup: (groupId) => client.post(`/issue-groups/${groupId}/ignore`).then((r) => r.data),
 };
 
 export default client;
