@@ -84,6 +84,13 @@ export const api = {
   deleteContentStrategy: (id) => client.delete(`/v2/content-strategies/${id}`).then((r) => r.data),
   csWebsites: () => client.get("/v2/content-strategy/websites").then((r) => r.data),
   resolveWebsite: (payload) => client.post("/v2/content-strategy/resolve-website", payload).then((r) => r.data),
+  listCompetitorResearch: () => client.get("/v2/competitor-research").then((r) => r.data),
+  createCompetitorResearch: (data) => client.post("/v2/competitor-research", data).then((r) => r.data),
+  getCompetitorResearch: (id) => client.get(`/v2/competitor-research/${id}`).then((r) => r.data),
+  crawlCompetitorResearch: (id, maxPages = 100) => client.post(`/v2/competitor-research/${id}/crawl?max_pages=${maxPages}`).then((r) => r.data),
+  competitorResearchStatus: (id) => client.get(`/v2/competitor-research/${id}/status`).then((r) => r.data),
+  analyzeCompetitorResearch: (id) => client.post(`/v2/competitor-research/${id}/analyze`).then((r) => r.data),
+  deleteCompetitorResearch: (id) => client.delete(`/v2/competitor-research/${id}`).then((r) => r.data),
 };
 
 export default client;

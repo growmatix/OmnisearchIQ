@@ -27,6 +27,7 @@ import {
 } from "./omnisearchiq/pages/Features";
 import ContentStrategyPage from "./omnisearchiq/pages/ContentStrategyPage";
 import ContentStrategyV2 from "./omnisearchiq/pages/ContentStrategyV2";
+import CompetitorResearchV2 from "./omnisearchiq/pages/CompetitorResearchV2";
 import EvidenceInspector from "./omnisearchiq/pages/EvidenceInspector";
 
 const ScrollToTop = () => {
@@ -90,7 +91,7 @@ function App() {
                 <Route path="audit" element={<WebsiteAudit />} />
                 <Route path="content-strategy" element={<ContentStrategyV2 />} />
                 <Route path="content-strategy-legacy" element={<ContentStrategyPage />} />
-                <Route path="competitors" element={<CompetitorResearch />} />
+                <Route path="competitors" element={<CompetitorResearchV2 />} />
                 <Route path="seo-strategy" element={<SEOStrategy />} />
                 <Route path="progress" element={<ProgressView />} />
                 <Route path="reports" element={<ReportsView />} />

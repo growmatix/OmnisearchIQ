@@ -1172,10 +1172,134 @@ async def get_site_intelligence(audit_id: str, user=Depends(get_current_user)):
 
 # ---- Step 1D: Scoring + Prioritization (ZERO AI calls) ----
 from .v2 import scoring as _v2score
-# ---- Step 2A: Content Strategy Intelligence ----
-from .v2 import content_strategy as _v2cs
+# ---- Step 3A: Competitor Research (foundation) ----
+from .v2 import competitor as _v2comp
 from pydantic import BaseModel as _CSBase
 from typing import Optional as _Opt, List as _List, Dict as _Dict, Any as _Any
+
+
+class CompetitorResearchCreate(_CSBase):
+    name: str
+    website_id: _Opt[str] = None
+    website_url: _Opt[str] = None
+    competitors: _List[str] = []
+
+
+@router.get("/v2/competitor-research")
+async def list_competitor_research(user=Depends(get_current_user)):
+    db = get_db()
+    docs = await db[_v2comp.COL_RESEARCH].find({"owner_id": user["id"]}).sort("updated_at", -1).to_list(100)
+    return [{"id": d["id"], "name": d["name"], "website_domain": d.get("website_domain"),
+             "competitors": d.get("competitors", []), "status": d.get("status", "NOT_STARTED"),
+             "updated_at": d.get("updated_at")} for d in docs]
+
+
+@router.post("/v2/competitor-research")
+async def create_competitor_research(body: CompetitorResearchCreate, user=Depends(get_current_user)):
+    db = get_db()
+    w, st = await _cs_resolve_website(db, user, body.website_id, body.website_url)
+    if not w:
+        raise HTTPException(status_code=404, detail="WEBSITE_NOT_FOUND")
+    if not st["has_intelligence"]:
+        raise HTTPException(status_code=409, detail="WEBSITE_ANALYSIS_REQUIRED")
+    primary_domain = st["domain"]
+    accepted, rejected, seen = [], [], set()
+    for raw in (body.competitors or [])[:3]:
+        ok, val = _v2comp.validate_competitor(raw, primary_domain, seen)
+        if ok:
+            seen.add(val)
+            accepted.append(val)
+        else:
+            rejected.append({"input": raw, "reason": val})
+    if not accepted:
+        raise HTTPException(status_code=400, detail={"error": "NO_VALID_COMPETITORS", "rejected": rejected})
+    doc = {"id": new_id(), "owner_id": user["id"], "name": body.name.strip() or "Competitor research",
+           "website_id": w["id"], "website_domain": primary_domain, "audit_id": st["audit_id"],
+           "source_version": _v2comp.EVIDENCE_VERSION, "competitors": accepted,
+           "rejected_competitors": rejected, "status": "NOT_STARTED",
+           "competitor_profiles": [], "coverage": {}, "created_at": now_iso(), "updated_at": now_iso()}
+    await db[_v2comp.COL_RESEARCH].insert_one(doc)
+    return {k: v for k, v in doc.items() if k != "_id"}
+
+
+async def _owned_research(rid, user):
+    db = get_db()
+    d = await db[_v2comp.COL_RESEARCH].find_one({"id": rid})
+    if not d:
+        raise HTTPException(status_code=404, detail="Research not found.")
+    if d["owner_id"] != user["id"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="No access to this research.")
+    return d
+
+
+@router.get("/v2/competitor-research/{rid}")
+async def get_competitor_research(rid: str, user=Depends(get_current_user)):
+    d = await _owned_research(rid, user)
+    out = _clean(d)
+    if user.get("role") != "admin":
+        out.pop("_ai_meta", None)
+    return out
+
+
+@router.post("/v2/competitor-research/{rid}/analyze")
+async def analyze_competitor_research(rid: str, user=Depends(get_current_user)):
+    from .v2 import competitor_compare as _v2cmp
+    d = await _owned_research(rid, user)
+    if not d.get("competitor_profiles"):
+        raise HTTPException(status_code=409, detail="COMPETITORS_NOT_CRAWLED")
+    try:
+        comparison, _meta = await _v2cmp.analyze(d)
+    except _v2ai.AIError as e:
+        raise HTTPException(status_code=503, detail=_friendly_ai_error(str(e), user.get("role") == "admin"))
+    return {"id": rid, "status": "ANALYSIS_COMPLETE", "comparison": comparison}
+
+
+async def _run_competitor_crawl(rid, max_pages):
+    db = get_db()
+    d = await db[_v2comp.COL_RESEARCH].find_one({"id": rid})
+    if not d:
+        return
+    await db[_v2comp.COL_RESEARCH].update_one({"id": rid}, {"$set": {"status": "CRAWLING_COMPETITORS", "updated_at": now_iso()}})
+    coverage, profiles = {}, []
+    try:
+        for dom in d.get("competitors", []):
+            stats = await _v2comp.crawl_competitor(db, rid, dom, max_pages)
+            coverage[dom] = stats
+            pages = await db[_v2comp.COL_COMP_PAGES].find({"research_id": rid, "domain": dom}).to_list(500)
+            profiles.append(_v2comp.build_profile(dom, pages))
+            await db[_v2comp.COL_RESEARCH].update_one({"id": rid}, {"$set": {"coverage": coverage, "competitor_profiles": profiles, "updated_at": now_iso()}})
+        # Evidence + profiles ready; comparison intelligence is the next slice.
+        await db[_v2comp.COL_RESEARCH].update_one({"id": rid}, {"$set": {"status": "PROFILES_READY", "updated_at": now_iso()}})
+    except Exception as e:  # noqa: BLE001
+        await db[_v2comp.COL_RESEARCH].update_one({"id": rid}, {"$set": {"status": "ANALYSIS_FAILED", "error": str(e)[:300], "updated_at": now_iso()}})
+
+
+@router.post("/v2/competitor-research/{rid}/crawl")
+async def crawl_competitor_research(rid: str, max_pages: int = 100, user=Depends(get_current_user)):
+    await _owned_research(rid, user)
+    max_pages = max(10, min(max_pages, _v2comp.DEFAULT_MAX_PAGES))
+    asyncio.create_task(_run_competitor_crawl(rid, max_pages))
+    return {"id": rid, "status": "CRAWLING_COMPETITORS", "max_pages": max_pages}
+
+
+@router.get("/v2/competitor-research/{rid}/status")
+async def competitor_research_status(rid: str, user=Depends(get_current_user)):
+    d = await _owned_research(rid, user)
+    return {"id": rid, "status": d.get("status"), "coverage": d.get("coverage", {}),
+            "competitor_profiles": d.get("competitor_profiles", []), "error": d.get("error")}
+
+
+@router.delete("/v2/competitor-research/{rid}")
+async def delete_competitor_research(rid: str, user=Depends(get_current_user)):
+    db = get_db()
+    await _owned_research(rid, user)
+    await db[_v2comp.COL_RESEARCH].delete_one({"id": rid})
+    await db[_v2comp.COL_COMP_PAGES].delete_many({"research_id": rid})
+    return {"status": "deleted", "id": rid}
+
+
+# ---- Step 2A: Content Strategy Intelligence ----
+from .v2 import content_strategy as _v2cs
 
 
 class ContentStrategyCreate(_CSBase):

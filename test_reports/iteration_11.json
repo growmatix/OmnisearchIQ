@@ -1,0 +1,78 @@
+{
+  "summary": "Frontend-only render/no-crash + no-leak validation of Step 3A Competitor Research UI against the already-analyzed 'Nukleus Competitive Landscape' project. Logged in as admin, opened /app/competitors, opened the existing research row (no Analyze/crawl triggered), and walked all 5 result tabs. All requested testids and content render correctly; no provider/AI leak strings detected. Desktop (1920x1080) and mobile (390x844) screenshots captured for Overview and Competitor Comparison.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Content Gaps expanded row", "issues": ["Row label uses 'Recommended:' instead of the spec-mentioned 'Recommended action' label. Semantics preserved (Catch-up/Differentiation pills present), but the header keyword differs from spec."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: rename the expanded content-gap sub-label from 'Recommended:' to 'Recommended action' to exactly match Step 3A spec (cosmetic; no functional impact)."
+  ],
+  "critical_code_review_comments": [
+    "Provider-leak guard: verified visible text on all 5 tabs contains none of Together/MiniMax/gpt-oss/OpenAI/LLM/token/prompt/model/inference/_meta. The word 'provider' does appear on Overview but only in legitimate business context ('coworking/flexible-office provider', 'shared/managed office provider') — not an AI provider leak.",
+    "AEO/GEO tab correctly presents two distinct sections ('AEO \u2014 ANSWER-ENGINE GAPS' and 'GEO \u2014 GENERATIVE-ENGINE GAPS'); GEO is unambiguously generative-engine oriented (State: MATERIAL_COMPETITIVE_GAP, schema/topical-authority items) and NOT framed as geographic/local SEO."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (skipped)", "frontend": "100% of requested render checks"},
+  "test_credentials": "algo.kundan@gmail.com / TestPass123 (admin) \u2014 login ok",
+  "seed_data_creation": "None. Used existing research id 35162656-16ca-4b63-99d0-849908a4894c (Nukleus). Analyze Competitors was NOT clicked.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Result view opens instantly via GET (no spinner/crawl). Tabs data-testids: tab-overview, tab-competitor-comparison, tab-content-gaps, tab-topic-gaps, tab-aeo-geo-gaps. Comparison matrix rendered 13 matrix-row entries with qualitative states (STRONGER/COMPARABLE/WEAKER + INSUFFICIENT_EVIDENCE + HIGHLY_RELEVANT). Content Gaps: 10 gap-row rows, expandable. Topic Gaps: 9 topic-row rows. Overview: cr-overview/cr-summary/cr-top-opps all present; strengths list and Top competitive opportunities (each HIGH priority + score, e.g., 82/78/75/75/66) render. Analysis confidence pill = 'Moderate'. No provider/AI leak strings.",
+  "detailed_findings": {
+    "landing": {
+      "competitor-research-page": true,
+      "heading": "Competitor Research",
+      "new-research-btn_text": "Analyze Competitors",
+      "external_metrics_note": "Based on public website content & structure. External ranking/traffic metrics are not included yet.",
+      "research-list": true,
+      "row_present": "Nukleus Competitive Landscape / nukleus.work / 2 competitors / ANALYSIS COMPLETE"
+    },
+    "result_view": {
+      "competitor-result": true,
+      "site_shown": "nukleus.work",
+      "confidence_pill": "Analysis confidence: Moderate",
+      "tabs_present": ["tab-overview","tab-competitor-comparison","tab-content-gaps","tab-topic-gaps","tab-aeo-geo-gaps"]
+    },
+    "overview": {
+      "cards": ["Primary website: nukleus.work","Competitors: awfis.com, 91springboard.com","Coverage: 60p / 60p","Confidence: Moderate"],
+      "cr-summary": true,
+      "strengths_list_items": 5,
+      "cr-top-opps_items": 5,
+      "top_opps_have_priority_and_score": true
+    },
+    "comparison": {
+      "matrix_rows": 13,
+      "columns": ["Topic / Concept","My site","awfis.com","91springboard.com","Relevance"],
+      "qualitative_states_seen": ["STRONGER","COMPARABLE","WEAKER","INSUFFICIENT_EVIDENCE","HIGHLY_RELEVANT","RELEVANT"],
+      "numeric_values_in_cells": false
+    },
+    "content_gaps": {
+      "gap-row_count": 10,
+      "expanded_sections_seen": ["Competitor evidence","Your site","Why it matters","Recommended (spec: 'Recommended action')","Catch-up/Differentiation pill","Score","Confidence"]
+    },
+    "topic_gaps": {"topic-row_count": 9, "each_has_state_and_consensus": true},
+    "aeo_geo": {
+      "aeo_section_title": "AEO \u2014 ANSWER-ENGINE GAPS",
+      "geo_section_title": "GEO \u2014 GENERATIVE-ENGINE GAPS",
+      "geo_state_shown": "MATERIAL COMPETITIVE GAP",
+      "geo_local_seo_framing": false
+    },
+    "provider_leak_scan": {
+      "terms_checked": ["Together","MiniMax","gpt-oss","OpenAI","LLM","token","prompt","model","provider","inference","_meta"],
+      "real_leaks_found": [],
+      "false_positive_notes": "'provider' appears only in business context on Overview summary."
+    },
+    "screenshots": [
+      ".screenshots/cr_landing.png",
+      ".screenshots/cr_overview_desktop.png",
+      ".screenshots/cr_comparison_desktop.png",
+      ".screenshots/cr_overview_mobile.png",
+      ".screenshots/cr_comparison_mobile.png"
+    ]
+  }
+}
