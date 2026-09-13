@@ -141,6 +141,7 @@ _STATIC_RULE_CAT = {
     "AEO-Q1": "aeo", "AEO-Q2": "aeo",
     "GEO-001": "geo", "GEO-002": "geo", "GEO-011": "geo", "GEO-016": "geo",
     "GEO-S1": "geo", "GEO-S2": "geo", "GEO-S3": "geo", "FACT-1": "geo",
+    "TPL-1": "content", "LINK-CTX": "internal_linking",
     "AIR-001": "ai_readiness", "AIR-002": "ai_readiness", "AIR-012": "ai_readiness",
     "SEM-001": "semantic_seo", "SEM-002": "semantic_seo", "SEM-005": "semantic_seo",
     "SEM-010": "semantic_seo",

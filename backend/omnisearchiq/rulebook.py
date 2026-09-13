@@ -317,6 +317,14 @@ RULE_META = {
         what_it_means="The same real-world fact (for example the founding year) is stated differently on different pages.",
         why_it_matters="Contradictory facts reduce trust and confuse the entity profile that search and AI systems build about you. OmniSearchIQ flags the contradiction but does not assume which value is correct.",
         fix_steps=_steps("Review the conflicting values listed below.", "Confirm the correct value with the business.", "Update every page (and schema) to state it consistently.", "Re-run OmniSearchIQ.")),
+    "TPL-1": dict(subcategory="Unique Value", recommendation_type="Strategic Improvement", difficulty="Moderate", who_fixes="Content / SME", scope="page", tab="Content",
+        what_it_means="Most of this page repeats sitewide template content; very little is unique to this specific page. Content existing is not the same as content being distinctive.",
+        why_it_matters="Near-identical templated pages compete with each other and give users and search engines no reason to prefer this one.",
+        fix_steps=_steps("Identify what is genuinely unique about this page (its location, audience, specifics).", "Add page-specific detail: local amenities, access, who it suits, real features.", "Reduce reliance on the shared template block.", "Re-run OmniSearchIQ — it re-checks unique value, not just length.")),
+    "LINK-CTX": dict(subcategory="Contextual Linking", recommendation_type="Direct Fix", difficulty="Easy", who_fixes="Content / SEO", scope="page", tab="Internal Links",
+        what_it_means="A supporting page (guide/article) in a topic cluster does not link to the cluster's commercial destination page. A link existing elsewhere is not the same as a relevant contextual link here.",
+        why_it_matters="Contextual links guide users from evaluation to decision and pass topical authority to the page that should rank commercially.",
+        fix_steps=_steps("Open the supporting page below.", "Add a contextual link to the destination page using descriptive anchor text (not 'click here').", "Place it where the topic is discussed, not only in a footer.", "Re-run OmniSearchIQ.")),
 }
 
 

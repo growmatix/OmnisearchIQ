@@ -124,6 +124,8 @@ RULES = {
     "GEO-S2": ("Low Sourceworthiness / Generic Content", "geo", "Medium"),
     "GEO-S3": ("Weak Entity Clarity", "geo", "Medium"),
     "FACT-1": ("Potential Factual Inconsistency Across Pages", "geo", "High"),
+    "TPL-1": ("Template Dominance / Low Unique Value", "content", "Medium"),
+    "LINK-CTX": ("Missing Contextual Internal Link", "internal_linking", "Medium"),
 }
 VERIF = {
     "AEO-002": "Each question heading is followed by a concise direct answer.",
@@ -152,6 +154,8 @@ VERIF = {
     "GEO-S2": "Page contains genuinely unique, specific information (data, examples, expertise).",
     "GEO-S3": "Named entities are explained and connected to the page's topic.",
     "FACT-1": "The same fact is stated consistently across all pages.",
+    "TPL-1": "The page now carries enough unique, page-specific content beyond the shared template.",
+    "LINK-CTX": "A relevant contextual internal link now connects this page to its cluster destination.",
 }
 
 STOP = set("the a an and or of to in for on with is are be this that your you our we it as at by from can will".split())
@@ -416,6 +420,13 @@ async def analyze_intelligence(audit_id):
                     f"Add a sentence connecting {m['entities'][0]} to this page's service/topic and location so the relationship is explicit.",
                     "Clear entity relationships help search and AI systems understand and attribute your content.",
                     "Moderate", ["GEO", "Semantic", "Schema"]))
+        if m.get("template_ratio", 0) >= 55 and m.get("unique_value", 100) < 50 and \
+                m["content_type"] in ("Location", "Service + Location", "Service", "Category"):
+            add("TPL-1", u, {"template_ratio": m.get("template_ratio"), "unique_value": m.get("unique_value")}, m["importance"],
+                rec("", f"About {m.get('template_ratio')}% of this page repeats sitewide template content; little is unique to this page.",
+                    "Add page-specific detail: local amenities, access/landmarks, who it suits, real workspace features — specifics that apply only here.",
+                    f"For a '{m['content_type']}' page, near-identical templated content competes with your own other pages and gives users nothing distinctive.",
+                    "Moderate", ["SEO", "Content", "Semantic"], review="Business Input Required"))
 
         # ENTITY brand inconsistency (brand terms absent from important page title/body)
         if brand_terms and p.get("_importance", 0) >= 40:
@@ -507,7 +518,10 @@ async def analyze_intelligence(audit_id):
                     conns += 1
         breadth = len({t for u in us for t in list(docs[u].keys())[:30]})
         q_ans = sum(1 for u in us for h in (page_meta[u]["headings"].get("h2") or []) if h.strip().endswith("?"))
-        coverage = min(100, pagecount * 18 + min(30, conns * 3) + min(20, q_ans * 4))
+        # RELATIONAL topical authority: quality-weighted, not just page count
+        avg_uv = sum(page_meta[u].get("unique_value", 0) for u in us) / max(1, pagecount)
+        coverage = min(100, round(min(45, pagecount * 12) + min(20, conns * 3) +
+                                  min(15, q_ans * 4) + avg_uv * 0.20))
         missing = []
         if pagecount < 3:
             missing.append("More supporting pages")
@@ -515,8 +529,8 @@ async def analyze_intelligence(audit_id):
             missing.append("Question/FAQ content")
         if conns < pagecount:
             missing.append("Stronger internal linking")
-        if target_topic and target_topic.lower() not in topic.lower():
-            pass
+        if avg_uv < 45:
+            missing.append("More unique/first-party depth")
         topic_ownership.append({
             "topic": topic, "coverage_score": coverage, "relevant_pages": us[:12],
             "relevant_page_count": pagecount, "supporting_topics": [],
@@ -532,6 +546,21 @@ async def analyze_intelligence(audit_id):
             add("TOPIC-009", rep, {"topic": topic, "avg_word_count": round(avg_wc)}, 40)
         if pagecount >= 3 and max(page_meta[u]["importance"] for u in us) < 40:
             add("TOPIC-012", rep, {"topic": topic, "no_hub": True}, 40)
+        # contextual internal-link opportunity: guides/articles → cluster commercial page
+        dest = next((u for u in us if page_meta[u]["content_type"] in ("Service", "Service + Location", "Product")), None)
+        if dest:
+            dest_path = urlparse(dest).path
+            for u in us:
+                if u == dest or page_meta[u]["content_type"] not in ("Guide", "Article", "List", "Comparison"):
+                    continue
+                pid = next((p["id"] for p in pages if p["url"] == u), None)
+                links = {urlparse(l.get("url", "")).path for l in (snap_by_pid.get(pid, {}).get("internal_links") or [])}
+                if dest_path not in links:
+                    add("LINK-CTX", u, {"destination": dest, "cluster": topic}, page_meta[u]["importance"],
+                        rec("", f"This '{page_meta[u]['content_type']}' page about \u201c{topic}\u201d does not link to its commercial destination page.",
+                            f"Add a contextual link from this page to {dest} using descriptive anchor text about {topic} (avoid 'click here'/'read more').",
+                            f"The {page_meta[u]['content_type'].lower()} serves evaluation intent; linking it to the commercial page guides users toward the decision and passes topical authority.",
+                            "High", ["SEO", "Internal Authority", "Journey"], review="Safe to Implement"))
 
     main_topic = topic_ownership[0]["topic"] if topic_ownership else (target_topic or "unknown")
     topic_map = {

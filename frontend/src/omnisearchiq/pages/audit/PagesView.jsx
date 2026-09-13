@@ -100,6 +100,28 @@ const PagesView = ({ auditId, audit }) => {
               <Meta label="Indexable" value={sel.indexable === false ? "No" : "Yes"} />
             </div>
             {sel.topic && <div className="rounded-lg border border-white/8 p-3"><p className="text-xs osq-muted">Primary topic</p><p className="text-sm font-medium capitalize">{sel.topic}</p></div>}
+            {topics[sel.url] && (() => {
+              const m = topics[sel.url];
+              return (
+                <div className="rounded-lg border border-white/8 p-3 space-y-2" data-testid="page-knowledge-profile">
+                  <p className="text-sm font-display font-bold">Knowledge profile</p>
+                  <div className="flex flex-wrap gap-1.5 text-[11px]">
+                    {m.content_type && <span className="px-2 py-0.5 rounded-full bg-white/8">{m.content_type}</span>}
+                    {m.purpose && <span className="px-2 py-0.5 rounded-full bg-[#8B7DFF]/15 text-[#8B7DFF]">Purpose: {m.purpose}</span>}
+                    {m.intent && <span className="px-2 py-0.5 rounded-full bg-white/8">Intent: {m.intent}</span>}
+                    {m.confidence_level && <span className="px-2 py-0.5 rounded-full bg-white/8">Topic conf: {m.confidence_level}</span>}
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-center pt-1">
+                    <Meta label="Answer quality" value={m.aeo_answer_quality ? `${m.aeo_answer_quality}` : "—"} />
+                    <Meta label="Unique value" value={m.unique_value ?? "—"} />
+                    <Meta label="Q / answered" value={`${m.answered_count ?? 0}/${m.question_count ?? 0}`} />
+                  </div>
+                  {m.entities?.length > 0 && <p className="text-xs osq-muted"><span className="font-medium text-white">Entities:</span> {m.entities.slice(0, 6).join(", ")}</p>}
+                  {m.claims?.length > 0 && <p className="text-xs osq-muted"><span className="font-medium text-white">Claims:</span> {m.first_party_claims || 0} first-party, {m.third_party_unsourced || 0} third-party unsourced</p>}
+                  {m.secondary_topics?.length > 0 && <p className="text-xs osq-muted capitalize"><span className="font-medium text-white">Secondary:</span> {m.secondary_topics.slice(0, 3).join(" · ")}</p>}
+                </div>
+              );
+            })()}
             <div>
               <p className="text-sm font-display font-bold mb-2 flex items-center gap-2"><FileText className="h-4 w-4 text-[#34E3A6]" /> Issues on this page ({sel.issueTypes})</p>
               {sel.groups.length === 0 ? <p className="osq-muted text-sm">No issues detected — this page is healthy.</p> : (

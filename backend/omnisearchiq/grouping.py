@@ -69,12 +69,35 @@ def _what_we_found(rule_id, name, affected_pages, occ_count, clusters):
     return f"{affected_pages} page(s) affected."
 
 
+def _qmetric(rule_id, ev):
+    """Quality metric for a finding (higher = better) — used for 'Improved' diffing."""
+    if rule_id == "AEO-Q1":
+        return 0 if ev.get("no_definition") else ev.get("aeo_answer_quality")
+    if rule_id == "GEO-S2":
+        return ev.get("unique_value")
+    if rule_id == "TPL-1":
+        tr = ev.get("template_ratio")
+        return (100 - tr) if tr is not None else None
+    return None
+
+
 async def build_issue_groups(audit_id):
     db = get_db()
     audit = await db.osq_audits.find_one({"id": audit_id})
     if not audit:
         return []
     issues = await db.osq_issues.find({"audit_id": audit_id}).to_list(50000)
+
+    # previous completed audit → quality metric map for "Improved" diffing
+    prev_map = {}
+    prev = await db.osq_audits.find_one(
+        {"website_id": audit["website_id"], "analyzed": True,
+         "sequence": {"$lt": audit.get("sequence", 1)}}, sort=[("sequence", -1)])
+    if prev:
+        for it in await db.osq_issues.find({"audit_id": prev["id"]}).to_list(50000):
+            mv = _qmetric(it["rule_id"], it.get("evidence") or {})
+            if mv is not None:
+                prev_map[(it["rule_id"], it["url"])] = mv
 
     by_rule = defaultdict(list)
     for it in issues:
@@ -99,6 +122,16 @@ async def build_issue_groups(audit_id):
 
         affected_pages = len({o["url"] for o in active})
         occ_count = sum(occurrence_count_for(rule_id, o) for o in active) or affected_pages
+
+        # "Improved" diffing vs previous audit (quality-based rules)
+        improved = 0
+        for o in active:
+            cur = _qmetric(rule_id, o.get("evidence") or {})
+            pm = prev_map.get((rule_id, o["url"]))
+            if cur is not None and pm is not None and cur > pm + 5:
+                improved += 1
+        if improved and status == "open":
+            status = "improved"
 
         clusters = None
         if rule_id in DUPLICATE_RULES:
@@ -126,6 +159,7 @@ async def build_issue_groups(audit_id):
             "who_fixes": meta.get("who_fixes", "SEO"),
             "scope": meta.get("scope", "page"),
             "impact": _impact(sev, active or occs), "status": status,
+            "improved_count": improved,
             "affected_page_count": affected_pages, "occurrence_count": occ_count,
             "first_detected": min((o.get("first_detected") or "" for o in occs), default=_now()),
             "last_detected": max((o.get("last_detected") or "" for o in occs), default=_now()),

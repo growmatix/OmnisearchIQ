@@ -106,15 +106,21 @@ def extract_main_content(html):
     return main_text, " ".join(b for b in boiler if b), main
 
 
-def extract_qa(main):
+def extract_qa(main, soup=None):
     qa = []
-    if not main:
-        return qa
-    for h in main.find_all(["h2", "h3", "h4"]):
+    seen = set()
+
+    def _push(q, a):
+        q = (q or "").strip()[:160]
+        if not q or q.lower() in seen:
+            return
+        seen.add(q.lower())
+        qa.append({"question": q, "answer": re.sub(r"\s+", " ", a or "").strip()})
+
+    # 1) heading-based Q&A (in main content)
+    for h in (main.find_all(["h2", "h3", "h4"]) if main else []):
         txt = h.get_text(" ", strip=True)
-        if not txt:
-            continue
-        if txt.rstrip().endswith("?") or QSTART.match(txt):
+        if txt and (txt.rstrip().endswith("?") or QSTART.match(txt)):
             ans = []
             for sib in h.find_next_siblings():
                 if getattr(sib, "name", None) in ("h1", "h2", "h3", "h4"):
@@ -123,7 +129,29 @@ def extract_qa(main):
                     ans.append(sib.get_text(" ", strip=True))
                 if len(" ".join(ans)) > 500:
                     break
-            qa.append({"question": txt[:160], "answer": re.sub(r"\s+", " ", " ".join(ans)).strip()})
+            _push(txt, " ".join(ans))
+
+    # 2) accordion / details / dt-dd FAQs (scan whole document)
+    root = soup or main
+    if root:
+        for d in root.find_all("details"):
+            s = d.find("summary")
+            if s:
+                q = s.get_text(" ", strip=True)
+                a = d.get_text(" ", strip=True).replace(q, "", 1)
+                if q.rstrip().endswith("?") or QSTART.match(q):
+                    _push(q, a)
+        for dt in root.find_all("dt"):
+            q = dt.get_text(" ", strip=True)
+            dd = dt.find_next_sibling("dd")
+            if q and (q.rstrip().endswith("?") or QSTART.match(q)):
+                _push(q, dd.get_text(" ", strip=True) if dd else "")
+        # class-based accordions (faq/accordion/question)
+        for el in root.find_all(attrs={"class": re.compile(r"(faq|accordion|question|toggle)", re.I)}):
+            q = el.get_text(" ", strip=True)
+            m = re.match(r"(.{6,160}?\?)\s*(.*)", q)
+            if m and len(qa) < 15:
+                _push(m.group(1), m.group(2)[:500])
     return qa[:15]
 
 
@@ -240,11 +268,13 @@ def build_knowledge_profile(snapshot, ptype, intent, boiler=None):
     headings = snapshot.get("headings") or {}
     h1 = (headings.get("h1") or [""])[0]
     main_text, boiler_txt, main = extract_main_content(html)
+    full_soup = _soup(html)
     if len(main_text) < 40:  # extraction failed → fall back to visible text
         main_text = (snapshot.get("visible_text") or "")[:8000]
-        main = _soup(html).body
+        main = full_soup.body
+    raw_main = main_text
     main_text = strip_boilerplate(_clean_text(main_text), boiler)
-    qa = extract_qa(main)
+    qa = extract_qa(main, full_soup)
     graded = [{"question": q["question"], **answer_quality(q["question"], q["answer"])} for q in qa]
     answered = [g for g in graded if g["level"] in ("High", "Medium")]
     claims = extract_claims(main_text)
@@ -269,13 +299,16 @@ def build_knowledge_profile(snapshot, ptype, intent, boiler=None):
     total_wc = snapshot.get("word_count") or main_wc or 1
     main_ratio = round(100 * main_wc / max(1, total_wc))
     extraction_conf = "High" if main_wc >= 120 and main_ratio >= 30 else "Medium" if main_wc >= 40 else "Low"
+    # template dominance: fraction of raw content removed as sitewide boilerplate
+    raw_wc = len(raw_main.split()) or 1
+    template_ratio = round(100 * max(0, raw_wc - main_wc) / raw_wc)
 
     aeo_q = 0
     if qa:
         aeo_q = round(sum(g["score"] for g in graded) / len(graded))
     return {
         "page_type": ptype, "intent": intent, "purpose": purpose, "purpose_secondary": purpose2,
-        "main_word_count": main_wc, "main_content_ratio": main_ratio,
+        "main_word_count": main_wc, "main_content_ratio": main_ratio, "template_ratio": template_ratio,
         "main_text": main_text[:6000],
         "questions": [g["question"] for g in graded][:12],
         "answers": graded[:12],

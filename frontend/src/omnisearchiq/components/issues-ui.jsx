@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ChevronRight, Copy, Check, EyeOff, ExternalLink, ShieldCheck, ListChecks } from "lucide-react";
+import { ChevronRight, Copy, Check, EyeOff, ExternalLink, ShieldCheck, ListChecks, Info } from "lucide-react";
 import { toast } from "sonner";
 import { SeverityBadge, StatusBadge, ScoreDonut, band, OsqLoader, Drawer } from "./audit-ui";
 import { useIssueGroup, useInvalidateAudit } from "../lib/osqQueries";
@@ -163,6 +163,7 @@ export const IssueGroupDetail = ({ groupId, auditId, onClose }) => {
   const { data: g, isLoading } = useIssueGroup(groupId);
   const invalidate = useInvalidateAudit();
   const [tech, setTech] = useState(false);
+  const [why, setWhy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [ignoring, setIgnoring] = useState(false);
 
@@ -204,6 +205,25 @@ export const IssueGroupDetail = ({ groupId, auditId, onClose }) => {
             <div className="rounded-lg border border-white/8 p-3"><p className="text-xl font-display font-bold">{g.affected_page_count}</p><p className="text-[11px] osq-muted">Affected pages</p></div>
             <div className="rounded-lg border border-white/8 p-3"><p className="text-xl font-display font-bold">{g.occurrence_count}</p><p className="text-[11px] osq-muted">Findings</p></div>
             <div className="rounded-lg border border-white/8 p-3"><p className="text-sm font-medium mt-1">{g.who_fixes}</p><p className="text-[11px] osq-muted">Usually fixed by</p></div>
+          </div>
+          {g.improved_count > 0 && (
+            <div className="rounded-lg border border-cyan-500/25 bg-cyan-500/8 p-3 text-sm text-cyan-200" data-testid="improved-note">
+              {g.improved_count} page(s) <strong>improved</strong> since your last audit but still fall below the quality threshold — keep going.
+            </div>
+          )}
+
+          <div className="rounded-lg border border-white/8 p-3">
+            <button onClick={() => setWhy(!why)} className="text-sm font-medium flex items-center gap-1.5 w-full" data-testid="why-toggle">
+              <Info className="h-4 w-4 text-[#34E3A6]" /> Why am I seeing this?
+              <ChevronRight className={`h-3.5 w-3.5 ml-auto transition-transform ${why ? "rotate-90" : ""}`} />
+            </button>
+            {why && (
+              <div className="mt-2 text-xs osq-muted space-y-1 leading-relaxed">
+                <p>{g.what_we_found}</p>
+                <p>Detected by rule <span className="text-white">{g.rule_id}</span> ({g.subcategory || g.category}), surfaced under the <span className="text-white">{g.tab}</span> tab.</p>
+                <p>This is a {g.recommendation_type === "Direct Fix" ? "clear, directly fixable" : g.recommendation_type === "Review Required" ? "judgement-based (review the evidence below)" : "strategic"} finding. Open the affected pages below to see the exact evidence.</p>
+              </div>
+            )}
           </div>
 
           <Section icon={ListChecks} title="What does this mean?"><p className="text-sm osq-muted leading-relaxed">{g.what_it_means}</p></Section>

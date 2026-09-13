@@ -49,6 +49,7 @@ const STATUS_META = {
   open: { label: "Open", cls: "bg-amber-500/12 text-amber-400" },
   recurring: { label: "Recurring", cls: "bg-rose-500/12 text-rose-400" },
   fixed: { label: "Fixed", cls: "bg-[#34E3A6]/12 text-[#34E3A6]" },
+  improved: { label: "Improved", cls: "bg-cyan-500/12 text-cyan-300" },
   ignored: { label: "Ignored", cls: "bg-slate-500/15 osq-muted" },
 };
 
