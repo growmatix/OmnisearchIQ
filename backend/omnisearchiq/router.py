@@ -10,7 +10,9 @@ import logging
 import time
 from datetime import datetime, timezone, timedelta
 
-from .config import get_db, ADMIN_EMAILS, get_platform_config, APP_BASE_URL, RESET_TOKEN_EXPIRE_MINUTES
+from .config import (get_db, ADMIN_EMAILS, get_platform_config, APP_BASE_URL,
+                     RESET_TOKEN_EXPIRE_MINUTES, IS_PRODUCTION, EMAIL_TEST_MODE,
+                     EMAIL_TEST_RECIPIENT)
 from .security import (
     hash_password, verify_password, create_token,
     get_current_user, require_admin,
@@ -130,8 +132,31 @@ async def forgot_password(body: ForgotPasswordRequest, request: Request):
                 "created_at": now_iso(), "expires_at": expires.isoformat(),
                 "used": False, "used_at": None,
             })
+            # Token is ALWAYS bound to the requested account. In non-production
+            # with test mode on, delivery is REDIRECTED to a dev inbox (Resend
+            # test mode only reaches the account owner) — the token still resets
+            # only the requested account, never the delivery inbox.
+            if EMAIL_TEST_MODE and not IS_PRODUCTION and EMAIL_TEST_RECIPIENT:
+                recipient, delivery_mode = EMAIL_TEST_RECIPIENT, "development_redirect"
+                logging.getLogger("osq.email").info(
+                    "DEV: reset email for account %s redirected to test inbox %s",
+                    email, EMAIL_TEST_RECIPIENT)
+            else:
+                recipient, delivery_mode = email, "direct"
             reset_url = f"{APP_BASE_URL}/reset-password?token={raw}"
-            await send_password_reset_email(email, reset_url, RESET_TOKEN_EXPIRE_MINUTES)
+            result = await send_password_reset_email(recipient, reset_url, RESET_TOKEN_EXPIRE_MINUTES)
+            # admin/debug only — never surfaced to customers, never stores the token
+            await db["osq_email_deliveries"].insert_one({
+                "id": new_id(), "kind": "password_reset",
+                "requested_account_email": email,
+                "delivery_recipient": recipient,
+                "delivery_mode": delivery_mode,
+                "provider_delivery_status": result.get("status"),
+                "provider_message_id": result.get("message_id"),
+                "delivery_error": result.get("error"),
+                "environment": "production" if IS_PRODUCTION else "development",
+                "requested_at": now_iso(),
+            })
     return {"message": _RESET_MSG}
 
 
@@ -317,6 +342,15 @@ async def admin_list_websites(admin=Depends(require_admin)):
 async def admin_list_jobs(admin=Depends(require_admin)):
     db = get_db()
     docs = await db.osq_jobs.find().sort("created_at", -1).to_list(200)
+    return [{k: v for k, v in d.items() if k != "_id"} for d in docs]
+
+
+@router.get("/admin/email-deliveries")
+async def admin_email_deliveries(admin=Depends(require_admin), limit: int = 100):
+    """ADMIN/DEBUG only — real delivery outcomes for transactional emails.
+    Never exposed to customer UI. Contains no reset tokens."""
+    db = get_db()
+    docs = await db.osq_email_deliveries.find().sort("requested_at", -1).to_list(limit)
     return [{k: v for k, v in d.items() if k != "_id"} for d in docs]
 
 

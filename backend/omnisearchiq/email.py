@@ -48,15 +48,17 @@ def _reset_html(reset_url: str, expire_minutes: int) -> str:
 </html>"""
 
 
-async def send_password_reset_email(to_email: str, reset_url: str, expire_minutes: int) -> bool:
-    """Send the branded reset email. Returns True if handed to the provider.
+async def send_password_reset_email(to_email: str, reset_url: str, expire_minutes: int) -> dict:
+    """Send the branded reset email and return the ACTUAL provider result.
 
-    Never logs the reset URL/token. If the provider is not configured, returns
-    False (caller keeps the customer-facing response generic either way).
+    Never logs the reset URL/token. Returns a dict:
+      {status: 'sent'|'failed'|'skipped', message_id: str|None, error: str|None}
+    Delivery is never faked — if the provider rejects it (e.g. Resend test mode),
+    status is 'failed' with the real error recorded for admin/debug.
     """
     if not RESEND_API_KEY:
         logger.warning("Password reset email delivery skipped: email provider not configured.")
-        return False
+        return {"status": "skipped", "message_id": None, "error": "email_provider_not_configured"}
     resend.api_key = RESEND_API_KEY
     params = {
         "from": RESEND_FROM,
@@ -65,9 +67,11 @@ async def send_password_reset_email(to_email: str, reset_url: str, expire_minute
         "html": _reset_html(reset_url, expire_minutes),
     }
     try:
-        await asyncio.to_thread(resend.Emails.send, params)
-        logger.info("Password reset email dispatched.")
-        return True
-    except Exception as e:  # noqa: BLE001 — never surface provider internals
-        logger.error("Password reset email failed to send: %s", type(e).__name__)
-        return False
+        result = await asyncio.to_thread(resend.Emails.send, params)
+        message_id = result.get("id") if isinstance(result, dict) else None
+        logger.info("Password reset email dispatched (message_id=%s).", message_id)
+        return {"status": "sent", "message_id": message_id, "error": None}
+    except Exception as e:  # noqa: BLE001 — never surface provider internals to customers
+        err = str(e)
+        logger.error("Password reset email failed to send: %s", err[:300])
+        return {"status": "failed", "message_id": None, "error": err[:500]}

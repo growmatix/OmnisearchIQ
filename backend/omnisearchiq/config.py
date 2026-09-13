@@ -23,6 +23,10 @@ APP_BASE_URL = os.environ.get("OSQ_APP_BASE_URL", "").rstrip("/")
 RESET_TOKEN_EXPIRE_MINUTES = int(os.environ.get("OSQ_RESET_TOKEN_EXPIRE_MINUTES", "30"))
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
 RESEND_FROM = os.environ.get("OSQ_EMAIL_FROM", "OmniSearchIQ <onboarding@resend.dev>")
+ENVIRONMENT = os.environ.get("OSQ_ENVIRONMENT", "development").strip().lower()
+IS_PRODUCTION = ENVIRONMENT == "production"
+EMAIL_TEST_MODE = os.environ.get("OSQ_EMAIL_TEST_MODE", "false").strip().lower() == "true"
+EMAIL_TEST_RECIPIENT = os.environ.get("OSQ_EMAIL_TEST_RECIPIENT", "").strip()
 
 _client = None
 
