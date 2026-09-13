@@ -835,6 +835,9 @@ async def get_v2_page_knowledge(page_id: str, user=Depends(get_current_user)):
         raise HTTPException(status_code=404, detail="Page not found.")
     if pk["owner_id"] != user["id"] and user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="No access to this page.")
+    is_admin = user.get("role") == "admin"
+    if not is_admin and isinstance(pk.get("ai_analysis"), dict):
+        pk["ai_analysis"] = {k: v for k, v in pk["ai_analysis"].items() if k != "_meta"}
     return _clean(pk)
 
 
@@ -867,45 +870,75 @@ async def _owned_page(page_id, user):
     return pk
 
 
+def _sanitize_analysis(analysis, is_admin):
+    """Strip provider/model/token/cost internals for non-admin users."""
+    if is_admin or not isinstance(analysis, dict):
+        return analysis
+    return {k: v for k, v in analysis.items() if k != "_meta"}
+
+
+_FRIENDLY = {
+    "AI_RETRY_LATER": "Analysis is temporarily delayed. We'll retry automatically shortly.",
+    "AI_INVALID_OUTPUT": "We're reprocessing this analysis. Please try again shortly.",
+    "AI_FAILED": "Analysis could not be completed yet. Please try again later.",
+}
+
+
+def _friendly_ai_error(err_str, is_admin):
+    if is_admin:
+        return err_str  # admins get the raw internal detail
+    for code, msg in _FRIENDLY.items():
+        if code in err_str:
+            return msg
+    return "Analysis could not be completed yet. Please try again later."
+
+
 @router.post("/v2/pages/{page_id}/ai-analyze")
-async def ai_analyze_page(page_id: str, user=Depends(get_current_user)):
+async def ai_analyze_page(page_id: str, force: bool = False, user=Depends(get_current_user)):
     db = get_db()
     pk = await _owned_page(page_id, user)
+    is_admin = user.get("role") == "admin"
     try:
-        result = await _v2ai.analyze_page(pk)
+        result, reused = await _v2ai.analyze_with_reuse(db, pk, force=force)
     except _v2ai.AIError as e:
-        raise HTTPException(status_code=502, detail=str(e))
-    await _v2ai.persist_analysis(db, pk, result)
-    return {"page_id": page_id, "ai_analysis_version": _v2ai.AI_ANALYSIS_VERSION, "analysis": result}
+        raise HTTPException(status_code=503, detail=_friendly_ai_error(str(e), is_admin))
+    return {"page_id": page_id, "analysis_version": _v2ai.AI_ANALYSIS_VERSION,
+            "reused": reused, "analysis": _sanitize_analysis(result, is_admin)}
 
 
 @router.get("/v2/pages/{page_id}/ai-analysis")
 async def get_ai_analysis(page_id: str, user=Depends(get_current_user)):
     pk = await _owned_page(page_id, user)
     if not pk.get("ai_analysis"):
-        raise HTTPException(status_code=404, detail="No AI analysis yet.")
-    return {"page_id": page_id, "ai_analysis_version": pk.get("ai_analysis_version"),
-            "ai_analyzed_at": pk.get("ai_analyzed_at"), "analysis": pk["ai_analysis"]}
+        raise HTTPException(status_code=404, detail="No analysis available yet for this page.")
+    is_admin = user.get("role") == "admin"
+    return {"page_id": page_id, "analysis_version": pk.get("ai_analysis_version"),
+            "ai_status": pk.get("ai_status"), "ai_analyzed_at": pk.get("ai_analyzed_at"),
+            "analysis": _sanitize_analysis(pk["ai_analysis"], is_admin)}
 
 
 @router.post("/v2/audits/{audit_id}/ai-analyze")
-async def ai_analyze_audit(audit_id: str, limit: int = 10, user=Depends(get_current_user)):
-    """Batch-analyze up to `limit` pages of an audit (background). Fast-build: capped."""
+async def ai_analyze_audit(audit_id: str, limit: int = 10, force: bool = False,
+                           user=Depends(get_current_user)):
+    """Queue a resumable, per-page background analysis (hash-reuse + capped concurrency)."""
     db = get_db()
     await _owned_audit(audit_id, user)
     pages = await db[COL_PAGES].find({"audit_id": audit_id}, {"page_identity.normalized_url": 1}).sort(
         "architecture.depth", 1).to_list(limit)
     urls = [p["page_identity"]["normalized_url"] for p in pages]
+    await db[COL_PAGES].update_many(
+        {"audit_id": audit_id, "page_identity.normalized_url": {"$in": urls}, "ai_status": {"$exists": False}},
+        {"$set": {"ai_status": "AI_PENDING"}})
 
     async def _bg():
         try:
-            await _v2ai.run_batch(db, audit_id, urls=urls, concurrency=3)
+            await _v2ai.run_batch(db, audit_id, urls=urls, force=force)
         except Exception as e:  # noqa: BLE001
             logging.getLogger("osq.v2.ai").error("batch failed: %s", e)
 
     asyncio.create_task(_bg())
-    return {"audit_id": audit_id, "queued_pages": len(urls),
-            "ai_analysis_version": _v2ai.AI_ANALYSIS_VERSION, "status": "analyzing"}
+    return {"audit_id": audit_id, "queued_pages": len(urls), "status": "analyzing",
+            "message": "Deep analysis is running in the background."}
 
 
 @router.get("/v2/audits/{audit_id}/ai-summary")
@@ -913,8 +946,11 @@ async def ai_summary(audit_id: str, user=Depends(get_current_user)):
     db = get_db()
     await _owned_audit(audit_id, user)
     docs = await db[COL_PAGES].find(
-        {"audit_id": audit_id, "ai_analysis": {"$exists": True}},
-        {"page_identity.normalized_url": 1, "ai_analysis": 1, "ai_analyzed_at": 1}).to_list(500)
+        {"audit_id": audit_id, "ai_analysis": {"$exists": True}, "ai_status": "AI_COMPLETED"},
+        {"page_identity.normalized_url": 1, "ai_analysis": 1, "ai_analyzed_at": 1}).to_list(1000)
+    total = await db[COL_PAGES].count_documents({"audit_id": audit_id})
+    failed = await db[COL_PAGES].count_documents({"audit_id": audit_id, "ai_status": {"$in": ["AI_FAILED", "AI_INVALID_OUTPUT"]}})
+
     def _dist(dim):
         c = {"strong": 0, "moderate": 0, "weak": 0}
         for d in docs:
@@ -923,7 +959,10 @@ async def ai_summary(audit_id: str, user=Depends(get_current_user)):
                 c[r] += 1
         return c
     return {
-        "audit_id": audit_id, "analyzed_pages": len(docs),
+        "audit_id": audit_id, "analyzed_pages": len(docs), "total_pages": total,
+        "failed_pages": failed,
+        "analysis_coverage": round(len(docs) / max(1, total), 4),
+        "coverage_label": f"{len(docs)} of {total} pages analyzed",
         "ratings": {"seo": _dist("seo_assessment"), "aeo": _dist("aeo_assessment"),
                     "geo": _dist("geo_assessment"), "content_quality": _dist("content_assessment")},
         "pages": [{"url": d["page_identity"]["normalized_url"],
@@ -934,3 +973,28 @@ async def ai_summary(audit_id: str, user=Depends(get_current_user)):
                    "high_issues": sum(1 for i in d["ai_analysis"].get("findings", []) if i.get("severity") == "high")}
                   for d in docs],
     }
+
+
+@router.get("/v2/audits/{audit_id}/ai-cost")
+async def ai_cost(audit_id: str, user=Depends(require_admin)):
+    """ADMIN-ONLY cost & provider observability."""
+    db = get_db()
+    docs = await db.osq_v2_ai.find({"audit_id": audit_id}).to_list(2000)
+    agg = {"requests": len(docs), "input_tokens": 0, "output_tokens": 0,
+           "total_cost_usd": 0.0, "fallback_requests": 0, "total_retries": 0,
+           "latency_ms_sum": 0, "models": {}}
+    for d in docs:
+        m = d.get("meta") or {}
+        agg["input_tokens"] += m.get("prompt_tokens", 0)
+        agg["output_tokens"] += m.get("completion_tokens", 0)
+        agg["total_cost_usd"] += m.get("estimated_cost_usd", 0) or 0
+        agg["fallback_requests"] += 1 if m.get("fallback_used") else 0
+        agg["total_retries"] += m.get("retry_count", 0)
+        agg["latency_ms_sum"] += m.get("latency_ms", 0)
+        mu = m.get("model_used", "unknown")
+        agg["models"][mu] = agg["models"].get(mu, 0) + 1
+    n = max(1, len(docs))
+    agg["avg_cost_per_page_usd"] = round(agg["total_cost_usd"] / n, 6)
+    agg["avg_latency_ms"] = int(agg["latency_ms_sum"] / n)
+    agg["total_cost_usd"] = round(agg["total_cost_usd"], 6)
+    return agg

@@ -11,6 +11,14 @@ import os
 import httpx
 
 AI_ANALYSIS_VERSION = "1b.1"
+PROMPT_VERSION = "1b.2-calibrated"
+
+# ---- cost / safety limits (configurable via env; safe defaults) ----
+MAX_AI_RETRIES = int(os.environ.get("MAX_AI_RETRIES", "3"))
+MAX_AI_CONCURRENCY = int(os.environ.get("MAX_AI_CONCURRENCY", "3"))
+MAX_AI_INPUT_TOKENS_PER_PAGE = int(os.environ.get("MAX_AI_INPUT_TOKENS_PER_PAGE", "9000"))
+MAX_AI_OUTPUT_TOKENS_PER_PAGE = int(os.environ.get("MAX_AI_OUTPUT_TOKENS_PER_PAGE", "6000"))
+_INPUT_CHAR_CAP = MAX_AI_INPUT_TOKENS_PER_PAGE * 4  # ~4 chars/token heuristic
 
 _client = None
 
@@ -257,22 +265,40 @@ async def analyze_page(pk: dict) -> dict:
     it surfaces as AIError('AI_RETRY_LATER: ...').
     """
     import asyncio
+    import hashlib
     import time
+    user_ctx = json.dumps(build_ai_input(pk), ensure_ascii=False)
+    truncated_context = False
+    if len(user_ctx) > _INPUT_CHAR_CAP:
+        # trim the largest field (main_content_excerpt) then re-serialize
+        ctx = build_ai_input(pk)
+        overflow = len(user_ctx) - _INPUT_CHAR_CAP
+        ex = ctx.get("main_content_excerpt") or ""
+        ctx["main_content_excerpt"] = ex[:max(500, len(ex) - overflow - 200)]
+        user_ctx = json.dumps(ctx, ensure_ascii=False)
+        truncated_context = True
+    evidence_hash = hashlib.md5(
+        (str((pk.get("content_hashes") or {}).get("main_content")) + PROMPT_VERSION
+         + AI_ANALYSIS_VERSION).encode()).hexdigest()
     messages = [
         {"role": "system", "content": _SYSTEM + "\nJSON Schema:\n" + json.dumps(AI_SCHEMA, separators=(",", ":"))},
-        {"role": "user", "content": json.dumps(build_ai_input(pk), ensure_ascii=False)},
+        {"role": "user", "content": user_ctx},
     ]
     primary = os.environ.get("TOGETHER_MODEL", "openai/gpt-oss-120b")
     fallback = os.environ.get("TOGETHER_FALLBACK_MODEL", "MiniMaxAI/MiniMax-M3")
     models = [primary] + ([fallback] if fallback and fallback != primary else [])
-    backoffs = [2, 5, 10]
+    backoffs = [2, 5, 10, 20]
+    max_attempts = 1 + max(0, MAX_AI_RETRIES)
     client = _get_client()
     t0 = time.time()
     retry_count = 0
     last_code = None
 
-    def _payload(model):
-        p = {"model": model, "temperature": 0, "max_tokens": 6000, "messages": messages,
+    def _payload(model, repair=False):
+        msgs = messages if not repair else messages + [
+            {"role": "user", "content": "Your previous reply was not valid JSON. Reply with ONE valid JSON object matching the schema only."}]
+        p = {"model": model, "temperature": 0, "max_tokens": MAX_AI_OUTPUT_TOKENS_PER_PAGE,
+             "messages": msgs,
              "response_format": {"type": "json_schema",
                                  "json_schema": {"name": "page_audit", "schema": AI_SCHEMA, "strict": True}}}
         if "gpt-oss" in model:
@@ -280,35 +306,47 @@ async def analyze_page(pk: dict) -> dict:
         return p
 
     for mi, model in enumerate(models):
-        for attempt in range(4):  # 1 initial + up to 3 retries
+        repaired = False
+        for attempt in range(max_attempts):
             try:
-                r = await client.post("/chat/completions", json=_payload(model))
+                r = await client.post("/chat/completions", json=_payload(model, repaired))
                 if r.status_code in (429, 500, 502, 503, 504):
                     last_code = r.status_code
-                    if attempt < 3:
+                    if attempt < max_attempts - 1:
                         retry_count += 1
-                        await asyncio.sleep(backoffs[attempt])
+                        await asyncio.sleep(backoffs[min(attempt, len(backoffs) - 1)])
                         continue
-                    break  # exhausted retries → try fallback model
+                    break  # exhausted → try fallback model
                 r.raise_for_status()
                 body = r.json()
                 content = body["choices"][0]["message"]["content"]
                 finish = body["choices"][0].get("finish_reason")
                 usage = body.get("usage") or {}
-                data = json.loads(content)
+                try:
+                    data = json.loads(content)
+                except json.JSONDecodeError:
+                    if not repaired:  # one safe repair attempt (item 13)
+                        repaired = True
+                        retry_count += 1
+                        continue
+                    raise AIError("AI_INVALID_OUTPUT: model did not return valid JSON")
                 for k in AI_SCHEMA["required"]:
                     if k not in data:
-                        raise AIError(f"AI output missing required key: {k}")
+                        raise AIError(f"AI_INVALID_OUTPUT: missing required key '{k}'")
                 pt, ct = usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0)
                 data["_meta"] = {
-                    "primary_model": primary, "model_used": model, "fallback_used": mi > 0,
+                    "provider": "together", "primary_model": primary, "model_used": model,
+                    "fallback_used": mi > 0,
+                    "fallback_reason": ("repeated transient primary errors" if mi > 0 else None),
+                    "prompt_version": PROMPT_VERSION, "analysis_version": AI_ANALYSIS_VERSION,
                     "retry_count": retry_count, "last_error_code": last_code,
                     "latency_ms": int((time.time() - t0) * 1000),
                     "prompt_tokens": pt, "completion_tokens": ct,
                     "total_tokens": usage.get("total_tokens", pt + ct),
                     "estimated_cost_usd": round(pt / 1e6 * 0.15 + ct / 1e6 * 0.60, 6),
                     "cost_basis": "$0.15/M in + $0.60/M out (assumed)",
-                    "truncated": finish == "length",
+                    "truncated_output": finish == "length", "truncated_context": truncated_context,
+                    "evidence_hash": evidence_hash,
                 }
                 return data
             except httpx.HTTPStatusError as exc:
@@ -317,55 +355,94 @@ async def analyze_page(pk: dict) -> dict:
                     detail = exc.response.text[:200]
                 except Exception:
                     pass
-                raise AIError(f"AI_FAILED: Together HTTP {exc.response.status_code}: {detail}") from exc
+                raise AIError(f"AI_FAILED: provider HTTP {exc.response.status_code}: {detail}") from exc
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 last_code = f"transport:{type(exc).__name__}"
-                if attempt < 3:
+                if attempt < max_attempts - 1:
                     retry_count += 1
-                    await asyncio.sleep(backoffs[attempt])
+                    await asyncio.sleep(backoffs[min(attempt, len(backoffs) - 1)])
                     continue
                 break
-            except (KeyError, IndexError, json.JSONDecodeError) as exc:
-                raise AIError(f"AI_FAILED: Together returned invalid JSON ({exc})") from exc
-    raise AIError(f"AI_RETRY_LATER: Together transient capacity error after retries "
-                  f"(last_code={last_code}, retries={retry_count}, models={models})")
+    raise AIError(f"AI_RETRY_LATER: provider transient capacity error after retries "
+                  f"(last_code={last_code}, retries={retry_count})")
 
 
-async def persist_analysis(db, pk, result):
+async def persist_analysis(db, pk, result, status="AI_COMPLETED"):
     """Store AI analysis on the page doc + history collection (isolated V2)."""
     from datetime import datetime, timezone
     now = datetime.now(timezone.utc).isoformat()
+    meta = result.get("_meta", {})
     await db.osq_v2_pages.update_one(
         {"id": pk["id"]},
         {"$set": {"ai_analysis": result, "ai_analysis_version": AI_ANALYSIS_VERSION,
-                  "ai_analyzed_at": now}})
+                  "ai_prompt_version": PROMPT_VERSION, "ai_status": status,
+                  "ai_evidence_hash": meta.get("evidence_hash"), "ai_analyzed_at": now}})
     await db.osq_v2_ai.insert_one({
         "audit_id": pk["audit_id"], "page_id": pk["id"],
         "url": pk["page_identity"]["normalized_url"],
-        "ai_analysis_version": AI_ANALYSIS_VERSION, "analysis": result, "created_at": now})
+        "ai_analysis_version": AI_ANALYSIS_VERSION, "prompt_version": PROMPT_VERSION,
+        "meta": meta, "analysis": result, "created_at": now})
 
 
-async def run_batch(db, audit_id, urls=None, concurrency=3):
-    """Analyze pages of an audit (optionally a URL subset) with capped concurrency."""
+async def _set_status(db, page_id, status, err=None):
+    upd = {"ai_status": status}
+    if err is not None:
+        upd["ai_error"] = str(err)[:300]
+    await db.osq_v2_pages.update_one({"id": page_id}, {"$set": upd})
+
+
+def _reuse_ok(pk):
+    """True if a valid prior analysis exists for the same evidence + versions."""
+    import hashlib
+    if not pk.get("ai_analysis") or pk.get("ai_status") != "AI_COMPLETED":
+        return False
+    expected = hashlib.md5(
+        (str((pk.get("content_hashes") or {}).get("main_content")) + PROMPT_VERSION
+         + AI_ANALYSIS_VERSION).encode()).hexdigest()
+    return pk.get("ai_evidence_hash") == expected
+
+
+async def analyze_with_reuse(db, pk, force=False):
+    """Analyze one page, reusing the stored result when evidence+versions are
+    unchanged (cost control). Returns (analysis, reused: bool)."""
+    if not force and _reuse_ok(pk):
+        return pk["ai_analysis"], True
+    await _set_status(db, pk["id"], "AI_PROCESSING")
+    try:
+        out = await analyze_page(pk)
+    except AIError as e:
+        state = "AI_INVALID_OUTPUT" if "AI_INVALID_OUTPUT" in str(e) else "AI_FAILED"
+        await _set_status(db, pk["id"], state, e)
+        raise
+    await persist_analysis(db, pk, out)
+    return out, False
+
+
+async def run_batch(db, audit_id, urls=None, concurrency=None, force=False):
+    """Analyze pages of an audit with capped concurrency, per-page persistence,
+    hash-reuse and resumability. Never fails the whole audit on a single page."""
+    import asyncio
     q = {"audit_id": audit_id}
     if urls:
         q["page_identity.normalized_url"] = {"$in": urls}
-    pages = await db.osq_v2_pages.find(q).to_list(500)
-    sem = __import__("asyncio").Semaphore(concurrency)
-    results = {"ok": 0, "failed": 0, "errors": []}
+    pages = await db.osq_v2_pages.find(q).to_list(1000)
+    sem = asyncio.Semaphore(concurrency or MAX_AI_CONCURRENCY)
+    results = {"ok": 0, "reused": 0, "failed": 0, "errors": []}
 
     async def _one(pk):
         async with sem:
             try:
-                out = await analyze_page(pk)
-                await persist_analysis(db, pk, out)
-                results["ok"] += 1
+                _out, reused = await analyze_with_reuse(db, pk, force=force)
+                results["reused" if reused else "ok"] += 1
             except Exception as e:  # noqa: BLE001
                 results["failed"] += 1
                 results["errors"].append(f"{pk['page_identity']['normalized_url']}: {str(e)[:160]}")
 
-    await __import__("asyncio").gather(*[_one(p) for p in pages])
+    await asyncio.gather(*[_one(p) for p in pages])
+    completed = await db.osq_v2_pages.count_documents({"audit_id": audit_id, "ai_status": "AI_COMPLETED"})
+    total = await db.osq_v2_pages.count_documents({"audit_id": audit_id})
     await db.osq_audits.update_one(
         {"id": audit_id}, {"$set": {"ai_analysis_version": AI_ANALYSIS_VERSION,
-                                    "pages_ai_analyzed": results["ok"]}})
+                                    "pages_ai_analyzed": completed, "pages_total": total,
+                                    "ai_analysis_coverage": round(completed / max(1, total), 4)}})
     return results
