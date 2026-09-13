@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 
 from .config import get_db
 from .crawler import run_crawl
+from .analysis import analyze_audit
+from .intelligence import analyze_intelligence
 
 WORKER_MODE = os.environ.get("OSQ_WORKER_MODE", "inproc")
 POLL_INTERVAL = float(os.environ.get("OSQ_WORKER_POLL_SECONDS", "3"))
@@ -50,6 +52,16 @@ async def _process_job(db, job):
     try:
         await _set_job(db, job_id, started_at=_now())
         await run_crawl(job, on_phase, on_progress)
+        # Phase 3: run deterministic analysis when the crawl actually produced pages
+        audit = await db.osq_audits.find_one({"id": job["audit_id"]})
+        if audit and audit.get("status") == "complete":
+            await _set_job(db, job_id, status="analyzing", phase="analyzing", progress=95)
+            try:
+                await analyze_audit(job["audit_id"])
+                await analyze_intelligence(job["audit_id"])
+            except Exception as e:
+                import logging
+                logging.getLogger("omnisearchiq.worker").error("analysis failed: %s", e)
         await _set_job(db, job_id, status="completed", phase="completed", progress=100, finished_at=_now(), error=None)
     except Exception as e:
         await _set_job(db, job_id, status="failed", phase="failed", error=str(e)[:500], finished_at=_now())

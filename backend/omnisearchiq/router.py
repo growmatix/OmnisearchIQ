@@ -351,3 +351,159 @@ async def get_page_detail(page_id: str, user=Depends(get_current_user)):
         snap.pop("_id", None)
         snap.pop("html", None)  # keep response lean; HTML stored but not returned by default
     return {"page": _clean(page), "snapshot": snap}
+
+
+
+# ---------------- Phase 5: Strategy Intelligence ----------------
+from .strategy import (generate_seo_strategy as _gen_seo,
+                       generate_content_strategy as _gen_content, todays_focus as _focus)
+
+
+@router.post("/audits/{audit_id}/seo-strategy")
+async def gen_seo_strategy(audit_id: str, user=Depends(get_current_user)):
+    await _owned_audit(audit_id, user)
+    s = await _gen_seo(audit_id)
+    if not s:
+        raise HTTPException(status_code=409, detail="Run and analyze an audit first.")
+    return s
+
+
+@router.get("/audits/{audit_id}/seo-strategy")
+async def get_seo_strategy(audit_id: str, user=Depends(get_current_user)):
+    audit = await _owned_audit(audit_id, user)
+    return audit.get("seo_strategy") or {"available": False, "message": "Generate your SEO strategy first."}
+
+
+@router.post("/audits/{audit_id}/content-strategy")
+async def gen_content_strategy(audit_id: str, user=Depends(get_current_user)):
+    await _owned_audit(audit_id, user)
+    s = await _gen_content(audit_id)
+    if not s:
+        raise HTTPException(status_code=409, detail="Run and analyze an audit first.")
+    return s
+
+
+@router.get("/audits/{audit_id}/content-strategy")
+async def get_content_strategy(audit_id: str, user=Depends(get_current_user)):
+    audit = await _owned_audit(audit_id, user)
+    return audit.get("content_strategy") or {"available": False, "message": "Generate your content strategy first."}
+
+
+@router.get("/audits/{audit_id}/todays-focus")
+async def get_todays_focus(audit_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    await _owned_audit(audit_id, user)
+    issues = [i for i in await db.osq_issues.find({"audit_id": audit_id}).to_list(20000)
+              if i.get("status") not in ("fixed", "ignored")]
+    return {"todays_focus": _focus(issues)}
+
+
+
+# ---------------- Phase 4: Intelligence output + Target Topic override ----------------
+from pydantic import BaseModel as _TTBase
+
+
+class TargetTopicRequest(_TTBase):
+    target_topic: str = ""
+
+
+@router.get("/audits/{audit_id}/intelligence")
+async def get_audit_intelligence(audit_id: str, user=Depends(get_current_user)):
+    audit = await _owned_audit(audit_id, user)
+    intel = audit.get("intelligence")
+    if not intel:
+        return {"available": False, "message": "Intelligence not computed for this audit yet."}
+    return {"available": True, **intel}
+
+
+@router.put("/websites/{website_id}/target-topic")
+async def set_target_topic(website_id: str, req: TargetTopicRequest, user=Depends(get_current_user)):
+    db = get_db()
+    await _owned_website(website_id, user)
+    await db.osq_websites.update_one({"id": website_id},
+                                     {"$set": {"target_topic_override": req.target_topic.strip(),
+                                               "updated_at": now_iso()}})
+    return {"status": "ok", "target_topic": req.target_topic.strip()}
+
+
+
+# ---------------- Phase 3: Issues / Scores / Ignore handling ----------------
+from pydantic import BaseModel as _BaseModel
+
+
+class IgnoreRequest(_BaseModel):
+    rule_id: str = None
+    scope: str = "issue"      # issue | url | directory | rule
+    url: str = None
+    directory: str = None
+    issue_id: str = None
+
+
+@router.get("/audits/{audit_id}/issues")
+async def list_audit_issues(audit_id: str, user=Depends(get_current_user),
+                            category: str = None, severity: str = None, status: str = None):
+    db = get_db()
+    await _owned_audit(audit_id, user)
+    q = {"audit_id": audit_id}
+    if category:
+        q["category"] = category
+    if severity:
+        q["severity"] = severity
+    if status:
+        q["status"] = status
+    docs = await db.osq_issues.find(q).to_list(10000)
+    return [_clean(d) for d in docs]
+
+
+@router.get("/audits/{audit_id}/scores")
+async def get_audit_scores(audit_id: str, user=Depends(get_current_user)):
+    audit = await _owned_audit(audit_id, user)
+    return audit.get("analysis") or {"analyzed": False,
+                                      "message": "Analysis not available for this audit."}
+
+
+@router.post("/issues/{issue_id}/ignore")
+async def ignore_issue(issue_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    issue = await db.osq_issues.find_one({"id": issue_id})
+    if not issue:
+        raise HTTPException(status_code=404, detail="Issue not found.")
+    if issue["owner_id"] != user["id"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="No access.")
+    await db.osq_issues.update_one({"id": issue_id}, {"$set": {"status": "ignored"}})
+    await db.osq_ignores.insert_one({
+        "id": new_id(), "website_id": issue["website_id"], "owner_id": user["id"],
+        "scope": "issue", "rule_id": issue["rule_id"], "url": issue["url"],
+        "issue_id": issue_id, "created_at": now_iso()})
+    return {"status": "ignored", "issue_id": issue_id}
+
+
+@router.post("/websites/{website_id}/ignore-rule")
+async def ignore_rule(website_id: str, req: IgnoreRequest, user=Depends(get_current_user)):
+    db = get_db()
+    await _owned_website(website_id, user)
+    await db.osq_ignores.insert_one({
+        "id": new_id(), "website_id": website_id, "owner_id": user["id"],
+        "scope": req.scope, "rule_id": req.rule_id, "url": req.url,
+        "directory": req.directory, "created_at": now_iso()})
+    return {"status": "ok", "scope": req.scope, "rule_id": req.rule_id}
+
+
+@router.get("/websites/{website_id}/ignores")
+async def list_ignores(website_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    await _owned_website(website_id, user)
+    docs = await db.osq_ignores.find({"website_id": website_id}).to_list(1000)
+    return [_clean(d) for d in docs]
+
+
+@router.delete("/ignores/{ignore_id}")
+async def restore_ignored(ignore_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    ig = await db.osq_ignores.find_one({"id": ignore_id})
+    if not ig:
+        raise HTTPException(status_code=404, detail="Ignore rule not found.")
+    if ig["owner_id"] != user["id"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="No access.")
+    await db.osq_ignores.delete_one({"id": ignore_id})
+    return {"status": "restored", "ignore_id": ignore_id}

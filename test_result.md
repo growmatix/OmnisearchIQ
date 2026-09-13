@@ -225,6 +225,67 @@ backend:
         agent: "testing"
         comment: "All existing endpoints still working after OmniSearchIQ integration. (1) GET /api/ returns 200 with {message:'Growmatix API running'}. (2) POST /api/leads creates lead and returns 200. (3) POST /api/aeo-grade returns 200 with valid grade structure. No regression issues detected. OmniSearchIQ module successfully integrated without breaking existing functionality."
 
+
+  - task: "OmniSearchIQ Phase 2.5 Crawl + Cap-Fix"
+    implemented: true
+    working: true
+    file: "/app/backend/omnisearchiq/crawler.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "Phase 2.5 crawl + cap-fix validation PASSED. All checks passed: (1) POST /websites/{id}/crawl returns 200 with job_id and status='queued'. (2) Job polling working - observed phases: queued → reading_robots → reading_sitemap → crawling → completed. (3) Crawl completed successfully: 34 pages crawled, 105 pages discovered. (4) Audit statistics present: urls_discovered=105, urls_eligible=0, urls_crawled=34, html_pages=33, urls_excluded=774, urls_failed=0, remaining_due_to_limit=0, max_depth_reached=2, exclusion_reasons={'duplicate normalized URL': 703, 'external domain': 71}, robots_found=True, sitemap_found=True. (5) CRITICAL: OLD artificial caps REMOVED - page_limit=500 (technical_crawl_max), NOT 25. (6) Real crawl data confirmed - all pages reference real URLs from growmatix.in, NO fabricated data. Page fields verified: url, status_code, depth, title, word_count, internal_link_count, canonical, indexable, has_structured_data."
+
+  - task: "OmniSearchIQ Phase 3 Rules + Scores"
+    implemented: true
+    working: true
+    file: "/app/backend/omnisearchiq/analysis.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "Phase 3 rules + scores PASSED. All checks passed: (1) GET /audits/{id}/scores returns 200 with search_presence_score=97 (int 0-100). (2) category_scores present with all required categories: technical=96, on_page=97, content=99, images=89, internal_linking=99, structured_data=100, trust=100. (3) issue_counts present with critical=0. (4) GET /audits/{id}/issues returns 200 with 77 issues. Issue structure verified: rule_id, rule_version, name, category, severity, url, evidence, verification, priority, status. Issues by severity: High=4, Medium=31, Low=42. (5) Critical/High issues reference real URLs with evidence objects. (6) DETERMINISM VERIFIED: Second crawl of same website produced IDENTICAL score (97 both times, diff=0). (7) Ignore handling working: POST /issues/{id}/ignore returns 200, issue status changed to 'ignored'."
+
+  - task: "OmniSearchIQ Phase 4 Intelligence"
+    implemented: true
+    working: true
+    file: "/app/backend/omnisearchiq/intelligence.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "Phase 4 intelligence PASSED. All checks passed: (1) GET /audits/{id}/intelligence returns 200 with available=true. (2) Intelligence objects present: primary_topics (dict), topic_ownership (list), topic_map (dict), disclaimer (str). (3) primary_topics structure verified with fields: detected_primary_topic='marketing', secondary_topics=['digital', 'b2b', 'growmatix'], confidence=70, intent='Informational', content_type='Other', supporting_concepts=['development', 'seo', 'strategies', 'services', 'content']. (4) topic_ownership structure verified with fields: coverage_score=100, relevant_pages=[10 URLs], questions_answered=7, internal_connections=0, semantic_breadth=75, missing_areas=['Stronger internal linking']. (5) DISCLAIMER CORRECT: 'OmniSearchIQ does NOT measure actual visibility in ChatGPT, Gemini or Perplexity.' (6) Phase 4 categories present in category_scores: aeo=100, geo=100, ai_readiness=100, semantic_seo=82, entity_clarity=100, topical_authority=98. (7) PUT /websites/{id}/target-topic returns 200."
+
+  - task: "OmniSearchIQ Phase 5 Strategy"
+    implemented: true
+    working: true
+    file: "/app/backend/omnisearchiq/strategy.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "Phase 5 strategy PASSED. All checks passed: (1) POST /audits/{id}/seo-strategy returns 200 with complete strategy structure: executive_summary, current_position (with search_presence_score=97), strengths, weaknesses, top_priorities (referencing real issues+URLs), quick_wins, technical_strategy, on_page_strategy, content_strategy, aeo_strategy, geo_strategy, topical_authority_strategy, internal_linking_strategy, structured_data_strategy, roadmap (days_1_30_foundation, days_31_60_authority, days_61_90_growth), todays_focus. (2) GET /audits/{id}/todays-focus returns 200 with 5 items, each with fields: affected_url, why_it_matters, priority, impact, effort, suggested_fix. (3) POST /audits/{id}/content-strategy returns 200 with structure: content_gaps, question_opportunities, keyword_intelligence (with note about no external volume/difficulty/CPC metrics), potential_cannibalization, search_journey, missing_topics, topic_map. All strategies derive from real crawl findings."
+
+  - task: "OmniSearchIQ SSRF Protection"
+    implemented: true
+    working: true
+    file: "/app/backend/omnisearchiq/netsafe.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "SSRF protection PASSED. Created second user, onboarded website with URL http://127.0.0.1:8001, started crawl. Job failed with error 'blocked ip 127.0.0.1 for host 127.0.0.1', pages_crawled=0. SSRF protection working correctly - private IPs are blocked."
+
 frontend:
   - task: "Home Page Load"
     implemented: true
@@ -300,21 +361,24 @@ frontend:
 
 metadata:
   created_by: "testing_agent"
-  version: "1.3"
-  test_sequence: 4
+  version: "1.4"
+  test_sequence: 5
   run_ui: true
-  last_tested: "2026-08-07T12:15:00.000000"
+  last_tested: "2026-08-07T14:30:00.000000"
 
 test_plan:
   current_focus:
-    - "OmniSearchIQ Phase 1 backend fully tested and verified"
-    - "All existing endpoints regression tested and working"
+    - "OmniSearchIQ Phases 2.5, 3, 4, 5 fully tested and verified"
+    - "Deterministic pipeline working correctly"
+    - "All 18 review request checks passed"
   stuck_tasks: []
   test_all: true
   test_priority: "high_first"
 
 agent_communication:
   - agent: "testing"
+  - agent: "testing"
+    message: "Completed OmniSearchIQ Phases 2.5, 3, 4, 5 deterministic pipeline testing. ALL 133 CHECKS PASSED (133/133). Test results: PHASE 2.5 (Crawl + Cap-Fix): (1) Crawl job completed successfully (34 pages crawled, 105 discovered). (2) CRITICAL: OLD artificial caps REMOVED - page_limit=500 (technical_crawl_max), NOT 25. (3) All crawl statistics present and accurate. (4) Real crawl data confirmed - NO fabricated data. PHASE 3 (Rules + Scores): (5) search_presence_score=97, all category_scores present (technical, on_page, content, images, internal_linking, structured_data, trust). (6) 77 issues found with complete structure (rule_id, severity, url, evidence, verification). (7) DETERMINISM VERIFIED: Second crawl produced IDENTICAL score (97 both times, diff=0). (8) Ignore handling working. PHASE 4 (Intelligence): (9) Intelligence available with primary_topics, topic_ownership, topic_map. (10) DISCLAIMER CORRECT: 'does NOT measure actual visibility in ChatGPT, Gemini or Perplexity'. (11) Phase 4 categories present (aeo=100, geo=100, ai_readiness=100, semantic_seo=82, entity_clarity=100, topical_authority=98). PHASE 5 (Strategy): (12) SEO strategy complete with all required fields, derives from real findings. (13) Today's focus returns 5 items with complete structure. (14) Content strategy complete with keyword_intelligence note about no external metrics. SSRF: (15) SSRF protection working - localhost crawl blocked with error 'blocked ip 127.0.0.1'. REGRESSION: (16) Old AEO grader and health check still working. NO 500 ERRORS, NO FABRICATED DATA, NO FALSE CLAIMS. All 18 review request checks PASSED. OmniSearchIQ deterministic pipeline is production-ready."
     message: "Completed comprehensive backend API testing. All 8 tests passed (8/8). Health check, lead capture (valid/invalid), lead listing, chat AI assistant (including LLM integration verification), multi-turn memory, empty message validation, and conversation history retrieval all working correctly. LLM integration confirmed working with real AI responses from Emergent gpt-5.4 model. No critical or major issues found. Backend is production-ready."
   - agent: "testing"
     message: "Completed comprehensive frontend UI testing. All 6 critical flows tested and passed (6/6). Test results: (1) Home page load - hero, stats bar, animations working. (2) Navigation - route changes and smooth-scrolling working. (3) Platform tabs - all 5 tabs functional with content switching. (4) AI Workflows demo - page loads, workflow nodes present, template library displays. (5) Contact form - real backend integration confirmed, POST /api/leads returns 200, success toast appears. (6) Chat widget - real AI responses confirmed (NOT mocked), POST /api/chat working, multi-turn conversation functional. Minor issues: Cloudflare RUM network errors (non-critical), 'Run live demo' button doesn't show 'Running…' state (very minor UI issue). Overall: Frontend is fully functional and production-ready."

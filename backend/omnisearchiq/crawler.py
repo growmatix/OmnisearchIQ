@@ -456,6 +456,13 @@ async def _store_page(db, audit_id, job, url, depth, status, error, res, extract
             "hreflang_count": len(extracted["hreflang"]), "indexable": extracted["indexable"],
         })
     await db.osq_audit_pages.insert_one(page)
+    if extracted:
+        import hashlib
+        _txt = (extracted.get("visible_text") or "").strip().lower()
+        page["content_hash"] = hashlib.md5(_txt.encode("utf-8", "ignore")).hexdigest() if _txt else None
+        page["h1_text"] = (extracted["headings"]["h1"][0] if extracted["headings"]["h1"] else None)
+        await db.osq_audit_pages.update_one({"id": page_id}, {"$set": {
+            "content_hash": page["content_hash"], "h1_text": page["h1_text"]}})
     if extracted is not None and html is not None:
         await save_snapshot({
             "id": _nid(), "page_id": page_id, "audit_id": audit_id,
