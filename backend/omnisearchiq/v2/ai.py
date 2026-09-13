@@ -256,6 +256,83 @@ class AIError(RuntimeError):
     pass
 
 
+async def chat_json(system: str, user: str, schema: dict, schema_name: str = "result") -> dict:
+    """Generic structured-output chat with bounded retry + model fallback.
+
+    Returns the parsed JSON with a `_meta` key (provider/model/tokens/cost/etc.).
+    Same resilience + cost policy as analyze_page. Used for site-level synthesis.
+    """
+    import asyncio
+    import time
+    if len(user) > _INPUT_CHAR_CAP:
+        user = user[:_INPUT_CHAR_CAP]
+    messages = [{"role": "system", "content": system + "\nJSON Schema:\n" + json.dumps(schema, separators=(",", ":"))},
+                {"role": "user", "content": user}]
+    primary = os.environ.get("TOGETHER_MODEL", "openai/gpt-oss-120b")
+    fallback = os.environ.get("TOGETHER_FALLBACK_MODEL", "MiniMaxAI/MiniMax-M3")
+    models = [primary] + ([fallback] if fallback and fallback != primary else [])
+    backoffs = [2, 5, 10, 20]
+    max_attempts = 1 + max(0, MAX_AI_RETRIES)
+    client = _get_client()
+    t0 = time.time()
+    retry_count = 0
+    last_code = None
+
+    def _payload(model, repair=False):
+        msgs = messages if not repair else messages + [
+            {"role": "user", "content": "Previous reply was not valid JSON. Reply with ONE valid JSON object matching the schema only."}]
+        p = {"model": model, "temperature": 0, "max_tokens": MAX_AI_OUTPUT_TOKENS_PER_PAGE, "messages": msgs,
+             "response_format": {"type": "json_schema", "json_schema": {"name": schema_name, "schema": schema, "strict": True}}}
+        if "gpt-oss" in model:
+            p["reasoning_effort"] = "medium"
+        return p
+
+    for mi, model in enumerate(models):
+        repaired = False
+        for attempt in range(max_attempts):
+            try:
+                r = await client.post("/chat/completions", json=_payload(model, repaired))
+                if r.status_code in (429, 500, 502, 503, 504):
+                    last_code = r.status_code
+                    if attempt < max_attempts - 1:
+                        retry_count += 1
+                        await asyncio.sleep(backoffs[min(attempt, len(backoffs) - 1)])
+                        continue
+                    break
+                r.raise_for_status()
+                body = r.json()
+                content = body["choices"][0]["message"]["content"]
+                usage = body.get("usage") or {}
+                try:
+                    data = json.loads(content)
+                except json.JSONDecodeError:
+                    if not repaired:
+                        repaired = True
+                        retry_count += 1
+                        continue
+                    raise AIError("AI_INVALID_OUTPUT: site synthesis returned invalid JSON")
+                pt, ct = usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0)
+                data["_meta"] = {
+                    "provider": "together", "primary_model": primary, "model_used": model,
+                    "fallback_used": mi > 0, "retry_count": retry_count, "last_error_code": last_code,
+                    "latency_ms": int((time.time() - t0) * 1000),
+                    "prompt_tokens": pt, "completion_tokens": ct,
+                    "total_tokens": usage.get("total_tokens", pt + ct),
+                    "estimated_cost_usd": round(pt / 1e6 * 0.15 + ct / 1e6 * 0.60, 6),
+                }
+                return data
+            except httpx.HTTPStatusError as exc:
+                raise AIError(f"AI_FAILED: provider HTTP {exc.response.status_code}") from exc
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                last_code = f"transport:{type(exc).__name__}"
+                if attempt < max_attempts - 1:
+                    retry_count += 1
+                    await asyncio.sleep(backoffs[min(attempt, len(backoffs) - 1)])
+                    continue
+                break
+    raise AIError(f"AI_RETRY_LATER: provider transient error (last_code={last_code})")
+
+
 async def analyze_page(pk: dict) -> dict:
     """Run one page through Together AI with bounded retry + model fallback.
 

@@ -998,3 +998,37 @@ async def ai_cost(audit_id: str, user=Depends(require_admin)):
     agg["avg_latency_ms"] = int(agg["latency_ms_sum"] / n)
     agg["total_cost_usd"] = round(agg["total_cost_usd"], 6)
     return agg
+
+
+# ---- Step 1C: Cross-page / cluster / site intelligence ----
+from .v2 import site as _v2site
+
+
+@router.post("/v2/audits/{audit_id}/site-intelligence")
+async def build_site_intelligence(audit_id: str, force: bool = False, user=Depends(get_current_user)):
+    await _owned_audit(audit_id, user)
+
+    async def _bg():
+        try:
+            await _v2site.run_site_intelligence(audit_id, force=force)
+        except Exception as e:  # noqa: BLE001
+            logging.getLogger("osq.v2.site").error("site intel failed: %s", e)
+
+    asyncio.create_task(_bg())
+    return {"audit_id": audit_id, "status": "analyzing",
+            "message": "Site intelligence is being generated in the background."}
+
+
+@router.get("/v2/audits/{audit_id}/site-intelligence")
+async def get_site_intelligence(audit_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    await _owned_audit(audit_id, user)
+    doc = await db[_v2site.COL_SITE].find_one({"audit_id": audit_id})
+    si = (doc or {}).get("site_intelligence")
+    if not si:
+        raise HTTPException(status_code=404, detail="Site intelligence not generated yet.")
+    is_admin = user.get("role") == "admin"
+    out = {k: v for k, v in si.items() if not k.startswith("_")}
+    if is_admin:
+        out["_meta_admin"] = (doc or {}).get("site_intel_meta")
+    return out
