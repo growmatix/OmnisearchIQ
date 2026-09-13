@@ -1032,3 +1032,24 @@ async def get_site_intelligence(audit_id: str, user=Depends(get_current_user)):
     if is_admin:
         out["_meta_admin"] = (doc or {}).get("site_intel_meta")
     return out
+
+
+# ---- Step 1D: Scoring + Prioritization (ZERO AI calls) ----
+from .v2 import scoring as _v2score
+
+
+@router.post("/v2/audits/{audit_id}/scores")
+async def build_scores(audit_id: str, user=Depends(get_current_user)):
+    await _owned_audit(audit_id, user)
+    return await _v2score.run_scoring(audit_id)
+
+
+@router.get("/v2/audits/{audit_id}/scores")
+async def get_scores(audit_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    await _owned_audit(audit_id, user)
+    doc = await db[_v2score.COL_SITE].find_one({"audit_id": audit_id})
+    sc = (doc or {}).get("scores")
+    if not sc:
+        raise HTTPException(status_code=404, detail="Scores not calculated yet.")
+    return sc
