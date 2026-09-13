@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { NavLink, useNavigate, Outlet } from "react-router-dom";
 import {
   LayoutDashboard, Search, Brain, Target, FileText, Users, TrendingUp,
-  Download, User as UserIcon, Sparkles, LogOut, Menu, X, Shield, Sun, Moon, Monitor,
+  Download, User as UserIcon, Sparkles, LogOut, Menu, X, Shield, Sun, Moon, Monitor, Beaker,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
@@ -56,6 +56,12 @@ const AppShell = () => {
             <I className="h-4 w-4" /> {label}
           </NavLink>
         ))}
+        {user?.role === "admin" && (
+          <NavLink to="/app/evidence" onClick={() => setOpen(false)} title="V2 crawler evidence (admin/debug)"
+            className={({ isActive }) => `flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive ? "bg-[#8B7DFF]/15 text-[#8B7DFF] border border-[#8B7DFF]/30" : "osq-muted hover:text-[#8B7DFF] hover:bg-white/5"}`}>
+            <Beaker className="h-4 w-4" /> Evidence Inspector
+          </NavLink>
+        )}
         {user?.role === "admin" && (
           <NavLink to="/admin" onClick={() => setOpen(false)}
             className={({ isActive }) => `flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive ? "bg-[#8B7DFF]/15 text-[#8B7DFF] border border-[#8B7DFF]/30" : "osq-muted hover:text-[#8B7DFF] hover:bg-white/5"}`}>

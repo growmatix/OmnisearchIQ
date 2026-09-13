@@ -26,7 +26,14 @@ const WebsiteAudit = () => {
   return (
     <div className="space-y-6" data-testid="website-audit-page">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <PageHeader title="Website Audit" subtitle="Analyze → Understand → Prioritize → Fix" />
+        <div className="flex items-center gap-2 flex-wrap">
+          <PageHeader title="Website Audit" subtitle="Analyze → Understand → Prioritize → Fix" />
+          {audit && (
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/8 osq-muted" data-testid="audit-engine-badge">
+              {String(audit.audit_engine_version) === "2.0" ? "Engine V2 · evidence" : "Legacy engine (V1)"}
+            </span>
+          )}
+        </div>
         {analyzed && (
           <button onClick={() => setTab("Crawl Details")} className="btn-secondary text-sm shrink-0" data-testid="rerun-audit-button">
             <RefreshCw className="h-4 w-4" /> Re-run audit

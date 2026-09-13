@@ -217,7 +217,7 @@ async def admin_list_jobs(admin=Depends(require_admin)):
 
 
 # ---------------- Phase 2: Crawler / Jobs / Audits / Pages ----------------
-_ACTIVE_JOB_STATES = ["queued", "preparing", "discovering", "crawling", "processing", "running"]
+_ACTIVE_JOB_STATES = ["queued", "preparing", "discovering", "crawling", "processing", "running", "CRAWLING", "EXTRACTING"]
 
 
 def _clean(d: dict) -> dict:
@@ -696,3 +696,156 @@ async def restore_ignored(ignore_id: str, user=Depends(get_current_user)):
         raise HTTPException(status_code=403, detail="No access.")
     await db.osq_ignores.delete_one({"id": ignore_id})
     return {"status": "restored", "ignore_id": ignore_id}
+
+
+
+# ==================================================================
+# OmniSearchIQ V2 — Crawler & Evidence Engine (Step 1A)
+# Isolated from V1: new versioned collections, engine metadata, no scoring.
+# ==================================================================
+from .v2 import (AUDIT_ENGINE_VERSION, CRAWLER_VERSION, EXTRACTOR_VERSION,
+                 COL_URLS, COL_PAGES, COL_LINKS, COL_SITE)
+
+
+@router.post("/v2/websites/{website_id}/crawl")
+async def start_v2_crawl(website_id: str, page_limit: int = None, user=Depends(get_current_user)):
+    """Queue a V2 evidence-engine crawl. Never runs V1 analysis/scoring."""
+    db = get_db()
+    cfg = await get_platform_config()
+    if cfg.get("maintenance_mode"):
+        raise HTTPException(status_code=503, detail="OmniSearchIQ is in maintenance mode. Please try again shortly.")
+    website = await _owned_website(website_id, user)
+    active = await db.osq_jobs.find_one({"website_id": website_id, "status": {"$in": _ACTIVE_JOB_STATES}})
+    if active:
+        raise HTTPException(status_code=409, detail="A crawl is already running for this website.")
+
+    tech_max = int(cfg.get("technical_crawl_max", 500))
+    effective = min(int(page_limit), tech_max) if page_limit else tech_max
+    effective = max(1, effective)
+
+    seq = await db.osq_audits.count_documents({"website_id": website_id}) + 1
+    audit_id = new_id()
+    audit_doc = {
+        "id": audit_id, "website_id": website_id, "owner_id": website["owner_id"],
+        "sequence": seq, "status": "QUEUED", "immutable": True,
+        "audit_engine_version": AUDIT_ENGINE_VERSION, "crawler_version": CRAWLER_VERSION,
+        "extractor_version": EXTRACTOR_VERSION, "ai_analysis_version": None,
+        "scoring_version": None, "page_limit": effective,
+        "crawl_status": "pending", "extraction_status": "pending", "analysis_status": "pending",
+        "pages_crawled": 0, "pages_analyzed": 0, "pages_discovered": 0,
+        "current_stage": "Queued", "progress_percentage": 0,
+        "created_at": now_iso(), "started_wall": now_iso(),
+    }
+    await db.osq_audits.insert_one(audit_doc)
+
+    job = {
+        "id": new_id(), "website_id": website_id, "owner_id": website["owner_id"],
+        "audit_id": audit_id, "type": "crawl", "engine_version": AUDIT_ENGINE_VERSION,
+        "status": "queued", "phase": "queued", "progress": 0, "page_limit": effective,
+        "pages_crawled": 0, "pages_discovered": 0, "error": None,
+        "created_at": now_iso(), "updated_at": now_iso(),
+    }
+    await db.osq_jobs.insert_one(job)
+    return _clean(job)
+
+
+@router.get("/v2/audits/{audit_id}")
+async def get_v2_audit(audit_id: str, user=Depends(get_current_user)):
+    audit = await _owned_audit(audit_id, user)
+    if str(audit.get("audit_engine_version")) != AUDIT_ENGINE_VERSION:
+        raise HTTPException(status_code=409, detail="Not a V2 audit.")
+    return _clean(audit)
+
+
+@router.get("/v2/audits/{audit_id}/crawl-details")
+async def get_v2_crawl_details(audit_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    audit = await _owned_audit(audit_id, user)
+    site = await db[COL_SITE].find_one({"audit_id": audit_id})
+    return {
+        "audit_id": audit_id, "status": audit.get("status"),
+        "current_stage": audit.get("current_stage"),
+        "engine_version": audit.get("audit_engine_version"),
+        "crawler_version": audit.get("crawler_version"),
+        "extractor_version": audit.get("extractor_version"),
+        "metrics": audit.get("metrics") or {},
+        "started_at": audit.get("started_at"), "completed_at": audit.get("completed_at"),
+        "site": _clean(site) if site else None,
+    }
+
+
+@router.get("/v2/audits/{audit_id}/urls")
+async def list_v2_urls(audit_id: str, user=Depends(get_current_user),
+                       view: str = "all", limit: int = 1000):
+    db = get_db()
+    await _owned_audit(audit_id, user)
+    q = {"audit_id": audit_id}
+    if view == "crawled":
+        q["crawl_status"] = "crawled"
+    elif view == "redirected":
+        q["crawl_status"] = "redirected"
+    elif view == "failed":
+        q["crawl_status"] = "failed"
+    elif view == "excluded":
+        q["eligible_for_crawl"] = False
+    elif view == "external":
+        q["classification"] = "EXTERNAL"
+    elif view == "blocked":
+        q["eligibility_reason"] = "robots.txt blocked"
+    docs = await db[COL_URLS].find(q).sort("depth", 1).to_list(limit)
+    return [_clean(d) for d in docs]
+
+
+@router.get("/v2/audits/{audit_id}/pages")
+async def list_v2_pages(audit_id: str, user=Depends(get_current_user), limit: int = 1000):
+    """Factual page rows only (NO SEO/AEO/GEO scores — analysis pending)."""
+    db = get_db()
+    await _owned_audit(audit_id, user)
+    docs = await db[COL_PAGES].find({"audit_id": audit_id}).sort(
+        "architecture.depth", 1).to_list(limit)
+    rows = []
+    for d in docs:
+        md, cf, arch, mc = d["metadata"], d["crawl_facts"], d["architecture"], d["main_content"]
+        rows.append({
+            "id": d["id"], "url": d["page_identity"]["normalized_url"],
+            "final_url": d["page_identity"]["final_url"],
+            "status_code": cf.get("status_code"), "indexable": cf.get("indexable"),
+            "canonical": md.get("canonical"), "title": md.get("title"),
+            "h1": (d["headings"]["h1"][0] if d["headings"]["h1"] else None),
+            "word_count": mc.get("word_count"), "depth": arch.get("depth"),
+            "incoming_internal_links": arch.get("incoming_internal_links"),
+            "outgoing_internal_links": arch.get("outgoing_internal_links"),
+            "is_potential_orphan": arch.get("is_potential_orphan"),
+            "response_size": cf.get("response_size"),
+            "content_blocks": len(d.get("content_blocks") or []),
+            "extraction_confidence": d["extraction"].get("confidence"),
+            "analysis_status": "Analysis Pending",
+        })
+    return rows
+
+
+@router.get("/v2/pages/{page_id}/knowledge")
+async def get_v2_page_knowledge(page_id: str, user=Depends(get_current_user)):
+    """Full PageKnowledge evidence object (admin/debug Evidence Inspector)."""
+    db = get_db()
+    pk = await db[COL_PAGES].find_one({"id": page_id})
+    if not pk:
+        raise HTTPException(status_code=404, detail="Page not found.")
+    if pk["owner_id"] != user["id"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="No access to this page.")
+    return _clean(pk)
+
+
+@router.get("/v2/pages/{page_id}/snapshot")
+async def get_v2_page_snapshot(page_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    pk = await db[COL_PAGES].find_one({"id": page_id}, {"owner_id": 1})
+    if not pk:
+        raise HTTPException(status_code=404, detail="Page not found.")
+    if pk["owner_id"] != user["id"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="No access.")
+    snap = await db.osq_page_snapshots.find_one({"page_id": page_id})
+    if not snap:
+        raise HTTPException(status_code=404, detail="Snapshot not found.")
+    return {"html": snap.get("html", ""), "url": snap.get("url"),
+            "final_url": snap.get("final_url"), "captured_at": snap.get("captured_at")}

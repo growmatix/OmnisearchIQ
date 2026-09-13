@@ -26,6 +26,7 @@ import {
   ProgressView, ReportsView, AccountView,
 } from "./omnisearchiq/pages/Features";
 import ContentStrategyPage from "./omnisearchiq/pages/ContentStrategyPage";
+import EvidenceInspector from "./omnisearchiq/pages/EvidenceInspector";
 
 const ScrollToTop = () => {
   const { pathname } = useLocation();
@@ -90,6 +91,7 @@ function App() {
                 <Route path="progress" element={<ProgressView />} />
                 <Route path="reports" element={<ReportsView />} />
                 <Route path="account" element={<AccountView />} />
+                <Route path="evidence" element={<EvidenceInspector />} />
                 {/* aliases — keep old routes working, mapped into new IA */}
                 <Route path="intelligence" element={<Navigate to="/app/audit" replace />} />
                 <Route path="strategy" element={<Navigate to="/app/seo-strategy" replace />} />

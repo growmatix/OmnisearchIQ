@@ -15,6 +15,7 @@ from .config import get_db
 from .crawler import run_crawl
 from .analysis import analyze_audit
 from .intelligence import analyze_intelligence
+from .v2.pipeline import run_v2_audit
 
 WORKER_MODE = os.environ.get("OSQ_WORKER_MODE", "inproc")
 POLL_INTERVAL = float(os.environ.get("OSQ_WORKER_POLL_SECONDS", "3"))
@@ -34,6 +35,27 @@ async def _set_job(db, job_id, **fields):
 async def _process_job(db, job):
     job_id = job["id"]
     pct = {"n": 0}
+
+    # ---- V2 engine (crawler + evidence only, finishes at READY_FOR_AI) ----
+    if str(job.get("engine_version")) == "2.0":
+        async def v2_phase(phase):
+            pmap = {"CRAWLING": 20, "EXTRACTING": 85, "READY_FOR_AI": 100}
+            await _set_job(db, job_id, status=phase, phase=phase, progress=pmap.get(phase, pct["n"]))
+
+        async def v2_progress(crawled, discovered):
+            limit = max(1, job.get("page_limit", 25))
+            pct["n"] = min(80, 20 + int(60 * crawled / limit))
+            await _set_job(db, job_id, progress=pct["n"], pages_crawled=crawled, pages_discovered=discovered)
+
+        try:
+            await _set_job(db, job_id, started_at=_now())
+            await run_v2_audit(job, v2_phase, v2_progress)
+            await _set_job(db, job_id, status="completed", phase="READY_FOR_AI",
+                           progress=100, finished_at=_now(), error=None)
+        except Exception as e:
+            await _set_job(db, job_id, status="failed", phase="failed", error=str(e)[:500], finished_at=_now())
+            await db.osq_audits.update_one({"id": job["audit_id"]}, {"$set": {"status": "FAILED", "finished_at": _now()}})
+        return
 
     async def on_phase(phase):
         status_map = {
@@ -70,7 +92,8 @@ async def _process_job(db, job):
 
 async def _requeue_stale(db):
     """On startup, recover jobs left mid-flight by a restart."""
-    active = ["preparing", "discovering", "crawling", "processing", "running"]
+    active = ["preparing", "discovering", "crawling", "processing", "running",
+              "CRAWLING", "EXTRACTING"]
     await db.osq_jobs.update_many({"status": {"$in": active}},
                                   {"$set": {"status": "queued", "phase": "queued", "progress": 0}})
 

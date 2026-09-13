@@ -62,6 +62,13 @@ export const api = {
   issueGroups: (auditId, params) => client.get(`/audits/${auditId}/issue-groups`, { params }).then((r) => r.data),
   issueGroup: (groupId) => client.get(`/issue-groups/${groupId}`).then((r) => r.data),
   ignoreIssueGroup: (groupId) => client.post(`/issue-groups/${groupId}/ignore`).then((r) => r.data),
+  // ---- OmniSearchIQ V2 (crawler & evidence engine — facts only) ----
+  startV2Crawl: (websiteId, pageLimit) => client.post(`/v2/websites/${websiteId}/crawl`, null, { params: pageLimit ? { page_limit: pageLimit } : {} }).then((r) => r.data),
+  getV2Audit: (auditId) => client.get(`/v2/audits/${auditId}`).then((r) => r.data),
+  v2CrawlDetails: (auditId) => client.get(`/v2/audits/${auditId}/crawl-details`).then((r) => r.data),
+  v2Urls: (auditId, view) => client.get(`/v2/audits/${auditId}/urls`, { params: { view } }).then((r) => r.data),
+  v2Pages: (auditId) => client.get(`/v2/audits/${auditId}/pages`).then((r) => r.data),
+  v2PageKnowledge: (pageId) => client.get(`/v2/pages/${pageId}/knowledge`).then((r) => r.data),
 };
 
 export default client;
