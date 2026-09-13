@@ -317,8 +317,13 @@ async def generate_content_strategy(audit_id):
             questions.append(q)
     questions = [q for q in questions if not q["answered"]][:24]
 
-    strong = [t["topic"] for t in ownership if t["coverage_score"] >= 75][:8]
-    weak = [t["topic"] for t in ownership if 40 <= t["coverage_score"] < 70][:8]
+    _sc = sorted(ownership, key=lambda t: -t["coverage_score"])
+    strong = [t["topic"] for t in _sc if t["coverage_score"] >= 70][:8]
+    if not strong and _sc:
+        strong = [t["topic"] for t in _sc[:3] if t["coverage_score"] >= 55]
+    weak = [t["topic"] for t in _sc if t["coverage_score"] < 55 and t["topic"] not in strong][:8]
+    if not weak and len(_sc) > len(strong):
+        weak = [t["topic"] for t in reversed(_sc) if t["topic"] not in strong][:3]
     to_improve = [e for e in existing if e["recommended_action"] in ("Improve", "Expand", "Refresh")][:20]
     to_create = [{"suggested_topic": t["topic"], "reason": "Under-covered topic cluster", "content_type": "Supporting article",
                   "priority": "Strategic Expansion"} for t in ownership if t["coverage_score"] < 60][:10]

@@ -20,12 +20,26 @@ export const ContentStrategyPage = () => {
   const [gen, setGen] = useState(false);
   const analyzed = audit && (audit.analyzed || audit.analysis);
 
-  useEffect(() => { if (audit?.content_strategy) setCs(audit.content_strategy); }, [audit]);
+  // Only accept strategies produced by the current engine (new schema has
+  // `clusters` + `content_plan`). Older embedded strategies are treated as
+  // stale so we regenerate instead of showing outdated data.
+  const isFresh = (s) => s && Array.isArray(s.clusters) && !!s.content_plan;
+
+  useEffect(() => {
+    const s = audit?.content_strategy;
+    setCs(isFresh(s) ? s : null);
+  }, [audit]);
 
   const generate = async () => {
     setGen(true);
     try { setCs(await api.genContentStrategy(audit.id)); } finally { setGen(false); }
   };
+
+  // Auto-refresh once when the stored strategy is missing or from the old engine.
+  useEffect(() => {
+    if (analyzed && !cs && !gen && audit?.id) generate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [analyzed, cs, audit?.id]);
 
   if (loading) return <OsqLoader />;
   if (!analyzed) return <div className="space-y-6"><PageHeader title="Content Strategy" subtitle="Topics, gaps, questions and what to write next" /><AnalysisPrompt /></div>;

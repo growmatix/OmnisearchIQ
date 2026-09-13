@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only verification of Content Strategy stale-data bug fix. Tested both Nukleus (seeded with OLD STALE STRATEGY) and Growmatix accounts. The frontend correctly detects old-schema strategies and auto-regenerates via POST /api/osq/audits/{id}/content-strategy. 'OLD STALE STRATEGY' text never appears. All 7 tabs render, Overview shows cluster-based health summary, Topic Map shows clusters with page counts + coverage, Existing Content shows the new PURPOSE column with values like Educate / Lead Generation / Explain. Regenerate button works. Growmatix regression passes.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Content Strategy > Overview (Growmatix)", "issues": ["Overview summary reads '0 are strong, 0 need work' while showing 8 topic clusters, and both 'What you cover well' / 'Where coverage is weak' render empty state text ('No standout clusters yet.' / 'No weak clusters detected.') despite 8 clusters existing. Nukleus overview by contrast correctly classifies 1 strong / 7 weak and lists chips. Suggests the strong/weak classifier thresholds don't fire on the Growmatix cluster shape, so its Overview looks empty. Non-blocking for the bug fix but worth reviewing."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "(Optional/minor) Review the strong/weak cluster classification heuristic used on the Overview tab — on the Growmatix audit it categorises all 8 clusters as neither strong nor weak, producing an empty-looking overview."
+  ],
+  "critical_code_review_comments": [
+    "isFresh() staleness detection + auto-regenerate useEffect works as intended and successfully replaced seeded OLD STALE STRATEGY on first load for Nukleus.",
+    "Existing Content PURPOSE column renders the new engine field correctly (Educate, Lead Generation, Explain, Compare, Inform, Brand / Navigate observed).",
+    "Regenerate button (data-testid=regenerate-content-strategy) triggers a fresh POST and updates UI without error."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (skipped per request)", "frontend": "100% on stated acceptance criteria"},
+  "test_credentials": "Nukleus: algo.kundan@gmail.com / TestPass123; Growmatix: user_92156@example.com / TestPass123",
+  "seed_data_creation": "None (used pre-seeded Nukleus audit which contained the deliberate OLD STALE STRATEGY payload).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Bug fix verified. Nukleus content_strategy was auto-regenerated on first visit — the seeded stale doc is now overwritten in DB, so subsequent runs won't re-exercise the auto-regenerate branch unless the DB is re-seeded with an old-schema doc. If retesting, re-seed the Nukleus audit's content_strategy with an old-schema object containing 'OLD STALE STRATEGY' summary text and re-run.",
+  "rca of the issue": "The Content Strategy page previously rendered whatever content_strategy blob was embedded in the audit. If the strategy had been generated before the recent engine rewrite (missing clusters/content_plan/analysis_quality/existing_content[].purpose fields), the UI still displayed the stale payload with no path to refresh. Fix: ContentStrategyPage.jsx now has an isFresh() guard requiring the new schema (array clusters + content_plan). If not fresh, it ignores the stored strategy and fires POST /api/osq/audits/{id}/content-strategy once via a top-of-component useEffect to regenerate before rendering. Verified end-to-end on Nukleus (stale doc detected + replaced) and regression on Growmatix (already-fresh doc renders normally)."
+}
