@@ -6,7 +6,7 @@ export const NAV_LINKS = [
   { label: "AI Workflows", to: "/ai-workflows" },
   { label: "Services", to: "/#services" },
   { label: "Solutions", to: "/#solutions" },
-  { label: "AEO Grader", to: "/#aeo-grader" },
+  { label: "OmniSearchIQ", to: "/#aeo-grader", badge: "NEW" },
   { label: "Case Studies", to: "/#case-studies" },
   { label: "Insights", to: "/#insights" },
   { label: "Contact", to: "/#contact" },

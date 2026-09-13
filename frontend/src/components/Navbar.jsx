@@ -64,9 +64,14 @@ const Navbar = () => {
               <button
                 key={l.label}
                 onClick={() => handleNav(l.to)}
-                className="relative px-3 py-2 text-sm font-medium text-slate-300 hover:text-white transition-colors rounded-lg hover:bg-white/5"
+                className="relative px-3 py-2 text-sm font-medium text-slate-300 hover:text-white transition-colors rounded-lg hover:bg-white/5 inline-flex items-center gap-1.5"
               >
                 {l.label}
+                {l.badge && (
+                  <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-gradient-to-r from-[#34E3A6] to-[#22D3EE] text-[#04120C]">
+                    {l.badge}
+                  </span>
+                )}
               </button>
             ))}
           </nav>
@@ -95,9 +100,14 @@ const Navbar = () => {
               <button
                 key={l.label}
                 onClick={() => handleNav(l.to)}
-                className="text-left px-4 py-3 text-slate-200 hover:text-white hover:bg-white/5 rounded-xl transition-colors"
+                className="text-left px-4 py-3 text-slate-200 hover:text-white hover:bg-white/5 rounded-xl transition-colors inline-flex items-center gap-2"
               >
                 {l.label}
+                {l.badge && (
+                  <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-gradient-to-r from-[#34E3A6] to-[#22D3EE] text-[#04120C]">
+                    {l.badge}
+                  </span>
+                )}
               </button>
             ))}
             <button
