@@ -176,7 +176,7 @@ def _score_all(comp):
 
 
 def _sanitize_str(s):
-    """Guarantee no raw escape codes / em-dashes ever reach customers."""
+    """Guarantee no raw escape codes / em-dashes ever reach customers, with clean punctuation."""
     if not isinstance(s, str):
         return s
     if "\\u" in s:
@@ -184,8 +184,13 @@ def _sanitize_str(s):
             s = s.encode("utf-8").decode("unicode_escape")
         except Exception:
             pass
-    return (s.replace("\u2014", ", ").replace("\u2013", "-")
-             .replace("\u2192", "->").replace("\u00b7", "-").replace("\u2026", "..."))
+    import re as _re
+    s = s.replace("\u2013", "-").replace("\u2192", "->").replace("\u00b7", "-").replace("\u2026", "...")
+    # em-dash: collapse optional surrounding spaces into a single ", " (avoids "A ,  B")
+    s = _re.sub(r"\s*\u2014\s*", ", ", s)
+    s = _re.sub(r"[ \t]{2,}", " ", s)          # collapse runs of spaces
+    s = _re.sub(r"\s+([,.;:])", r"\1", s)      # no space before punctuation
+    return s.strip()
 
 
 def _sanitize_text(obj):
