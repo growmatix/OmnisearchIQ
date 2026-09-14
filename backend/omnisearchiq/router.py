@@ -35,6 +35,7 @@ def _public_user(u: dict) -> dict:
         "id": u["id"], "name": u.get("name", ""), "email": u["email"],
         "role": u.get("role", "user"), "access_tier": u.get("access_tier", "free"),
         "created_at": u.get("created_at", now_iso()),
+        "company": u.get("company", ""), "job_role": u.get("job_role", ""),
     }
 
 
@@ -206,6 +207,57 @@ async def reset_password(body: ResetPasswordRequest):
 @router.get("/auth/me", response_model=PublicUser)
 async def me(user=Depends(get_current_user)):
     return _public_user(user)
+
+
+from pydantic import BaseModel as _AuthBase
+from typing import Optional as _AOpt
+
+
+class ProfileUpdate(_AuthBase):
+    name: _AOpt[str] = None
+    company: _AOpt[str] = None
+    job_role: _AOpt[str] = None
+
+
+@router.patch("/auth/me", response_model=PublicUser)
+async def update_profile(body: ProfileUpdate, user=Depends(get_current_user)):
+    db = get_db()
+    updates = {}
+    if body.name is not None:
+        n = body.name.strip()
+        if not n:
+            raise HTTPException(status_code=400, detail="Name cannot be empty.")
+        updates["name"] = n[:120]
+    if body.company is not None:
+        updates["company"] = body.company.strip()[:160]
+    if body.job_role is not None:
+        updates["job_role"] = body.job_role.strip()[:120]
+    # Email is intentionally read-only (no secure email-change verification yet).
+    if updates:
+        updates["updated_at"] = now_iso()
+        await db.osq_users.update_one({"id": user["id"]}, {"$set": updates})
+    fresh = await db.osq_users.find_one({"id": user["id"]})
+    return _public_user(fresh)
+
+
+class ChangePasswordRequest(_AuthBase):
+    current_password: str
+    new_password: str
+
+
+@router.post("/auth/change-password")
+async def change_password(body: ChangePasswordRequest, user=Depends(get_current_user)):
+    db = get_db()
+    if len(body.new_password or "") < 6:
+        raise HTTPException(status_code=400, detail="New password must be at least 6 characters.")
+    fresh = await db.osq_users.find_one({"id": user["id"]})
+    if not fresh or not verify_password(body.current_password, fresh.get("password", "")):
+        raise HTTPException(status_code=400, detail="Your current password is incorrect.")
+    if verify_password(body.new_password, fresh.get("password", "")):
+        raise HTTPException(status_code=400, detail="New password must be different from the current one.")
+    await db.osq_users.update_one({"id": user["id"]},
+                                  {"$set": {"password": hash_password(body.new_password), "updated_at": now_iso()}})
+    return {"status": "ok", "message": "Your password has been updated."}
 
 
 # ---------------- Onboarding / Websites ----------------
@@ -1954,3 +2006,201 @@ async def seo_page_intel_list(audit_id: str, user=Depends(get_current_user)):
         d.pop("source_hash", None)
         out.append(_scrub(d))
     return {"audit_id": audit_id, "pages": out, "summary": await _v2pi.aggregate(audit_id)}
+
+
+# ===================== Progress & Reports (persisted read layers, 0 AI, 0 recrawl) =====================
+_PROGRESS_CATEGORIES = list(_v2score.CATEGORY_WEIGHTS.keys())
+
+
+def _delta_status(change):
+    if change is None:
+        return "no_change"
+    if change > 0:
+        return "improved"
+    if change < 0:
+        return "declined"
+    return "no_change"
+
+
+async def _v2_scored_audits(db, website_id):
+    """Return persisted V2 audits (oldest->newest) that have computed scores. 0 AI."""
+    audits = await db.osq_audits.find({"website_id": website_id}).sort("created_at", 1).to_list(200)
+    out = []
+    for a in audits:
+        site = await db[_v2score.COL_SITE].find_one({"audit_id": a["id"]})
+        scores = (site or {}).get("scores")
+        if scores and scores.get("search_presence_score") is not None:
+            out.append((a, scores))
+    return out
+
+
+@router.get("/progress")
+async def get_progress(website_id: str, user=Depends(get_current_user)):
+    """Search-presence progress from persisted audit scores. Never fabricates history."""
+    db = get_db()
+    w = await _owned_website(website_id, user)
+    scored = await _v2_scored_audits(db, website_id)
+
+    history = [{
+        "audit_id": a["id"], "date": a.get("created_at"),
+        "score": s.get("search_presence_score"), "status": s.get("score_status"),
+        "score_label": s.get("score_label"), "coverage": s.get("analysis_coverage"),
+        "confidence": s.get("confidence"),
+    } for a, s in scored]
+
+    if not scored:
+        return {"website_id": website_id, "website_domain": _cs_domain(w.get("url", "")),
+                "comparable": False, "has_data": False, "history": [],
+                "categories": [], "priorities": [], "what_changed": None,
+                "message": "Run a Website Audit to start tracking your search presence."}
+
+    cur_audit, cur = scored[-1]
+    prev_audit, prev = (scored[-2] if len(scored) >= 2 else (None, None))
+    # only compare snapshots with the same scoring version
+    comparable = bool(prev) and prev.get("scoring_version") == cur.get("scoring_version")
+
+    cur_cats = {c["category"]: c for c in cur.get("categories", [])}
+    prev_cats = {c["category"]: c for c in (prev or {}).get("categories", [])}
+    categories = []
+    for cat in _PROGRESS_CATEGORIES:
+        cc = cur_cats.get(cat, {})
+        pc = prev_cats.get(cat) if comparable else None
+        cur_v = cc.get("score")
+        prev_v = pc.get("score") if pc else None
+        change = (cur_v - prev_v) if (comparable and cur_v is not None and prev_v is not None) else None
+        categories.append({
+            "category": cat, "current": cur_v, "previous": prev_v, "change": change,
+            "status": cc.get("score_status"), "trend": _delta_status(change),
+            "coverage": cc.get("analysis_coverage"),
+        })
+
+    sp_change = (cur["search_presence_score"] - prev["search_presence_score"]) if comparable else None
+    what_changed = None
+    if comparable:
+        improved = [c for c in categories if c["trend"] == "improved"]
+        declined = [c for c in categories if c["trend"] == "declined"]
+        what_changed = {
+            "improved": [{"category": c["category"], "change": c["change"]} for c in improved],
+            "declined": [{"category": c["category"], "change": c["change"]} for c in declined],
+            "since": prev_audit.get("created_at"),
+        }
+
+    return {
+        "website_id": website_id, "website_domain": _cs_domain(w.get("url", "")),
+        "has_data": True, "comparable": comparable,
+        "summary": {
+            "current": cur["search_presence_score"], "previous": (prev or {}).get("search_presence_score") if comparable else None,
+            "change": sp_change, "score_status": cur.get("score_status"), "score_label": cur.get("score_label"),
+            "analysis_coverage": cur.get("analysis_coverage"), "confidence": cur.get("confidence"),
+            "last_analyzed": cur_audit.get("created_at"),
+            "pages_analyzed": cur.get("pages_ai_analyzed") or cur.get("meaningful_pages") or cur.get("total_pages"),
+            "snapshots": len(scored),
+        },
+        "history": history,
+        "categories": categories,
+        "priorities": (cur.get("priorities") or [])[:5],
+        "what_changed": what_changed,
+    }
+
+
+@router.get("/reports")
+async def list_reports(website_id: str = None, user=Depends(get_current_user)):
+    """Unified owner-scoped index of persisted analyses. Read-only. 0 AI."""
+    db = get_db()
+    oid = user["id"]
+    domain_filter = None
+    if website_id:
+        w = await _owned_website(website_id, user)
+        domain_filter = _cs_domain(w.get("url", ""))
+    reports = []
+
+    # Website audits (V2, scored) -> View routes to /app/audit
+    aq = {"owner_id": oid}
+    if website_id:
+        aq["website_id"] = website_id
+    audits = await db.osq_audits.find(aq).sort("created_at", -1).to_list(200)
+    for a in audits:
+        site = await db[_v2score.COL_SITE].find_one({"audit_id": a["id"]})
+        scores = (site or {}).get("scores") or {}
+        wdoc = await db.osq_websites.find_one({"id": a.get("website_id")})
+        reports.append({
+            "id": a["id"], "type": "Website Audit", "type_key": "audit",
+            "name": f"Website Audit #{a.get('sequence', '')}".strip(),
+            "website_domain": _cs_domain((wdoc or {}).get("url", "")) if wdoc else None,
+            "created_at": a.get("created_at"),
+            "status": "Ready" if scores.get("search_presence_score") is not None else (a.get("status") or "Processing"),
+            "score": scores.get("search_presence_score"), "score_status": scores.get("score_status"),
+            "view_url": "/app/audit", "exports": [],
+        })
+
+    # SEO strategies (incl one-step + single-page) -> View routes to /app/seo-strategy?open=
+    seo = await db[_v2seo.COL].find({"owner_id": oid}).sort("updated_at", -1).to_list(200)
+    for d in seo:
+        if domain_filter and d.get("website_domain") != domain_filter:
+            continue
+        strat = d.get("strategy") or {}
+        ov = strat.get("overall") or {}
+        cs = d.get("creation_source") or ""
+        if d.get("mode") == "single_page":
+            tname, tkey = "Single Page Strategy", "single_page"
+        elif cs == "one_step":
+            tname, tkey = "One-Step SEO Strategy", "one_step"
+        elif d.get("mode") == "new_website":
+            tname, tkey = "Pre-Launch Website Strategy", "seo"
+        elif d.get("mode") == "new_product":
+            tname, tkey = "Product / Service SEO Strategy", "seo"
+        else:
+            tname, tkey = "SEO Strategy", "seo"
+        reports.append({
+            "id": d["id"], "type": tname, "type_key": tkey, "name": d.get("name"),
+            "website_domain": d.get("website_domain"), "created_at": d.get("created_at") or d.get("updated_at"),
+            "status": "Ready" if d.get("strategy") else (d.get("status") or "Draft"),
+            "score": ov.get("search_presence_score") or ov.get("page_score"),
+            "score_status": ov.get("score_status"),
+            "view_url": f"/app/seo-strategy?open={d['id']}",
+            "exports": (["pdf", "csv", "xlsx"] if d.get("strategy") else []),
+        })
+
+    # Content strategies -> View routes to /app/content-strategy
+    cst = await db[_v2cs.COL_STRAT].find({"owner_id": oid}).sort("updated_at", -1).to_list(200)
+    for d in cst:
+        if domain_filter and d.get("website_domain") != domain_filter:
+            continue
+        reports.append({
+            "id": d["id"], "type": "Content Strategy", "type_key": "content", "name": d.get("name"),
+            "website_domain": d.get("website_domain"), "created_at": d.get("created_at") or d.get("updated_at"),
+            "status": "Ready" if d.get("strategy") else (d.get("status") or "Draft"),
+            "score": None, "score_status": None,
+            "view_url": "/app/content-strategy", "exports": [],
+        })
+
+    # Competitor research -> View routes to /app/competitors; PDF export when profiles ready
+    comp = await db[_v2comp.COL_RESEARCH].find({"owner_id": oid}).sort("updated_at", -1).to_list(200)
+    for d in comp:
+        if domain_filter and d.get("website_domain") != domain_filter:
+            continue
+        ready = bool(d.get("competitor_profiles"))
+        reports.append({
+            "id": d["id"], "type": "Competitor Research", "type_key": "competitor",
+            "name": d.get("name") or f"Competitor Research — {d.get('website_domain') or ''}".strip(" —"),
+            "website_domain": d.get("website_domain"), "created_at": d.get("created_at") or d.get("updated_at"),
+            "status": "Ready" if ready else (d.get("status") or "Processing"),
+            "score": None, "score_status": None,
+            "view_url": "/app/competitors", "exports": (["pdf"] if ready else []),
+        })
+
+    reports.sort(key=lambda r: r.get("created_at") or "", reverse=True)
+    counts = {}
+    for r in reports:
+        counts[r["type"]] = counts.get(r["type"], 0) + 1
+    return {"total": len(reports), "counts": counts, "reports": reports}
+
+
+@router.post("/websites/{website_id}/set-primary")
+async def set_primary_website(website_id: str, user=Depends(get_current_user)):
+    """Mark one owned website as primary (unsets the others). Owner-scoped, non-destructive."""
+    db = get_db()
+    await _owned_website(website_id, user)
+    await db.osq_websites.update_many({"owner_id": user["id"]}, {"$set": {"is_primary": False}})
+    await db.osq_websites.update_one({"id": website_id}, {"$set": {"is_primary": True, "updated_at": now_iso()}})
+    return {"id": website_id, "is_primary": True}

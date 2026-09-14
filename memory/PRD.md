@@ -36,6 +36,7 @@ Build **OmniSearchIQ**, a deterministic Search Intelligence SaaS, inside the Gro
 
 ## Backlog / Roadmap
 ### Launch Day status (2026-06)
+- Final Product Modules (Account Settings tabbed, Progress, Reports): DONE (see CHANGELOG). Persisted-data only, owner-scoped, 0 AI / 0 recrawl. LIVE BILLING INTEGRATION REQUIRED noted for production.
 - Global Header Account + Notification Center: DONE (see CHANGELOG). Account moved to persistent top-right header; owner-scoped notification center with completion hooks across all workflows; 0 intelligence calls.
 - Step 4 One-Step SEO Strategy: DONE (see CHANGELOG). POST /v2/seo-strategies/one-step, mode=existing/creation_source=one_step, bounded 25-page crawl -> scoring -> tiered page intel (best-effort) -> generate; PROVISIONAL scores; frontend one-step CTA + Provisional badge. Validated on proclinresearch.com.
 - Step 5 Single Page mode: DONE (see CHANGELOG). POST /v2/seo-strategies/single-page, existing + planned sub-modes, 1 AI call, focused 8-tab SinglePageResult, adapted PDF/CSV/XLSX. Validated on proclinresearch.com/training-program + a planned page.

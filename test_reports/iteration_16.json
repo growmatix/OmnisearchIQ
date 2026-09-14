@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only verification of OMNISEARCHIQ Account Settings (Profile/Websites/Security/Plan & Billing/Preferences), Progress and Reports modules for user onestep_1789382374@example.com. All specified data-testids present and behaviors correct. Profile edit persists across tab switches; email is read-only/disabled; password validation flows return correct messages ('New passwords do not match.' and 'Your current password is incorrect.') without performing a successful change; Websites tab shows the single primary website with primary-badge, view-audit-btn and add-website-btn (both route to /app/audit); Billing tab shows Free plan, real website usage, 3 billing-action buttons all disabled and 'No billing history yet.'; Preferences tab shows theme-light/dark/system buttons and account-logout; sidebar correctly hides Evidence Inspector and Admin. Progress view fully populated for proclinresearch.com (3 snapshots) with website-selector, reanalyze-btn (routes to /app/audit), progress-current-score, progress-chart, all 5 range labels (30 Days/90 Days/6 Months/1 Year/All Time), progress-categories, progress-what-changed, progress-fix-verification, progress-priorities. Reports view lists 8 persisted analyses across Single Page Strategy / One-Step SEO Strategy / Website Audit, with correct export button policy: Website Audit rows have NO export buttons; the summary count cards render (2 Single Page, 3 Website Audit, 3 One-Step SEO); View on a SEO row correctly deep-links to /app/seo-strategy; search filter narrows the list to 0 for a non-matching query. Mobile at 390px: no horizontal overflow on any of the three routes and SubNav remains reachable.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Reports export buttons", "issue": "Some One-Step SEO Strategy rows ('TEST OneStep Auto', 'Proclin One-Step') are missing PDF/CSV/XLSX export buttons while another One-Step row ('Proclin One-Step 2') and both Single Page Strategy rows expose all three. Rows without exports also have score '—'. If this is intentional (hide exports when there is no persisted deliverable), it aligns with the 'no fake buttons' honesty rule; if not, exports should render consistently for all SEO/Single-Page rows.", "affected_selectors": ["report-export-pdf","report-export-csv","report-export-xlsx"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Confirm intended behavior for One-Step SEO rows with no score/persisted deliverable: either show exports (spec) or document that exports are intentionally hidden when nothing is exportable."
+  ],
+  "critical_code_review_comments": [
+    "Reports export visibility rule is inconsistent across One-Step SEO rows – clarify or normalize.",
+    "Theme toggle appears to not add a 'dark' class on <html> when clicking theme-dark from the Preferences tab in the current session (both dark/light returned an empty className). Functionally the buttons are present and clickable; visual theme switch should be verified end-to-end (may be tracked via data attribute or body class instead of html.className)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested (per instructions)", "frontend": "100% on required flows; 1 observation on export button visibility"},
+  "test_credentials": "onestep_1789382374@example.com / TestPass123 (used only for validation paths on password change; no successful password change performed)",
+  "seed_data_creation": "None. Company field was temporarily edited to 'ProClin Research Updated' to verify persistence, then reverted back to 'ProClin Research'.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All Account/Progress/Reports critical flows and mobile 390px checks passed for onestep_1789382374@example.com. Only observation: some One-Step SEO Strategy rows lack PDF/CSV/XLSX export buttons – likely intentional 'no fake buttons' behavior when no persisted deliverable exists. Backend already validated by main agent via curl (per instructions) – do NOT retest backend or trigger AI/recrawl.",
+  "rca of the issue": "N/A – no blocking bugs found."
+}

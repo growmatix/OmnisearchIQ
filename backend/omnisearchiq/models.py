@@ -49,6 +49,8 @@ class PublicUser(BaseModel):
     role: str = "user"            # user | admin
     access_tier: str = "free"     # free | full
     created_at: str
+    company: str = ""
+    job_role: str = ""
 
 
 class AuthResponse(BaseModel):
