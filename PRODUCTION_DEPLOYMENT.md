@@ -94,3 +94,5 @@ Deployment prep only. Ships the **entire** project (Growmatix marketing site + O
 
 ## 15. Old cPanel Growmatix site
 - Replaced by this project at DNS cutover. Do **not** migrate/modify cPanel. User backs up before switching DNS.
+
+> Note: Railway production deployment uses `/backend` as the service root.
