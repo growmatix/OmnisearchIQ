@@ -16,6 +16,7 @@ from .crawler import run_crawl
 from .analysis import analyze_audit
 from .intelligence import analyze_intelligence
 from .v2.pipeline import run_v2_audit
+from .notifications import notify as _notify
 
 WORKER_MODE = os.environ.get("OSQ_WORKER_MODE", "inproc")
 POLL_INTERVAL = float(os.environ.get("OSQ_WORKER_POLL_SECONDS", "3"))
@@ -30,6 +31,25 @@ def _now():
 async def _set_job(db, job_id, **fields):
     fields["updated_at"] = _now()
     await db.osq_jobs.update_one({"id": job_id}, {"$set": fields})
+
+
+async def _notify_audit_done(db, job):
+    """One deterministic completion notification per audit. Idempotent."""
+    try:
+        owner_id = job.get("owner_id")
+        if not owner_id:
+            return
+        w = await db.osq_websites.find_one({"id": job.get("website_id")})
+        domain = (w or {}).get("url") or (w or {}).get("business_name") or "your website"
+        domain = str(domain).replace("https://", "").replace("http://", "").rstrip("/")
+        await _notify(db, owner_id, ntype="ANALYSIS_COMPLETED", category="ANALYSIS",
+                      title="Website Analysis Complete",
+                      message=f"Your latest analysis for {domain} is ready to review.",
+                      action_label="View Audit", action_url="/app/audit",
+                      related_website_id=job.get("website_id"), related_resource_type="audit",
+                      related_resource_id=job.get("audit_id"), dedup_key=f"audit_done:{job.get('audit_id')}")
+    except Exception:  # noqa: BLE001 — never break the worker
+        pass
 
 
 async def _process_job(db, job):
@@ -52,6 +72,7 @@ async def _process_job(db, job):
             await run_v2_audit(job, v2_phase, v2_progress)
             await _set_job(db, job_id, status="completed", phase="READY_FOR_AI",
                            progress=100, finished_at=_now(), error=None)
+            await _notify_audit_done(db, job)
         except Exception as e:
             await _set_job(db, job_id, status="failed", phase="failed", error=str(e)[:500], finished_at=_now())
             await db.osq_audits.update_one({"id": job["audit_id"]}, {"$set": {"status": "FAILED", "finished_at": _now()}})
@@ -85,6 +106,7 @@ async def _process_job(db, job):
                 import logging
                 logging.getLogger("omnisearchiq.worker").error("analysis failed: %s", e)
         await _set_job(db, job_id, status="completed", phase="completed", progress=100, finished_at=_now(), error=None)
+        await _notify_audit_done(db, job)
     except Exception as e:
         await _set_job(db, job_id, status="failed", phase="failed", error=str(e)[:500], finished_at=_now())
         await db.osq_audits.update_one({"id": job["audit_id"]}, {"$set": {"status": "failed", "finished_at": _now()}})

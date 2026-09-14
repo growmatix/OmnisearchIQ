@@ -296,8 +296,10 @@ app.include_router(api_router)
 
 # OmniSearchIQ module (self-contained, portable). Mounted under /api/osq.
 from omnisearchiq.router import router as osq_router  # noqa: E402
+from omnisearchiq.notifications import router as osq_notif_router  # noqa: E402
 from omnisearchiq.worker import start_inproc_worker  # noqa: E402
 app.include_router(osq_router)
+app.include_router(osq_notif_router)
 
 
 @app.on_event("startup")

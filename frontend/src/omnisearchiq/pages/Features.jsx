@@ -459,34 +459,51 @@ export const AccountView = () => {
   const { user, logout } = useAuth();
   const { mode, setMode } = useTheme();
   const [site, setSite] = useState(null);
+  const [pwMsg, setPwMsg] = useState("");
   useEffect(() => { api.listWebsites().then((w) => setSite((w || [])[0])).catch(() => {}); }, []);
+  useEffect(() => {
+    const h = window.location.hash?.replace("#", "");
+    if (h) { const el = document.getElementById(h); if (el) setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 120); }
+  }, []);
+  const sendReset = async () => {
+    setPwMsg("");
+    try { await api.forgotPassword(user?.email); setPwMsg("We've sent password reset instructions to your email."); }
+    catch { setPwMsg("Could not start password reset. Please try again."); }
+  };
   return (
     <div>
-      <PageHeader title={<span className="flex items-center"><UserIcon className="h-6 w-6 text-[#34E3A6] mr-2" /> Account</span>} subtitle="Profile, website, subscription & preferences" />
+      <PageHeader title={<span className="flex items-center"><UserIcon className="h-6 w-6 text-[#34E3A6] mr-2" /> Account Settings</span>} subtitle="Profile, websites, plan & billing, security and preferences" />
       <div className="grid md:grid-cols-2 gap-4">
-        <div className="osq-card rounded-2xl p-6">
-          <p className="font-semibold mb-3">Account</p>
+        <div id="profile" className="osq-card rounded-2xl p-6 scroll-mt-24" data-testid="account-profile">
+          <p className="font-semibold mb-3">Profile</p>
           <p className="text-sm osq-muted">Name</p><p className="font-medium">{user?.name}</p>
           <p className="text-sm osq-muted mt-3">Email</p><p className="font-medium">{user?.email}</p>
         </div>
-        <div className="osq-card rounded-2xl p-6">
-          <p className="font-semibold mb-3">Website Settings</p>
+        <div id="websites" className="osq-card rounded-2xl p-6 scroll-mt-24" data-testid="account-websites">
+          <p className="font-semibold mb-3">Websites</p>
           {site ? (<><p className="font-medium">{site.business_name}</p><p className="osq-muted text-sm">{site.url}</p>
             <p className="text-sm osq-muted mt-3">Industry</p><p>{site.industry || "—"}</p></>) : <p className="osq-muted text-sm">No website yet.</p>}
         </div>
-        <div className="osq-card rounded-2xl p-6">
-          <p className="font-semibold mb-3">Subscription</p>
+        <div id="billing" className="osq-card rounded-2xl p-6 scroll-mt-24" data-testid="account-billing">
+          <p className="font-semibold mb-3">Plan & Billing</p>
           <p className="text-sm">Current plan: <b className="capitalize text-[#34E3A6]">{user?.access_tier === "full" ? "Full Access" : "Free"}</b></p>
           <p className="osq-muted text-xs mt-2">Plan management and billing arrive in a later phase.</p>
         </div>
-        <div className="osq-card rounded-2xl p-6">
-          <p className="font-semibold mb-3">Theme</p>
+        <div id="security" className="osq-card rounded-2xl p-6 scroll-mt-24" data-testid="account-security">
+          <p className="font-semibold mb-3">Security</p>
+          <p className="text-sm osq-muted">Password</p>
+          <button onClick={sendReset} className="mt-2 text-sm px-4 py-2 rounded-lg osq-card osq-muted hover:text-[#34E3A6]" data-testid="change-password-btn">Change password</button>
+          {pwMsg && <p className="text-xs text-[#34E3A6] mt-2" data-testid="pw-reset-msg">{pwMsg}</p>}
+        </div>
+        <div id="preferences" className="osq-card rounded-2xl p-6 scroll-mt-24" data-testid="account-preferences">
+          <p className="font-semibold mb-3">Preferences</p>
+          <p className="text-sm osq-muted mb-1">Theme</p>
           <div className="flex gap-2">
             {["light", "dark", "system"].map((m) => (
               <button key={m} onClick={() => setMode(m)} className={`px-4 py-2 rounded-lg text-sm capitalize transition-colors ${mode === m ? "bg-[#34E3A6] text-[#04120C]" : "osq-card osq-muted hover:text-[#34E3A6]"}`}>{m}</button>
             ))}
           </div>
-          <button onClick={logout} className="mt-6 text-sm text-red-400 hover:text-red-300">Log out</button>
+          <button onClick={logout} className="mt-6 text-sm text-red-400 hover:text-red-300" data-testid="account-logout">Log out</button>
         </div>
       </div>
     </div>

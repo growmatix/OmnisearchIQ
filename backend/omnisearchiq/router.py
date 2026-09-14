@@ -25,6 +25,7 @@ from .models import (
     PlatformConfigUpdate, UserAdminUpdate, new_id, now_iso, Audit,
 )
 from .email import send_password_reset_email
+from .notifications import notify as _notify
 
 router = APIRouter(prefix="/api/osq", tags=["omnisearchiq"])
 
@@ -1296,6 +1297,12 @@ async def _run_competitor_crawl(rid, max_pages):
             await db[_v2comp.COL_RESEARCH].update_one({"id": rid}, {"$set": {"coverage": coverage, "competitor_profiles": profiles, "updated_at": now_iso()}})
         # Evidence + profiles ready; comparison intelligence is the next slice.
         await db[_v2comp.COL_RESEARCH].update_one({"id": rid}, {"$set": {"status": "PROFILES_READY", "updated_at": now_iso()}})
+        await _notify(db, d.get("owner_id"), ntype="ANALYSIS_COMPLETED", category="ANALYSIS",
+                      title="Competitor Research Ready",
+                      message=f"Your competitor research for {d.get('website_domain') or 'your website'} is ready.",
+                      action_label="View Competitor Research", action_url="/app/competitors",
+                      related_website_id=d.get("website_id"), related_resource_type="competitor_research",
+                      related_resource_id=rid, dedup_key=f"comp_done:{rid}")
     except Exception as e:  # noqa: BLE001
         await db[_v2comp.COL_RESEARCH].update_one({"id": rid}, {"$set": {"status": "ANALYSIS_FAILED", "error": str(e)[:300], "updated_at": now_iso()}})
 
@@ -1499,6 +1506,13 @@ async def generate_content_strategy_v2(sid: str, force: bool = False, user=Depen
         strategy, reused, calls = await _v2cs.generate(d, force=force)
     except _v2ai.AIError as e:
         raise HTTPException(status_code=503, detail=_friendly_ai_error(str(e), user.get("role") == "admin"))
+    if not reused:
+        label = d.get("website_domain") or d.get("name") or "your website"
+        await _notify(get_db(), user["id"], ntype="ANALYSIS_COMPLETED", category="ANALYSIS",
+                      title="Content Strategy Ready", message=f"Your content strategy for {label} is ready.",
+                      action_label="View Content Strategy", action_url="/app/content-strategy",
+                      related_resource_type="content_strategy", related_resource_id=sid,
+                      dedup_key=f"cs_done:{sid}")
     return {"id": sid, "reused": reused, "ai_calls": calls, "strategy": strategy}
 
 
@@ -1659,6 +1673,26 @@ async def _resolve_or_create_website(db, user, url):
     return website.dict()
 
 
+async def _notify_seo_done(db, sid):
+    """Deterministic completion notification for a SEO-strategy-collection doc. Idempotent per sid."""
+    doc = await db[_v2seo.COL].find_one({"id": sid})
+    if not doc or not doc.get("strategy"):
+        return
+    cs = doc.get("creation_source") or ""
+    if doc.get("mode") == "single_page":
+        title = "Single Page Strategy Ready"
+    elif cs == "one_step":
+        title = "One-Step SEO Strategy Ready"
+    else:
+        title = "SEO Strategy Ready"
+    label = doc.get("website_domain") or doc.get("name") or "your page"
+    await _notify(db, doc["owner_id"], ntype="ANALYSIS_COMPLETED", category="ANALYSIS",
+                  title=title, message=f"Your SEO strategy for {label} is ready.",
+                  action_label="View Strategy", action_url=f"/app/seo-strategy?open={sid}",
+                  related_website_id=doc.get("website_id"), related_resource_type="seo_strategy",
+                  related_resource_id=sid, dedup_key=f"seo_done:{sid}")
+
+
 async def _run_one_step(sid):
     """ONE background job: bounded V2 crawl -> scoring -> tiered page intelligence -> strategy.
     Wires the one_step progress milestones 3/10/25/40/55/68/82/92/97/100."""
@@ -1713,6 +1747,7 @@ async def _run_one_step(sid):
         fresh = await db[_v2seo.COL].find_one({"id": sid})
         await _seo.generate(fresh, force=True)   # sets status=generated + progress 100
         await prog(100, "Strategy complete")
+        await _notify_seo_done(db, sid)
     except Exception as e:  # noqa: BLE001
         logging.getLogger("osq.v2.seo").error("one-step strategy failed: %s", e)
         await db[_v2seo.COL].update_one({"id": sid},
@@ -1767,6 +1802,7 @@ async def _run_single_page(sid):
         try:
             fresh = await db[_v2seo.COL].find_one({"id": sid})
             await _v2sp.generate(fresh, force=True)
+            await _notify_seo_done(db, sid)
         except Exception as e:  # noqa: BLE001
             logging.getLogger("osq.v2.seo").error("single-page strategy failed: %s", e)
             await db[_v2seo.COL].update_one({"id": sid},
@@ -1821,6 +1857,7 @@ async def _run_seo_generation(sid, force):
         try:
             fresh = await db[_v2seo.COL].find_one({"id": sid})
             await _v2seo.generate(fresh, force=force)
+            await _notify_seo_done(db, sid)
         except Exception as e:  # noqa: BLE001
             logging.getLogger("osq.v2.seo").error("seo strategy generation failed: %s", e)
             await db[_v2seo.COL].update_one({"id": sid},

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Loader2, Plus, Globe, ArrowLeft, Trash2, Target, Download, Zap, ChevronRight, Search,
@@ -73,6 +73,14 @@ export default function SEOStrategyV2() {
   const [view, setView] = useState("list");
   const [activeId, setActiveId] = useState(null);
   const open = (id) => { setActiveId(id); setView("result"); };
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const oid = params.get("open");
+    if (oid) {
+      open(oid);
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, []);
   return (
     <div className="max-w-6xl mx-auto" data-testid="seo-strategy-v2">
       {view === "list" && <StrategyList onNew={() => setView("setup")} onOpen={open} />}

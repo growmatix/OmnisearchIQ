@@ -1,0 +1,22 @@
+{
+  "summary": "Frontend-only testing of OMNISEARCHIQ UX update (global header + account dropdown + notification center). All 6 requested scenarios verified end-to-end on desktop with the seeded non-admin user. Everything works as specified.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Minor: NotificationBell useEffect that calls loadList on open has no loading indicator so first open shows an empty list until fetch resolves (~200-400ms). Cosmetic only; not a bug."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested (per request)", "frontend": "100%"},
+  "test_credentials": "onestep_1789382374@example.com / TestPass123 (works)",
+  "seed_data_creation": "None. Used pre-seeded notifications from backend.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "GLOBAL HEADER: theme-switch, notification-bell, account-menu-trigger, account-avatar all render and header is sticky across long pages (verified on /app/seo-strategy). LEFT SIDEBAR contains only: Dashboard, Website Audit, Content Strategy, Competitor Research, SEO Strategy, Progress, Reports - NO account/logout block, NO Evidence, NO Admin. ACCOUNT DROPDOWN: opens with account-name='One Step Tester' and account-email='onestep_1789382374@example.com' (real, not hardcoded). All 5 menu items (account-settings, websites, billing, security, logout) present; admin items menu-evidence and menu-admin are absent for this non-admin user. Clicking Account Settings routes to /app/account and all 5 cards render (account-profile/websites/billing/security/preferences). change-password-btn works and shows pw-reset-msg. Deep-link routing to /app/account#security works. NOTIFICATION CENTER: bell shows unread badge = 2, panel opens with title/mark-all-read/filters, 2 items render with title/message/timestamp/action label. Unread filter narrows to unread only. toggle-read-btn flips status and decrements badge (2->1). mark-all-read-btn clears badge to 0. Empty state 'You're all caught up.' shows on Unread filter when zero unread. State PERSISTS after browser reload (badge stayed hidden). NOTIFICATION ROUTING: clicking 'SEO Strategy Ready' item marks it read and navigates to /app/seo-strategy?open=abc (real page renders 'This strategy has not been generated yet' for the synthetic id - expected). No console errors observed except 404s for the synthetic strategy id lookup (expected per main agent note).",
+  "rca of the issue": "N/A - no issues found."
+}

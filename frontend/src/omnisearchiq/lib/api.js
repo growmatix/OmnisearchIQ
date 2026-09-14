@@ -103,6 +103,12 @@ export const api = {
   generateSeoStrategyV2: (id, force = false) => client.post(`/v2/seo-strategies/${id}/generate?force=${force}`).then((r) => r.data),
   deleteSeoStrategyV2: (id) => client.delete(`/v2/seo-strategies/${id}`).then((r) => r.data),
   exportSeoStrategy: (id, fmt) => client.get(`/v2/seo-strategies/${id}/export.${fmt}`, { responseType: "blob" }).then((r) => r.data),
+
+  // Notification center
+  notifications: (filter = "all") => client.get("/notifications", { params: { filter } }).then((r) => r.data),
+  notificationsUnread: () => client.get("/notifications/unread-count").then((r) => r.data),
+  setNotificationStatus: (id, status) => client.patch(`/notifications/${id}`, { status }).then((r) => r.data),
+  markAllNotificationsRead: () => client.post("/notifications/mark-all-read").then((r) => r.data),
 };
 
 export default client;
