@@ -70,10 +70,12 @@ export const StatusBadge = ({ status }) => {
 
 // ---- Score helpers ----
 export const band = (v) =>
-  v >= 85 ? { label: "Excellent", color: "#34E3A6" }
-    : v >= 70 ? { label: "Strong", color: "#22D3EE" }
-      : v >= 50 ? { label: "Needs Improvement", color: "#fbbf24" }
-        : { label: "Weak", color: "#fb7185" };
+  v >= 90 ? { label: "Exceptional", color: "#34E3A6" }
+    : v >= 80 ? { label: "Strong", color: "#34E3A6" }
+      : v >= 70 ? { label: "Good", color: "#22D3EE" }
+        : v >= 60 ? { label: "Needs Improvement", color: "#fbbf24" }
+          : v >= 40 ? { label: "Weak", color: "#fb7185" }
+            : { label: "Critical", color: "#fb7185" };
 
 export const ScoreDonut = ({ value, size = 144, status }) => {
   const C = 2 * Math.PI * 52;

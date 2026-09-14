@@ -690,6 +690,13 @@ async def get_score_summary(audit_id: str, user=Depends(get_current_user)):
     audit = await _owned_audit(audit_id, user)
     website = await db.osq_websites.find_one({"id": audit["website_id"]})
     analysis = audit.get("analysis") or {}
+    # canonical sync: if a V2 score record exists for this audit, it is the single source of truth
+    site = await db[_v2score.COL_SITE].find_one({"audit_id": audit_id})
+    canonical = (site or {}).get("scores") or {}
+    if canonical.get("search_presence_score") is not None:
+        if user.get("role") != "admin":
+            canonical = _v2score21.strip_internal(canonical)
+        analysis = {**analysis, **canonical}
     return {
         "available": bool(analysis) and analysis.get("search_presence_score") is not None,
         "website": {"url": (website or {}).get("url"),
@@ -1225,6 +1232,7 @@ async def get_site_intelligence(audit_id: str, user=Depends(get_current_user)):
 
 # ---- Step 1D: Scoring + Prioritization (ZERO AI calls) ----
 from .v2 import scoring as _v2score
+from .v2 import scoring_v21 as _v2score21
 # ---- Step 3A: Competitor Research (foundation) ----
 from .v2 import competitor as _v2comp
 from pydantic import BaseModel as _CSBase
@@ -1579,7 +1587,7 @@ async def delete_content_strategy(sid: str, user=Depends(get_current_user)):
 @router.post("/v2/audits/{audit_id}/scores")
 async def build_scores(audit_id: str, user=Depends(get_current_user)):
     await _owned_audit(audit_id, user)
-    return await _v2score.run_scoring(audit_id)
+    return await _v2score21.run_scoring(audit_id)
 
 
 @router.get("/v2/audits/{audit_id}/scores")
@@ -1590,7 +1598,35 @@ async def get_scores(audit_id: str, user=Depends(get_current_user)):
     sc = (doc or {}).get("scores")
     if not sc:
         raise HTTPException(status_code=404, detail="Scores not calculated yet.")
+    if user.get("role") != "admin":
+        sc = _v2score21.strip_internal(sc)
     return sc
+
+
+@router.get("/v2/websites/{website_id}/score")
+async def get_website_canonical_score(website_id: str, user=Depends(get_current_user)):
+    """Canonical Search Presence score for a website's latest completed audit.
+
+    Single source of truth read by Dashboard / Website Management / SEO Strategy context.
+    """
+    db = get_db()
+    await _owned_website(website_id, user)
+    rec = await _v2score21.get_canonical_for_website(db, website_id)
+    if not rec:
+        return {"website_id": website_id, "available": False, "search_presence_score": None}
+    if user.get("role") != "admin":
+        rec = _v2score21.strip_internal(rec)
+    return {"website_id": website_id, "available": rec.get("search_presence_score") is not None,
+            "audit_id": rec.get("audit_id"), "scoring_version": rec.get("scoring_version"),
+            "search_presence_score": rec.get("search_presence_score"),
+            "search_presence_band": rec.get("search_presence_band"),
+            "score_label": rec.get("score_label"), "score_status": rec.get("score_status"),
+            "analysis_confidence": rec.get("analysis_confidence"),
+            "site_coverage": rec.get("site_coverage"), "check_coverage": rec.get("check_coverage"),
+            "contextual_depth": rec.get("contextual_depth"),
+            "categories": rec.get("categories", []), "why_this_score": rec.get("why_this_score"),
+            "meaningful_pages": rec.get("meaningful_pages"), "total_pages": rec.get("total_pages"),
+            "last_analyzed": rec.get("completed_at")}
 
 
 @router.get("/v2/audits/{audit_id}/page-scores")
@@ -1749,7 +1785,8 @@ async def _run_one_step(sid):
     """ONE background job: bounded V2 crawl -> scoring -> tiered page intelligence -> strategy.
     Wires the one_step progress milestones 3/10/25/40/55/68/82/92/97/100."""
     db = get_db()
-    from .v2 import scoring as _score, page_intelligence as _pi, seo_strategy as _seo
+    from .v2 import page_intelligence as _pi, seo_strategy as _seo
+    from .v2 import scoring_v21 as _score21
     from .v2.pipeline import run_v2_audit
 
     async def prog(pct, msg):
@@ -1785,7 +1822,7 @@ async def _run_one_step(sid):
         await run_v2_audit(job, _noop_phase, _crawl_progress)
 
         await prog(25, "Understanding website")
-        await _score.run_scoring(audit_id)
+        await _score21.run_scoring(audit_id)
         await prog(40, "Analyzing search readiness")
 
         await prog(55, "Evaluating content")
@@ -2058,6 +2095,10 @@ async def get_progress(website_id: str, user=Depends(get_current_user)):
     prev_audit, prev = (scored[-2] if len(scored) >= 2 else (None, None))
     # only compare snapshots with the same scoring version
     comparable = bool(prev) and prev.get("scoring_version") == cur.get("scoring_version")
+    comparison_note = None
+    if prev and not comparable:
+        comparison_note = ("Scoring methodology changed between these audits; "
+                           "numeric change is hidden until two comparable audits exist.")
 
     cur_cats = {c["category"]: c for c in cur.get("categories", [])}
     prev_cats = {c["category"]: c for c in (prev or {}).get("categories", [])}
@@ -2087,7 +2128,7 @@ async def get_progress(website_id: str, user=Depends(get_current_user)):
 
     return {
         "website_id": website_id, "website_domain": _cs_domain(w.get("url", "")),
-        "has_data": True, "comparable": comparable,
+        "has_data": True, "comparable": comparable, "comparison_note": comparison_note,
         "summary": {
             "current": cur["search_presence_score"], "previous": (prev or {}).get("search_presence_score") if comparable else None,
             "change": sp_change, "score_status": cur.get("score_status"), "score_label": cur.get("score_label"),

@@ -81,6 +81,7 @@ export const api = {
   v2Scores: (auditId) => client.get(`/v2/audits/${auditId}/scores`).then((r) => r.data),
   v2SiteIntel: (auditId) => client.get(`/v2/audits/${auditId}/site-intelligence`).then((r) => r.data),
   v2PageScores: (auditId) => client.get(`/v2/audits/${auditId}/page-scores`).then((r) => r.data),
+  v2WebsiteScore: (websiteId) => client.get(`/v2/websites/${websiteId}/score`).then((r) => r.data),
   // V2 Content Strategy (Step 2A)
   listContentStrategies: () => client.get("/v2/content-strategies").then((r) => r.data),
   createContentStrategy: (data) => client.post("/v2/content-strategies", data).then((r) => r.data),

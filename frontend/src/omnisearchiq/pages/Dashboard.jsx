@@ -50,13 +50,35 @@ const Dashboard = () => {
           const a = audits[0];
           setAudit(a);
           try {
-            const sc = await api.scoreSummary(a.id);
-            if (sc && sc.search_presence_score != null) setScores(sc);
             const isum = await api.issuesSummary(a.id);
             setAttn(isum?.by_severity || null);
             setPriorities(isum?.top_issues || []);
           } catch (e) { /* analysis may be pending */ }
         }
+        // Canonical Search Presence score (single source of truth). Falls back to legacy summary.
+        try {
+          const cs = await api.v2WebsiteScore(ws[0].id);
+          if (cs && cs.available && cs.search_presence_score != null) {
+            const byCat = {};
+            (cs.categories || []).forEach((c) => { byCat[c.category] = c.score; });
+            const card = (name) => ({ score: byCat[name] ?? null });
+            setScores({
+              search_presence_score: cs.search_presence_score,
+              analysis_coverage: Math.round((cs.check_coverage || 0) * 100),
+              confidence: cs.analysis_confidence,
+              eligible_pages: cs.meaningful_pages ?? cs.total_pages,
+              scoring_version: cs.scoring_version,
+              category_scorecards: {
+                on_page: card("On-Page SEO"), technical: card("Technical SEO"),
+                content: card("Content"), aeo: card("AEO"), geo: card("GEO"),
+                topical_authority: card("Topical Authority"),
+              },
+            });
+          } else if (audits && audits.length) {
+            const sc = await api.scoreSummary(audits[0].id);
+            if (sc && sc.search_presence_score != null) setScores(sc);
+          }
+        } catch (e) { /* score pending */ }
       } catch (e) { /* ignore */ } finally { setLoading(false); }
     })();
   }, [navigate]);
@@ -105,7 +127,7 @@ const Dashboard = () => {
           <h2 className="text-xl font-display font-bold flex items-center">Search Presence Score <Tip text="OmniSearchIQ's deterministic 0-100 measure combining SEO, technical, content, AEO, GEO and topical-authority readiness." /></h2>
           {scores ? (
             <>
-              <p className="osq-muted mt-2 max-w-md">Status: <span className="font-semibold" style={{ color: band(scores.search_presence_score).color }}>{band(scores.search_presence_score).label}</span> — assessed across 13 categories from your real crawl.</p>
+              <p className="osq-muted mt-2 max-w-md">Status: <span className="font-semibold" style={{ color: band(scores.search_presence_score).color }}>{band(scores.search_presence_score).label}</span> — assessed across 12 categories from your real crawl.</p>
               <div className="flex flex-wrap gap-2 mt-3 text-xs">
                 <span className="px-2.5 py-1 rounded-full bg-white/6"><span className="osq-muted">Coverage:</span> {scores.analysis_coverage}%</span>
                 <span className="px-2.5 py-1 rounded-full bg-white/6"><span className="osq-muted">Confidence:</span> {scores.confidence}</span>
