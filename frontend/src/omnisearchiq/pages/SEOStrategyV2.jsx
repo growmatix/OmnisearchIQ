@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Loader2, Plus, Globe, ArrowLeft, Trash2, Target, Download, Zap, ChevronRight, Search,
-  FileText, Users, Building2, FilePlus, PenLine, CheckCircle2, AlertTriangle, Layers, Map as MapIcon,
+  FileText, Users, Building2, FilePlus, PenLine, CheckCircle2, AlertTriangle, Layers, Map as MapIcon, Lightbulb,
 } from "lucide-react";
 import { api } from "../lib/api";
 import { band, ScoreDonut, PriorityBadge } from "../components/audit-ui";
@@ -10,6 +10,12 @@ import { band, ScoreDonut, PriorityBadge } from "../components/audit-ui";
 const cx = (...a) => a.filter(Boolean).join(" ");
 const short = (u) => (u || "").replace(/^https?:\/\//, "").replace(/\/$/, "") || "-";
 const titleCase = (s) => (s || "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+// customer-facing rating/coverage label (Limited Coverage instead of Insufficient Evidence)
+const covLabel = (d) => {
+  const r = (d?.rating || "").toUpperCase();
+  if (r === "LIMITED_COVERAGE" || r === "INSUFFICIENT_EVIDENCE" || r === "LIMITED_ANALYSIS") return "Limited Coverage";
+  return titleCase(d?.rating);
+};
 
 const STAGES = ["Analyzing your intelligence", "Evaluating search readiness", "Evaluating content",
   "Evaluating AEO readiness", "Evaluating GEO readiness", "Building strategic priorities",
@@ -387,7 +393,7 @@ const Overview = ({ s, avail, goTo }) => {
                   <span className="text-sm font-bold" style={{ color: d.score != null ? band(d.score).color : "#64748b" }}>{d.score != null ? d.score : "—"}</span>
                 </div>
                 <div className="mt-1.5 h-1 rounded-full bg-white/8 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${d.score || 0}%`, background: d.score != null ? band(d.score).color : "#334155" }} /></div>
-                <p className="text-[10px] osq-muted mt-1">{titleCase(d.rating)}</p>
+                <p className="text-[10px] osq-muted mt-1">{covLabel(d)}</p>
               </button>
             ))}
           </div>
@@ -421,6 +427,30 @@ const Overview = ({ s, avail, goTo }) => {
         </Card>
       )}
 
+      {(s.advanced_opportunities || []).length > 0 && (
+        <Card title="Advanced opportunities" testid="advanced-opportunities" right={<span className="text-[11px] osq-muted ml-auto">Things standard audits often miss</span>}>
+          <div className="space-y-2">{s.advanced_opportunities.map((ao) => (
+            <details key={ao.advanced_id} className="rounded-xl border border-white/8 bg-white/[0.02]" data-testid="advanced-opp-row">
+              <summary className="cursor-pointer list-none flex items-center gap-2 flex-wrap p-3">
+                <Lightbulb className="h-4 w-4 text-[#34E3A6] shrink-0" />
+                <Pill cls={PRIORITY_CLS[ao.priority]}>{ao.priority}</Pill>
+                <span className="font-medium text-sm flex-1 min-w-[160px]">{ao.title}</span>
+                <span className="osq-muted text-[11px]">{titleCase(ao.category)} · effort {titleCase(ao.effort)}</span>
+                <ChevronRight className="h-4 w-4 osq-muted" />
+              </summary>
+              <div className="px-3 pb-3 text-xs osq-muted space-y-1.5">
+                <p><b className="text-slate-300">Observation:</b> {ao.observation}</p>
+                <p><b className="text-slate-300">Why it is easy to miss:</b> {ao.why_easy_to_miss}</p>
+                <p><b className="text-slate-300">Strategic consequence:</b> {ao.strategic_consequence}</p>
+                <p><b className="text-[#34E3A6]">Recommended action:</b> {ao.recommended_action}</p>
+                <p><b className="text-[#34E3A6]">First step:</b> {ao.first_step}</p>
+                {ao.affected_scope && <p><b className="text-slate-300">Affected:</b> {ao.affected_scope}</p>}
+              </div>
+            </details>
+          ))}</div>
+        </Card>
+      )}
+
       <RoadmapTab s={s} preview />
       <Card title="Master checklist preview" testid="checklist-preview" right={<span className="text-[11px] osq-muted ml-auto">{Object.entries(s.checklist_counts || {}).map(([k, v]) => `${titleCase(k)} ${v}`).join(" · ")}</span>}>
         <p className="osq-muted text-sm">Open the Master Checklist tab for all {(s.checklist || []).length} checks with filters.</p>
@@ -441,10 +471,19 @@ const DimensionTab = ({ s, tabId, focusDim }) => {
           <div className="flex items-center gap-3 flex-wrap mb-3">
             <h3 className="font-display font-bold">{d.dimension}</h3>
             {d.score != null && <span className="text-lg font-bold" style={{ color: band(d.score).color }}>{d.score}</span>}
-            <Pill cls="text-slate-300 bg-white/5 border-white/10">{titleCase(d.rating)}</Pill>
-            <Pill>{titleCase(d.score_status || "")}</Pill>
+            <Pill cls="text-slate-300 bg-white/5 border-white/10">{covLabel(d)}</Pill>
+            <Pill>{d.status_label || titleCase(d.score_status || "")}</Pill>
             <span className="osq-muted text-[11px] ml-auto">Coverage {Math.round((d.coverage || 0) * 100)}% · Confidence {d.confidence_score}</span>
           </div>
+          {d.check_summary?.applicable > 0 && (
+            <p className="text-[11px] osq-muted mb-2" data-testid="why-this-score">
+              <b className="text-slate-300">Why this score:</b> {d.check_summary.passed} of {d.check_summary.applicable} applicable checks passed
+              {d.check_summary.needs_attention > 0 ? `, ${d.check_summary.needs_attention} need attention` : ""}
+              {d.check_summary.high_priority > 0 ? `, ${d.check_summary.high_priority} high priority` : ""}
+              {d.check_summary.external_data_required > 0 ? `, ${d.check_summary.external_data_required} need additional data` : ""}.
+              {d.score === 100 ? " All applicable checks evaluated in this analysis passed; strategic opportunities are reported separately." : ""}
+            </p>
+          )}
           <p className="text-sm osq-muted mb-3">{d.why}</p>
           <div className="grid sm:grid-cols-2 gap-3">
             <div><p className="text-[11px] font-semibold text-[#34E3A6] uppercase tracking-wide mb-1">Strengths</p>
@@ -539,7 +578,7 @@ const ChecklistTable = ({ rows }) => (
         </summary>
         <div className="px-3 pb-3 text-xs osq-muted space-y-1">
           {c.what_we_found && <p><b className="text-slate-300">What we found:</b> {c.what_we_found}</p>}
-          {c.evidence && <p><b className="text-slate-300">Evidence:</b> {c.evidence}</p>}
+          {c.evidence && <p><b className="text-slate-300">Supporting signals:</b> {c.evidence}</p>}
           {c.why_it_matters && <p><b className="text-slate-300">Why it matters:</b> {c.why_it_matters}</p>}
           {c.recommended_action && <p><b className="text-slate-300">Action:</b> {c.recommended_action}</p>}
           {c.first_step && <p><b className="text-[#34E3A6]">First step:</b> {c.first_step}</p>}

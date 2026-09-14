@@ -247,7 +247,7 @@ SCHEMA_A = {
 
 SCHEMA_B = {
     "type": "object", "additionalProperties": False,
-    "required": ["initiatives", "checklist"],
+    "required": ["initiatives", "checklist", "advanced_opportunities"],
     "properties": {
         "initiatives": {"type": "array", "items": {"type": "object", "additionalProperties": False,
             "required": ["title", "category", "execution_type", "objective", "rationale",
@@ -295,6 +295,18 @@ SCHEMA_B = {
                 "affected_pages": {"type": "array", "items": {"type": "string"}}, "effort": _EFFORT,
                 "owner": {"type": "string"}, "first_step": {"type": "string"},
                 "verification": {"type": "string"}, "confidence": _BAND}}},
+        "advanced_opportunities": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+            "required": ["title", "category", "observation", "affected_scope", "why_easy_to_miss",
+                         "strategic_consequence", "recommended_action", "first_step", "priority", "effort", "confidence"],
+            "properties": {
+                "title": {"type": "string"},
+                "category": {"type": "string", "enum": ["Technical", "On-Page", "Content", "Off-Page", "AEO", "GEO",
+                                                        "Architecture", "Semantic", "Entity", "Internal Linking"]},
+                "observation": {"type": "string"}, "affected_scope": {"type": "string"},
+                "why_easy_to_miss": {"type": "string"}, "strategic_consequence": {"type": "string"},
+                "recommended_action": {"type": "string"}, "first_step": {"type": "string"},
+                "priority": {"type": "string", "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW"]},
+                "effort": _EFFORT, "confidence": _BAND}}},
     },
 }
 
@@ -306,22 +318,32 @@ _SYS_A = (
     "geographic/local SEO. "
     "You return QUALITATIVE judgments only (EXCELLENT/STRONG/ADEQUATE/WEAK/POOR/NOT_APPLICABLE/INSUFFICIENT_EVIDENCE) "
     "- OmniSearchIQ computes all numeric scores deterministically; never output numbers as scores. "
-    "For each of the 12 dimensions give a rating + confidence + concrete strengths/weaknesses/why grounded in the "
-    "supplied evidence; use INSUFFICIENT_EVIDENCE rather than guessing. "
+    "Reason in a PAGE-TYPE-AWARE way (homepage, service, location, blog/guide, pricing, comparison, case study, "
+    "product each need different criteria) and at SITE LEVEL (clusters, commercial destinations, orphan/journey/topic "
+    "gaps, duplicate templates, weak differentiation). For each of the 12 dimensions give a rating + confidence + "
+    "concrete strengths/weaknesses/why tied to SPECIFIC pages/topics/entities in the supplied evidence; use "
+    "INSUFFICIENT_EVIDENCE rather than guessing. Separate category HEALTH from strategic OPPORTUNITY: a category can "
+    "score high and still have opportunities that are not eligibility failures. "
     "Off-Page: you CANNOT see backlinks/referring domains/DR/DA - never fabricate them; assess business-fit "
     "opportunities (digital PR, original research, first-party data, case studies, expert commentary, partnerships, "
     "citations) and set readiness honestly (EXTERNAL_DATA_REQUIRED where real link data is needed). "
-    "Never claim schema causes rankings/Local Pack/rich results/AI citations. Never promise AI-platform citations or "
-    "rankings. Pillars: 3-6 contextual pillars. deprioritize: 0-5 honest 'not now' items. "
-    "Do NOT invent search volume, difficulty, CPC, rankings, traffic, backlinks or citations. Return ONLY the JSON."
+    "SAFEGUARDS: never claim schema causes rankings/Local Pack/rich results/AI citations; never promise AI-platform "
+    "citations, rankings, traffic, or conversion lift (use 'designed to strengthen', 'addresses the identified gap', "
+    "'improves decision clarity'); never require arbitrary word counts or rigid 150-160 meta lengths; never recommend "
+    "FAQ accordions or FAQPage/LocalBusiness schema by default. Pillars: 3-6 CONTEXTUAL pillars that emerge from this "
+    "site's actual conditions (not generic Technical/Content/Authority). deprioritize: 0-5 honest 'not now' items. "
+    "Do NOT invent search volume, difficulty, CPC, rankings, traffic, backlinks or citations. Never use em dashes. "
+    "Return ONLY the JSON."
 )
 _SYS_B = (
     "You are OmniSearchIQ Search Intelligence producing the EXECUTION layer of a connected SEO strategy for ONE "
     "website from persisted analyses (Website Audit + Content Strategy + Competitor Research + Business Context). "
     "CROSS-SOURCE REINFORCEMENT is core: when several sources point at the same underlying problem, output ONE "
-    "initiative and list ALL of them in evidence_sources/supporting_sources - do NOT emit three near-duplicate "
-    "initiatives. DEDUPLICATE semantically similar work into one initiative (but never merge genuinely different "
-    "page roles/intents). "
+    "initiative and list ALL of them in evidence_sources/supporting_sources - do NOT emit near-duplicate initiatives. "
+    "DEDUPLICATE semantically similar work into one initiative (but never merge genuinely different page "
+    "roles/intents). ANTI-GENERIC RULE: every initiative, checklist item and advanced opportunity must reference a "
+    "SPECIFIC page, topic, question, entity, cluster, or competitor observation from the evidence - if it could be "
+    "copied unchanged to an unrelated website, rewrite it. "
     "Give each initiative honest qualitative bands (business_relevance, search_impact, journey_importance, "
     "conversion_importance, coverage_gap, competitive_relevance, dependency_importance) - OmniSearchIQ computes the "
     "Strategic Opportunity Score and priority deterministically; never output a numeric score. Set blocking=true "
@@ -330,12 +352,19 @@ _SYS_B = (
     "first. Weight the user's stated business goal. Every initiative needs concrete acceptance_criteria and a "
     "verification_method OmniSearchIQ can actually run; success metrics must be verifiable (issue resolved, page "
     "created, coverage improved, schema valid) - NEVER ranking/traffic/lead/CTR/ROI forecasts. "
-    "Checklist: cover Technical, On-Page, Content, Off-Page, AEO, GEO with specific, page-aware checks; use PASSED for "
-    "healthy checks (ALWAYS include PASSED items for strong dimensions - do not manufacture problems), "
-    "EXTERNAL_DATA_REQUIRED for backlink-type checks, and honest priority. For AEO do NOT default to FAQ accordions or "
-    "FAQPage schema - recommend the specific answer format the evidence supports (concise definition block, comparison "
-    "table, process steps, pricing explanation). Never claim schema earns rankings/rich-results/AI citations. "
-    "Do NOT output generic advice ('optimize for AI', 'write blogs', 'build backlinks'). Return ONLY the JSON."
+    "ADVANCED OPPORTUNITIES: also return 3-7 non-obvious, site-specific insights standard audits miss (e.g. a "
+    "strategically isolated commercial page that is technically fine but has no contextual inbound links; an "
+    "editorial cluster with no commercial destination; entities implied but never defined; answers that exist but are "
+    "buried on the wrong page; statistics without a source/date). Each needs why_easy_to_miss + strategic_consequence. "
+    "Checklist (18-28 checks): cover Technical, On-Page, Content, Off-Page, AEO, GEO with specific, page-aware checks; "
+    "PASSED for healthy checks (ALWAYS include PASSED for strong dimensions - do not manufacture problems), "
+    "EXTERNAL_DATA_REQUIRED for backlink-type checks, honest priority. SAFEGUARDS: for AEO recommend the SPECIFIC "
+    "answer format the evidence supports (a concise definition block, a comparison table, ordered process steps, a "
+    "pricing explanation in the pricing section) - questions can live in body copy, a comparison/pricing/process "
+    "section or a support article, so do NOT default to FAQ accordions or FAQPage schema; recommend structured data "
+    "only where the page/entity/content genuinely fits and never to earn rankings/rich-results/AI citations; no "
+    "arbitrary word counts or rigid meta lengths. Do NOT output generic advice ('optimize for AI', 'write blogs', "
+    "'build backlinks'). Never use em dashes. Return ONLY the JSON."
 )
 
 
@@ -347,6 +376,40 @@ _SRC_LABEL = {"website audit", "website analysis", "content strategy", "competit
 
 def _reinforcement_band(n):
     return "High" if n >= 3 else "Medium" if n == 2 else "Low"
+
+
+# customer-facing status: internal INSUFFICIENT_EVIDENCE -> "Limited Coverage"
+_CUST_STATUS = {"ESTABLISHED": "Established", "PROVISIONAL": "Provisional",
+                "INSUFFICIENT_EVIDENCE": "Limited Coverage", "NOT_APPLICABLE": "Not Applicable"}
+_CUST_RATING = {"INSUFFICIENT_EVIDENCE": "LIMITED_COVERAGE", "LIMITED_ANALYSIS": "LIMITED_COVERAGE"}
+_PROVIDER_TERMS = re.compile(
+    r"\b(gpt[-\w.]*|openai|together\s*ai|togetherai|minimax|deepseek|qwen|llm|large language model|"
+    r"chain[- ]of[- ]thought|pageknowledge|the model|the ai model|ai model|ai engine|ai parsing)\b", re.I)
+
+
+def _scrub(obj):
+    """Recursively clean customer-facing strings: no em/en dashes, arrows, smart quotes, raw \\u escapes,
+    or provider/model terminology."""
+    if isinstance(obj, str):
+        s = obj
+        for esc, ch in (("\\u2014", ", "), ("\\u2013", "-"), ("\\u2019", "'"), ("\\u201c", '"'),
+                        ("\\u201d", '"'), ("\\u2192", " to "), ("\\u2026", "..."), ("\\u00b7", "-")):
+            s = s.replace(esc, ch)
+        s = (s.replace("\u2014", ", ").replace("\u2013", "-").replace("\u2011", "-")
+              .replace("\u2192", " to ").replace("\u2026", "...").replace("\u00b7", "-")
+              .replace("\u2018", "'").replace("\u2019", "'").replace("\u201c", '"').replace("\u201d", '"'))
+        s = _PROVIDER_TERMS.sub("OmniSearchIQ Intelligence", s)
+        # soften banned arbitrary SEO rules (rigid meta length / word-count minimums)
+        s = re.sub(r"\(?\s*1[45]0\s*(?:-|to|\u2013)\s*1[56]0\s*(?:char(?:acter)?s?)?\s*\)?", "an appropriate length", s, flags=re.I)
+        s = re.sub(r"\b\d{2,3}\s*[-\u2013]?\s*\d{0,3}\s*words?\s+(?:below|under|after)\b", "sufficient supporting copy", s, flags=re.I)
+        s = re.sub(r"\s+([,.;:!?])", r"\1", s)
+        s = re.sub(r"[ \t]{2,}", " ", s)
+        return s.strip()
+    if isinstance(obj, list):
+        return [_scrub(x) for x in obj]
+    if isinstance(obj, dict):
+        return {k: _scrub(v) for k, v in obj.items()}
+    return obj
 
 
 def _opportunity_score(it, reinforcement_n):
@@ -455,25 +518,48 @@ def _finalize(a, b, signals):
     for i, c in enumerate(checklist):
         c["check_id"] = f"chk-{i+1:03d}"
     counts = defaultdict(int)
+    per_cat = defaultdict(lambda: defaultdict(int))
     for c in checklist:
         counts[c.get("status", "NEEDS_ATTENTION")] += 1
+        per_cat[c.get("category")][c.get("status", "NEEDS_ATTENTION")] += 1
 
-    # dimensions keyed for tab mapping + attach the approved deterministic numbers
+    # advanced opportunities ("things standard audits miss")
+    advanced = b.get("advanced_opportunities", [])
+    a_order = {"CRITICAL": 3, "HIGH": 2, "MEDIUM": 1, "LOW": 0}
+    advanced.sort(key=lambda x: -a_order.get(x.get("priority"), 1))
+    for i, ao in enumerate(advanced):
+        ao["advanced_id"] = f"adv-{i+1:03d}"
+
+    # dimensions keyed for tab mapping + approved deterministic numbers + customer status + check counts
     score_by_dim = {c["category"]: c for c in signals["category_scores_full"]}
+    _DIM_CHK = {"Technical SEO": "Technical", "Structured Data": "Technical", "On-Page SEO": "On-Page",
+                "Internal Linking": "On-Page", "Entity Clarity": "On-Page", "Content": "Content",
+                "Semantic SEO": "Content", "Topical Authority": "Content", "Trust & Expertise": "Content",
+                "AEO": "AEO", "GEO": "GEO", "AI Readiness": "GEO"}
     dims = []
     for d in a.get("dimensions", []):
         sc = score_by_dim.get(d["dimension"], {})
+        st = sc.get("score_status")
+        cc = dict(per_cat.get(_DIM_CHK.get(d["dimension"], ""), {}))
+        applicable = sum(cc.values())
         dims.append({**d, "tab": DIM_TAB.get(d["dimension"], "content"),
-                     "score": sc.get("score"), "score_status": sc.get("score_status"),
-                     "coverage": sc.get("analysis_coverage"), "confidence_score": sc.get("confidence")})
+                     "rating": _CUST_RATING.get(d.get("rating"), d.get("rating")),
+                     "score": sc.get("score"), "score_status": st,
+                     "status_label": _CUST_STATUS.get(st, st),
+                     "coverage": sc.get("analysis_coverage"), "confidence_score": sc.get("confidence"),
+                     "check_summary": {"applicable": applicable, "passed": cc.get("PASSED", 0),
+                                       "needs_attention": cc.get("NEEDS_ATTENTION", 0),
+                                       "high_priority": cc.get("HIGH_PRIORITY", 0),
+                                       "external_data_required": cc.get("EXTERNAL_DATA_REQUIRED", 0)}})
 
-    return {
+    result = {
         "executive_summary": a.get("executive_summary"),
         "dimensions": dims,
         "pillars": a.get("pillars", []),
         "off_page": a.get("off_page", {}),
         "deprioritize": a.get("deprioritize", []),
         "initiatives": inits,
+        "advanced_opportunities": advanced,
         "top_priorities": [it["initiative_id"] for it in top5],
         "quick_wins": [it["initiative_id"] for it in quick_wins],
         "roadmap": roadmap,
@@ -483,6 +569,7 @@ def _finalize(a, b, signals):
                                       "+ conversion*10 + coverage_gap*10 + competitive*8 + confidence*8 "
                                       "+ dependency*5, scaled by effort multiplier"),
     }
+    return _scrub(result)
 
 
 def _context_hash(payload):
@@ -518,11 +605,12 @@ async def generate(strategy_doc, force=False):
     dims_summary = [{"dimension": d["dimension"], "rating": d["rating"]} for d in res_a.get("dimensions", [])]
     user_b = base + (f"Your diagnosis ratings:\n{dims_summary}\n\n"
                      "Produce the EXECUTION layer: 10-16 connected strategic initiatives (deduplicated, cross-source "
-                     "reinforced, with honest bands, dependencies, timing, acceptance_criteria and verification_method) "
-                     "and a comprehensive master checklist of 18-28 specific checks spanning Technical, On-Page, "
-                     "Content, Off-Page, AEO and GEO (at least 2 per category, and mark healthy checks PASSED). "
-                     "One initiative per underlying problem; list every supporting source.")
-    res_b = await _ai.chat_json(_SYS_B, user_b, SCHEMA_B, schema_name="seo_strategy_execution", max_tokens=20000)
+                     "reinforced, with honest bands, dependencies, timing, acceptance_criteria and verification_method), "
+                     "3-7 ADVANCED OPPORTUNITIES (non-obvious, site-specific things standard audits miss), and a "
+                     "comprehensive master checklist of 18-28 specific checks spanning Technical, On-Page, Content, "
+                     "Off-Page, AEO and GEO (at least 2 per category, and mark healthy checks PASSED). One initiative "
+                     "per underlying problem; list every supporting source; everything must cite a specific page/topic.")
+    res_b = await _ai.chat_json(_SYS_B, user_b, SCHEMA_B, schema_name="seo_strategy_execution", max_tokens=22000)
     meta_b = res_b.pop("_meta", {})
 
     strategy = _finalize(res_a, res_b, signals)
@@ -531,6 +619,7 @@ async def generate(strategy_doc, force=False):
     strategy["overall"] = {
         "search_presence_score": sources["scores"].get("search_presence_score"),
         "score_status": sources["scores"].get("score_status"),
+        "status_label": _CUST_STATUS.get(sources["scores"].get("score_status"), sources["scores"].get("score_status")),
         "score_label": sources["scores"].get("score_label"),
         "analysis_coverage": sources["scores"].get("analysis_coverage"),
         "confidence": sources["scores"].get("confidence"),
