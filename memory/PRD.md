@@ -34,6 +34,11 @@ Build **OmniSearchIQ**, a deterministic Search Intelligence SaaS, inside the Gro
 - Frontend: new `ContentStrategyPage.jsx` — 7 tabs (Overview, Content Gaps, Topic Map, Topic Opportunities, Question Opportunities, Existing Content, Content Plan) with tooltips.
 - Verified on TWO domains: Nukleus (topics like "Virtual Office in India", "Hot Desk vs Dedicated Desk"; quality Reliable, 3% single-word) and Growmatix B2B agency ("B2B Digital Marketing Agency", "Digital PR for B2B"). Generic, not hard-coded. Frontend iteration_3.json: 100% (10/10) pass, no regressions.
 
+## Railway Production Portability Fix (2026-06)
+- Root cause: `backend/requirements.txt` pinned `emergentintegrations==0.2.0` (not on public PyPI) and `litellm` from an Emergent-hosted wheel URL — both fail `pip install` on Railway.
+- Fix (portability only): `server.py` now imports `emergentintegrations` optionally (try/except → `LlmChat=None`); its only two uses (marketing chat widget + AEO teaser grader) already had try/except fallbacks, so they degrade gracefully in prod. Removed `emergentintegrations` from requirements; changed litellm to public `litellm==1.80.0`. Core OmniSearchIQ AI uses the Together AI gateway (`v2/ai.py`, `TOGETHER_API_KEY`) — no Emergent runtime dependency in production. Verified: backend boots, `/api/health` ok, no remaining private/URL/git deps, `litellm==1.80.0` resolvable on PyPI, dev preserved (package still installed in Emergent).
+
+
 ## Growmatix + OmniSearchIQ — Production Preparation (2026-06, prep only, NOT deployed)
 - Scope: entire project (Growmatix marketing site + OmniSearchIQ) → Vercel frontend (growmatix.in) + persistent FastAPI backend (api.growmatix.in) + MongoDB Atlas. Emergent = dev only.
 - Deployment fixes (env-driven, no product redesign): added `GET /api/health`; CORS now env-configurable via `CORS_ORIGINS` (was hardcoded `*`); `.gitignore` now excludes `.env`/`**/.env`/`.env.*` (kept `.env.example`); added `frontend/vercel.json` (SPA rewrite excluding `/api/*`), `backend/Procfile` (`uvicorn server:app --host 0.0.0.0 --port $PORT`), root `.env.example`, and `PRODUCTION_DEPLOYMENT.md`.
