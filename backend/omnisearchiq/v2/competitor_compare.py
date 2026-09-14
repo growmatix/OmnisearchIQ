@@ -156,7 +156,11 @@ def _snapshot(profiles):
 # Deterministic conceptual page matching (foundation only)
 # ----------------------------------------------------------------------------
 def _tokens(page):
-    text = " ".join([(page.get("title") or ""), (page.get("h1") or "")] + (page.get("headings") or []))
+    # competitor headings were not persisted as text (only h1/title/excerpt available),
+    # so include the content excerpt to keep topic tokens meaningful on both sides.
+    heads = [h for h in (page.get("headings") or []) if len(h) > 3]
+    text = " ".join([(page.get("title") or ""), (page.get("h1") or ""),
+                     (page.get("content_excerpt") or "")[:400]] + heads)
     toks = set()
     for w in re.split(r"[^a-z0-9]+", text.lower()):
         if len(w) > 3 and w not in _STOP and w.isalpha():
@@ -164,19 +168,42 @@ def _tokens(page):
     return toks
 
 
-def _page_matches(primary_ev, comp_map, cap=12):
+def _covers(page, cap=12):
+    """Top topic tokens a page appears to cover (deterministic, from title/h1/excerpt)."""
+    from collections import Counter as _C
+    heads = [h for h in (page.get("headings") or []) if len(h) > 3]
+    text = " ".join([(page.get("title") or ""), (page.get("h1") or ""),
+                     (page.get("content_excerpt") or "")[:400]] + heads)
+    cnt = _C()
+    for w in re.split(r"[^a-z0-9]+", text.lower()):
+        if len(w) > 3 and w not in _STOP and w.isalpha():
+            cnt[w] += 1
+    return [w for w, _ in cnt.most_common(cap)]
+
+
+def _hslice(page):
+    # Only real heading text (competitor evidence stored dict-keys like 'h1'); filter those out.
+    return [h for h in (page.get("headings") or []) if h and len(h) > 3 and h.lower() not in
+            ("h1", "h2", "h3", "h4", "h5", "h6")][:16]
+
+
+def _page_matches(primary_ev, comp_map, cap=14):
     """Match primary pages to the most conceptually similar competitor page,
-    by page_type + heading/title token overlap. Deterministic, evidence-only."""
+    by page_type + token overlap. Deterministic, evidence-only. Stores structure/coverage
+    on BOTH sides so the UI can compare what each page covers (headings for your page;
+    h1 + topics-covered + excerpt for competitors, whose headings were not persisted)."""
     matches = []
     prim = [p for p in primary_ev if p.get("page_type") not in ("utility", "unknown", None)]
     prim.sort(key=lambda p: -len(_tokens(p)))
-    for pp in prim[:60]:
+    for pp in prim[:80]:
         pt = _tokens(pp)
         if len(pt) < 2:
             continue
         row = {"concept": (pp.get("h1") or pp.get("title") or pp["url"]),
                "page_type": pp.get("page_type"),
-               "my_site": {"url": pp["url"], "title": pp.get("title")},
+               "my_site": {"url": pp["url"], "title": pp.get("title"), "h1": pp.get("h1"),
+                           "word_count": pp.get("word_count"), "headings": _hslice(pp),
+                           "covers": _covers(pp)},
                "competitors": []}
         strong = False
         for dom, pages in comp_map.items():
@@ -192,8 +219,15 @@ def _page_matches(primary_ev, comp_map, cap=12):
                     best, best_score = cp, overlap
             if best and best_score >= 0.12:
                 strong = True
-                row["competitors"].append({"domain": dom, "url": best["url"],
-                                           "title": best.get("title"), "similarity": round(best_score, 2)})
+                bt = _tokens(best)
+                row["competitors"].append({"domain": dom, "url": best["url"], "title": best.get("title"),
+                                           "h1": best.get("h1"), "similarity": round(best_score, 2),
+                                           "word_count": best.get("word_count"),
+                                           "excerpt": (best.get("content_excerpt") or "")[:240],
+                                           "covers": _covers(best),
+                                           "shared_topics": sorted(pt & bt)[:10],
+                                           "unique_to_competitor": sorted(bt - pt)[:10],
+                                           "unique_to_you": sorted(pt - bt)[:10]})
             else:
                 row["competitors"].append({"domain": dom, "url": None, "title": None,
                                            "match": "NO_COMPARABLE_PAGE_OBSERVED"})
@@ -259,13 +293,15 @@ SCHEMA = {
                 "recommended_action": {"type": "string"}}}},
         "opportunities": {"type": "array", "items": {"type": "object", "additionalProperties": False,
             "required": ["title", "category", "target", "action", "differentiation", "competitor_consensus",
-                         "evidence", "business_relevance", "coverage_gap", "journey_importance",
-                         "aeo_strength", "geo_strength", "effort", "confidence", "is_blocking", "strategic_role"],
+                         "evidence", "first_step", "expected_impact", "business_relevance", "coverage_gap",
+                         "journey_importance", "aeo_strength", "geo_strength", "effort", "confidence",
+                         "is_blocking", "strategic_role"],
             "properties": {
                 "title": {"type": "string"}, "category": _CATEGORY, "target": {"type": "string"},
                 "action": {"type": "string", "enum": ["CREATE", "IMPROVE", "EXPAND", "DIFFERENTIATE", "REVIEW"]},
                 "differentiation": {"type": "string", "enum": ["CATCH_UP", "DIFFERENTIATION"]},
                 "competitor_consensus": {"type": "string"}, "evidence": {"type": "string"},
+                "first_step": {"type": "string"}, "expected_impact": {"type": "string"},
                 "business_relevance": _BAND, "coverage_gap": _BAND, "journey_importance": _BAND,
                 "aeo_strength": _BAND, "geo_strength": _BAND, "effort": _BAND, "confidence": _BAND,
                 "is_blocking": {"type": "boolean"},
@@ -305,6 +341,20 @@ _SYSTEM = (
     "- Produce comparison_dimensions across ALL relevant categories: SERVICE_PRODUCT, TOPIC_COVERAGE, "
     "CONTENT_ARCHITECTURE, SEARCH_JOURNEY, AEO, GEO, SCHEMA, COMPETITIVE_STRENGTH (where the primary site leads), "
     "and CONTENT_GAP. Include at least one COMPETITIVE_STRENGTH where the primary genuinely leads.\n"
+    "- BE COMPREHENSIVE AND SPECIFIC, NOT BASIC. Aim for 16-20 comparison_dimensions total and produce MULTIPLE "
+    "distinct dimensions per category wherever the evidence supports it (e.g. several concrete SERVICE_PRODUCT "
+    "dimensions for different offerings, several TOPIC_COVERAGE dimensions for distinct topic areas, several "
+    "CONTENT_GAP dimensions). Each dimension must be about a SPECIFIC, named thing observed in the evidence "
+    "(a specific service, page type, topic cluster, question set, entity, content format, journey stage), never a "
+    "vague catch-all. Do NOT collapse everything into one generic dimension per category. Keep each summary and "
+    "evidence entry tight (one or two sentences). Surface the non-obvious differences a strategist would miss.\n"
+    "- Produce 10-14 opportunities. For each, give a concrete `first_step` (the very first concrete action a writer "
+    "or SEO can take, specific to the evidence, e.g. 'Draft a /pricing page listing the 3 membership tiers already "
+    "referenced on the homepage') and an `expected_impact` (what it improves, honestly, no ranking guarantees). "
+    "Prefer genuinely actionable, evidence-specific opportunities; avoid basic filler like 'write more blogs'.\n"
+    "- Mark low-effort, high-value work honestly via the effort/relevance bands so OmniSearchIQ can flag quick "
+    "wins. Set effort=Low ONLY when the change is genuinely small (a section, a page, a schema block), not a "
+    "large content program.\n"
     "- For opportunities set qualitative bands + is_blocking + strategic_role honestly (CRITICAL must be rare; "
     "OmniSearchIQ computes the numeric score). Return ONLY JSON matching the schema. Use plain punctuation, never "
     "em dashes."
@@ -321,8 +371,12 @@ def _score_opportunities(comp):
         o["opportunity_score"] = s
         o["score_components"] = breakdown
         o["priority"] = _priority_label(o, s)
+        # Quick win = genuinely small effort + meaningful value (deterministic, explainable).
+        o["quick_win"] = (o.get("effort") == "Low"
+                          and o.get("business_relevance") in ("High", "Medium")
+                          and s >= 45 and not o.get("is_blocking"))
     comp.get("opportunities", []).sort(
-        key=lambda o: (-order[o["priority"]], -o.get("opportunity_score", 0)))
+        key=lambda o: (-order[o["priority"]], -int(o.get("quick_win", False)), -o.get("opportunity_score", 0)))
     return comp
 
 
@@ -414,17 +468,22 @@ async def analyze(research_doc):
     user = (
         f"PRIMARY WEBSITE ({primary_domain}) analyzed evidence:\n{primary_payload}\n\n"
         f"COMPETITORS ({len(comp_payload)} analyzed) evidence:\n{comp_payload}\n\n"
-        "Produce a COMPARISON-FIRST analysis. For EACH dimension give my_site + every competitor's state, "
-        "summary and evidence (cite page titles/URLs), then verdict_state + verdict + why + confidence + "
+        "Produce a COMPREHENSIVE, COMPARISON-FIRST analysis. Be thorough, not basic: mine the evidence for every "
+        "meaningful difference a strategist would want. For EACH dimension give my_site + every competitor's state, "
+        "summary and evidence (cite specific page titles/URLs), then verdict_state + verdict + why + confidence + "
         "relevance + differentiation, and only a recommended_action when action is genuinely warranted. "
-        "Cover SERVICE_PRODUCT, TOPIC_COVERAGE, CONTENT_ARCHITECTURE, SEARCH_JOURNEY, AEO, GEO, SCHEMA "
-        "(factual), at least one COMPETITIVE_STRENGTH where the primary leads, and the key CONTENT_GAP items. "
+        "Produce 16-20 comparison_dimensions with MULTIPLE distinct, specific dimensions per category where evidence "
+        "supports it (distinct services/offerings under SERVICE_PRODUCT; distinct topic areas under TOPIC_COVERAGE; "
+        "distinct gaps under CONTENT_GAP; specific journey stages, question sets, entities, content formats, and "
+        "schema types). Include at least one COMPETITIVE_STRENGTH where the primary genuinely leads. "
         "Use NOT_OBSERVED / INSUFFICIENT_EVIDENCE coverage-aware language (analyzed pages only, never site-wide "
-        "absence). Then list downstream opportunities with qualitative bands + is_blocking + strategic_role. "
+        "absence). Then list 10-14 downstream opportunities, each with a concrete first_step and honest "
+        "expected_impact, plus qualitative bands + is_blocking + strategic_role (set effort=Low only for genuinely "
+        "small changes so quick wins are honest). Keep every summary/evidence entry tight (one or two sentences). "
         f"State competitor consensus as 'N of {len(comp_payload)}'."
     )
 
-    result = await _ai.chat_json(_SYSTEM, user, SCHEMA, schema_name="competitor_comparison", max_tokens=16000)
+    result = await _ai.chat_json(_SYSTEM, user, SCHEMA, schema_name="competitor_comparison", max_tokens=20000)
     meta = result.pop("_meta", {})
     result = _score_opportunities(result)
 

@@ -1243,15 +1243,41 @@ async def get_competitor_research(rid: str, user=Depends(get_current_user)):
 
 @router.post("/v2/competitor-research/{rid}/analyze")
 async def analyze_competitor_research(rid: str, user=Depends(get_current_user)):
-    from .v2 import competitor_compare as _v2cmp
+    """Kick off the comparison synthesis in the BACKGROUND (it exceeds the 60s
+    ingress timeout). Poll GET /status until ANALYSIS_COMPLETE / ANALYSIS_FAILED."""
+    db = get_db()
     d = await _owned_research(rid, user)
     if not d.get("competitor_profiles"):
         raise HTTPException(status_code=409, detail="COMPETITORS_NOT_CRAWLED")
-    try:
-        comparison, _meta = await _v2cmp.analyze(d)
-    except _v2ai.AIError as e:
-        raise HTTPException(status_code=503, detail=_friendly_ai_error(str(e), user.get("role") == "admin"))
-    return {"id": rid, "status": "ANALYSIS_COMPLETE", "comparison": comparison}
+    await db[_v2comp.COL_RESEARCH].update_one({"id": rid},
+        {"$set": {"status": "ANALYZING", "error": None, "updated_at": now_iso()}})
+
+    async def _bg():
+        from .v2 import competitor_compare as _v2cmp
+        try:
+            fresh = await db[_v2comp.COL_RESEARCH].find_one({"id": rid})
+            await _v2cmp.analyze(fresh)
+        except Exception as e:  # noqa: BLE001
+            logging.getLogger("osq.v2.competitor").error("analyze failed: %s", e)
+            await db[_v2comp.COL_RESEARCH].update_one({"id": rid},
+                {"$set": {"status": "ANALYSIS_FAILED", "error": str(e)[:300], "updated_at": now_iso()}})
+
+    asyncio.create_task(_bg())
+    return {"id": rid, "status": "ANALYZING", "message": "Building your comparison in the background."}
+
+
+@router.get("/v2/competitor-research/{rid}/export.pdf")
+async def export_competitor_research_pdf(rid: str, user=Depends(get_current_user)):
+    from fastapi.responses import Response
+    from .v2 import competitor_pdf as _v2pdf
+    d = await _owned_research(rid, user)
+    if not d.get("comparison"):
+        raise HTTPException(status_code=409, detail="This research has not been analyzed yet.")
+    pdf_bytes = _v2pdf.build_pdf(d)
+    safe = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in (d.get("name") or "competitor-brief"))[:60]
+    return Response(content=pdf_bytes, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{safe}.pdf"'})
+
 
 
 async def _run_competitor_crawl(rid, max_pages):

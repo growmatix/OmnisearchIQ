@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Plus, Globe, ArrowLeft, ChevronRight, Trash2, Shield, ExternalLink, Info } from "lucide-react";
+import { Loader2, Plus, Globe, ArrowLeft, ChevronRight, Trash2, Shield, ExternalLink, Info, Download, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 
@@ -119,6 +119,14 @@ const Setup = ({ onCancel, onReady }) => {
       }
       setPhase("analyzing");
       await api.analyzeCompetitorResearch(created.id);
+      // synthesis runs in the background (it exceeds the ingress timeout) - poll until done
+      let astatus = "ANALYZING";
+      while (astatus === "ANALYZING" || astatus === "PROFILES_READY") {
+        await new Promise((r) => setTimeout(r, 5000));
+        const s = await api.competitorResearchStatus(created.id);
+        astatus = s.status;
+        if (astatus === "ANALYSIS_FAILED") { setErr("We could not build the comparison. Please try again."); setPhase("form"); return; }
+      }
       onReady(created.id);
     } catch (e) {
       setErr(e?.response?.data?.detail?.error || e?.response?.data?.detail || "Something went wrong. Please try again.");
@@ -209,12 +217,31 @@ const Setup = ({ onCancel, onReady }) => {
 const TABS = ["Overview", "Competitor Comparison", "Content Gaps", "Topic Gaps", "AEO/GEO"];
 const Result = ({ id, onBack }) => {
   const [tab, setTab] = useState("Overview");
-  const { data, isLoading } = useQuery({ queryKey: ["osq", "competitor-research", id], queryFn: () => api.getCompetitorResearch(id) });
+  const [dl, setDl] = useState(false);
+  const { data, isLoading } = useQuery({
+    queryKey: ["osq", "competitor-research", id], queryFn: () => api.getCompetitorResearch(id),
+    refetchInterval: (q) => (q.state.data?.status === "ANALYZING" ? 5000 : false),
+  });
   if (isLoading) return <Loader2 className="h-6 w-6 animate-spin text-[#34E3A6]" />;
   const c = data?.comparison;
+  const analyzing = data?.status === "ANALYZING";
   const domains = (data?.competitor_profiles || []).map((p) => p.domain);
   const dims = c?.comparison_dimensions || [];
   const byCat = (cats) => dims.filter((d) => cats.includes(d.category));
+
+  const downloadPdf = async () => {
+    setDl(true);
+    try {
+      const blob = await api.exportCompetitorResearchPdf(id);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = `${(data?.name || "competitor-brief").replace(/[^a-z0-9]+/gi, "-")}.pdf`;
+      document.body.appendChild(a); a.click(); a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch { /* noop */ }
+    setDl(false);
+  };
+
   return (
     <div data-testid="competitor-result">
       <button onClick={onBack} className="text-sm osq-muted hover:text-white flex items-center gap-1 mb-3"><ArrowLeft className="h-4 w-4" /> All research</button>
@@ -222,8 +249,11 @@ const Result = ({ id, onBack }) => {
         <h1 className="text-2xl font-display font-extrabold">{data?.name}</h1>
         <span className="text-xs osq-muted flex items-center gap-1"><Globe className="h-3 w-3" />{data?.website_domain}</span>
         {c && <Pill cls="text-[#34E3A6] bg-[#34E3A6]/10 border-[#34E3A6]/30">Comparison confidence: {c.overview?.comparison_confidence}</Pill>}
+        {c && <button onClick={downloadPdf} disabled={dl} className="ml-auto text-xs px-3 py-1.5 rounded-lg border border-white/15 osq-muted hover:text-white hover:border-white/30 flex items-center gap-1.5" data-testid="download-pdf-btn">{dl ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} Download brief (PDF)</button>}
       </div>
-      {!c ? <div className="osq-card rounded-2xl p-8 text-center osq-muted text-sm">This research has not been analyzed yet.</div> : (
+      {analyzing && !c ? (
+        <div className="osq-card rounded-2xl p-10 text-center" data-testid="cr-analyzing"><Loader2 className="h-8 w-8 animate-spin text-[#34E3A6] mx-auto mb-3" /><p className="font-semibold">Building your comparison...</p><p className="osq-muted text-sm mt-1">This runs in the background and takes a couple of minutes.</p></div>
+      ) : !c ? <div className="osq-card rounded-2xl p-8 text-center osq-muted text-sm">This research has not been analyzed yet.</div> : (
         <>
           <div className="flex gap-1.5 overflow-x-auto border-b border-white/10 mb-5">
             {TABS.map((t) => <button key={t} onClick={() => setTab(t)} data-testid={`tab-${t.replace(/[^a-z]/gi, "-").toLowerCase()}`}
@@ -311,9 +341,17 @@ const Overview = ({ data, c, domains }) => {
       <Snapshot c={c} domains={domains} website={data.website_domain} />
 
       {(c.opportunities || []).length > 0 && (
-        <Card title="Recommended actions (if warranted)" testid="cr-top-opps">
-          <div className="space-y-2">{c.opportunities.slice(0, 5).map((o, i) => (
-            <div key={i} className="text-sm flex items-start gap-2"><Pill cls={PRIORITY[o.priority]}>{o.priority}</Pill><div><p className="font-medium">{o.title} <span className="osq-muted text-[11px]">score {o.opportunity_score}</span></p><p className="osq-muted text-xs">{o.differentiation === "DIFFERENTIATION" ? "Differentiation" : "Catch-up"} | {o.competitor_consensus}</p></div></div>
+        <Card title="Recommended actions (quick wins first)" testid="cr-top-opps">
+          <div className="space-y-2.5">{c.opportunities.slice(0, 6).map((o, i) => (
+            <div key={i} className="text-sm flex items-start gap-2">
+              <Pill cls={PRIORITY[o.priority]}>{o.priority}</Pill>
+              {o.quick_win && <Pill cls="text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30 flex items-center gap-1"><Zap className="h-3 w-3" /> Quick win</Pill>}
+              <div className="flex-1">
+                <p className="font-medium">{o.title} <span className="osq-muted text-[11px]">score {o.opportunity_score}</span></p>
+                {o.first_step && <p className="osq-muted text-xs mt-0.5"><b className="text-[#34E3A6]">First step:</b> {o.first_step}</p>}
+                <p className="osq-muted text-[11px]">{o.differentiation === "DIFFERENTIATION" ? "Differentiation" : "Catch-up"} | effort {o.effort} | {o.competitor_consensus}</p>
+              </div>
+            </div>
           ))}</div>
         </Card>
       )}
@@ -385,15 +423,19 @@ const DimensionList = ({ rows, domains, testid, empty, opps }) => (
       : rows.map((d, i) => <ComparisonCard key={i} d={d} domains={domains} />)}
     {opps && opps.length > 0 && (
       <div className="osq-card rounded-2xl p-5 mt-2" data-testid="cr-gap-actions">
-        <p className="text-xs font-semibold osq-muted uppercase tracking-wide mb-3">Recommended actions</p>
+        <p className="text-xs font-semibold osq-muted uppercase tracking-wide mb-3">Recommended actions (quick wins first)</p>
         <div className="space-y-2">{opps.map((o, i) => (
           <details key={i} className="text-sm border-b border-white/5 pb-2" data-testid="opp-row">
             <summary className="cursor-pointer flex items-center gap-2 flex-wrap list-none">
-              <Pill cls={PRIORITY[o.priority]}>{o.priority}</Pill><span className="font-medium">{o.title}</span>
-              <span className="osq-muted text-[11px] ml-auto">{o.action} | score {o.opportunity_score}</span>
+              <Pill cls={PRIORITY[o.priority]}>{o.priority}</Pill>
+              {o.quick_win && <Pill cls="text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30 flex items-center gap-1"><Zap className="h-3 w-3" /> Quick win</Pill>}
+              <span className="font-medium">{o.title}</span>
+              <span className="osq-muted text-[11px] ml-auto">{o.action} | effort {o.effort} | score {o.opportunity_score}</span>
             </summary>
             <div className="mt-2 text-xs osq-muted space-y-1">
               <p><b className="text-slate-300">Evidence:</b> {o.evidence}</p>
+              {o.first_step && <p><b className="text-[#34E3A6]">First step:</b> {o.first_step}</p>}
+              {o.expected_impact && <p><b className="text-slate-300">Expected impact:</b> {o.expected_impact}</p>}
               <p><b className="text-slate-300">Target:</b> {o.target} <Pill>{o.differentiation === "DIFFERENTIATION" ? "Differentiation" : "Catch-up"}</Pill> <span className="ml-1">{o.competitor_consensus}</span></p>
             </div>
           </details>
@@ -421,26 +463,61 @@ const AeoGeo = ({ c, domains, dims }) => (
   </div>
 );
 
-/* --------------------------------------------------------------- Page matches */
+/* --------------------------------------------------------------- Page matches + drilldown */
 const PageMatches = ({ c, domains }) => {
   const rows = c.page_matches || [];
+  const [open, setOpen] = useState(null);
   if (!rows.length) return null;
   return (
-    <div className="osq-card rounded-2xl p-2 overflow-x-auto" data-testid="cr-page-matches">
-      <p className="text-xs font-semibold osq-muted uppercase tracking-wide px-3 py-2">Conceptual page matches</p>
-      <p className="text-[11px] osq-muted px-3 pb-2">The most similar competitor page to key pages on your site (by page type and topic). A foundation for deeper page-level comparison.</p>
-      <table className="w-full text-sm min-w-[640px]">
-        <thead><tr className="text-left osq-muted text-xs border-b border-white/10">
-          <th className="py-2 px-3">Your page</th>{domains.map((d) => <th key={d} className="px-3">{d}</th>)}</tr></thead>
-        <tbody>{rows.map((m, i) => (
-          <tr key={i} className="border-b border-white/5" data-testid="page-match-row">
-            <td className="py-2 px-3"><p className="font-medium text-xs">{m.concept}</p><Pill>{label(m.page_type)}</Pill></td>
-            {domains.map((d) => { const cm = (m.competitors || []).find((x) => x.domain === d); return (
-              <td key={d} className="px-3 text-xs">{cm?.url ? <a href={cm.url} target="_blank" rel="noreferrer" className="text-sky-400 hover:underline break-all">{short(cm.url)}</a> : <span className="text-slate-500">No comparable page observed</span>}</td>
-            ); })}
-          </tr>
-        ))}</tbody>
-      </table>
+    <div className="osq-card rounded-2xl p-4" data-testid="cr-page-matches">
+      <p className="text-xs font-semibold osq-muted uppercase tracking-wide">Page-level comparison</p>
+      <p className="text-[11px] osq-muted mb-3">Your key pages matched to the most similar competitor page (by page type and topic). Click a row to compare structure and topic coverage side by side.</p>
+      <div className="space-y-2">
+        {rows.map((m, i) => {
+          const matched = (m.competitors || []).filter((x) => x.url);
+          return (
+            <div key={i} className="rounded-lg border border-white/8 bg-white/[0.02]" data-testid="page-match-row">
+              <button onClick={() => setOpen(open === i ? null : i)} className="w-full text-left p-3 flex items-center gap-2 flex-wrap" data-testid={`page-match-toggle-${i}`}>
+                <Pill>{label(m.page_type)}</Pill>
+                <span className="font-medium text-sm flex-1 min-w-[180px]">{m.concept}</span>
+                <span className="osq-muted text-[11px]">{matched.length} of {domains.length} competitors have a comparable page</span>
+                <ChevronRight className={cx("h-4 w-4 osq-muted transition-transform", open === i && "rotate-90")} />
+              </button>
+              {open === i && (
+                <div className="px-3 pb-3 grid md:grid-cols-3 gap-3" data-testid={`page-match-detail-${i}`}>
+                  <div className="rounded-lg border border-[#34E3A6]/25 bg-[#34E3A6]/[0.04] p-3">
+                    <p className="text-xs font-semibold text-[#34E3A6] mb-1">Your page</p>
+                    <a href={m.my_site.url} target="_blank" rel="noreferrer" className="text-[11px] text-sky-400 hover:underline break-all">{short(m.my_site.url)}</a>
+                    <p className="text-[11px] osq-muted mt-1">{m.my_site.word_count} words</p>
+                    <p className="text-[11px] font-medium text-slate-300 mt-2">Sections on your page</p>
+                    <ul className="mt-1 space-y-0.5">{(m.my_site.headings || []).slice(0, 10).map((h, k) => <li key={k} className="text-[11px] osq-muted flex gap-1"><span className="text-slate-600">-</span>{h}</li>)}
+                      {!(m.my_site.headings || []).length && <li className="text-[11px] osq-muted">Headings not captured for this page.</li>}</ul>
+                  </div>
+                  {m.competitors.map((cm) => (
+                    <div key={cm.domain} className="rounded-lg border border-white/8 bg-white/[0.02] p-3">
+                      <p className="text-xs font-semibold text-slate-200 mb-1">{cm.domain}</p>
+                      {cm.url ? (
+                        <>
+                          <a href={cm.url} target="_blank" rel="noreferrer" className="text-[11px] text-sky-400 hover:underline break-all">{short(cm.url)}</a>
+                          <p className="text-[11px] osq-muted mt-1">{cm.word_count} words {cm.h1 ? `· ${cm.h1}` : ""}</p>
+                          {(cm.unique_to_competitor || []).length > 0 && (
+                            <><p className="text-[11px] font-medium text-amber-400 mt-2">Topics they cover that you may not</p>
+                            <div className="flex flex-wrap gap-1 mt-1">{cm.unique_to_competitor.slice(0, 8).map((t, k) => <Pill key={k} cls="text-amber-400 bg-amber-500/10 border-amber-500/25">{t}</Pill>)}</div></>
+                          )}
+                          {(cm.shared_topics || []).length > 0 && (
+                            <><p className="text-[11px] font-medium text-slate-400 mt-2">Shared topics</p>
+                            <div className="flex flex-wrap gap-1 mt-1">{cm.shared_topics.slice(0, 8).map((t, k) => <Pill key={k}>{t}</Pill>)}</div></>
+                          )}
+                        </>
+                      ) : <p className="text-[11px] text-slate-500 mt-1">No comparable page observed within analyzed pages.</p>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 };

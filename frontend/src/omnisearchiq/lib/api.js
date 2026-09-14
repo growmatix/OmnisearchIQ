@@ -90,6 +90,7 @@ export const api = {
   crawlCompetitorResearch: (id, maxPages = 100) => client.post(`/v2/competitor-research/${id}/crawl?max_pages=${maxPages}`).then((r) => r.data),
   competitorResearchStatus: (id) => client.get(`/v2/competitor-research/${id}/status`).then((r) => r.data),
   analyzeCompetitorResearch: (id) => client.post(`/v2/competitor-research/${id}/analyze`).then((r) => r.data),
+  exportCompetitorResearchPdf: (id) => client.get(`/v2/competitor-research/${id}/export.pdf`, { responseType: "blob" }).then((r) => r.data),
   deleteCompetitorResearch: (id) => client.delete(`/v2/competitor-research/${id}`).then((r) => r.data),
 };
 
