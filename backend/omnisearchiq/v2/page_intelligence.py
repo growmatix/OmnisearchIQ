@@ -227,8 +227,8 @@ _DIM_CATEGORY = {"content": "Content", "semantic": "Semantic SEO", "entity": "En
                  "internal_authority": "Internal Linking"}
 
 
-def _status(coverage, n_pages):
-    if coverage >= 0.6 and n_pages >= 5:
+def _status(coverage, n_pages, representative=True):
+    if coverage >= 0.6 and n_pages >= 5 and representative:
         return "ESTABLISHED"
     if coverage >= 0.3 and n_pages >= 3:
         return "PROVISIONAL"
@@ -239,6 +239,9 @@ async def aggregate(audit_id):
     """Aggregate persisted per-page judgments into website-level category coverage + recalculated scores."""
     db = get_db()
     docs = await db[COL].find({"audit_id": audit_id, "status": "analyzed"}).to_list(1000)
+    eligible = len(_eligible(await db[COL_PAGES].find({"audit_id": audit_id}).to_list(2000)))
+    # site-wide representativeness: cap at PROVISIONAL until most eligible pages are deeply analyzed
+    representative = eligible > 0 and (len(docs) / eligible) >= 0.5
     dim_scores, dim_cov, dim_pages = {}, {}, {}
     for d in PAGE_DIMS:
         vals, covs = [], []
@@ -263,13 +266,14 @@ async def aggregate(audit_id):
         if d in dim_cov:
             categories[cat] = {"category": cat, "score": dim_scores.get(d),
                                "analysis_coverage": dim_cov[d], "pages_with_data": dim_pages.get(d, 0),
-                               "score_status": _status(dim_cov[d], dim_pages.get(d, 0)),
+                               "score_status": _status(dim_cov[d], dim_pages.get(d, 0), representative),
                                "confidence": "High" if dim_cov[d] >= 0.6 else "Medium" if dim_cov[d] >= 0.3 else "Low"}
     if blend:
         c = round(sum(blend_cov) / len(blend_cov), 3)
         categories["AI Readiness"] = {"category": "AI Readiness", "score": round(sum(blend) / len(blend)),
                                       "analysis_coverage": c, "pages_with_data": len(docs),
-                                      "score_status": _status(c, len(docs)),
+                                      "score_status": _status(c, len(docs), representative),
                                       "confidence": "High" if c >= 0.6 else "Medium" if c >= 0.3 else "Low"}
-    return {"pages_analyzed": len(docs), "dim_coverage": dim_cov, "dim_scores": dim_scores,
+    return {"pages_analyzed": len(docs), "eligible_pages": eligible, "representative": representative,
+            "dim_coverage": dim_cov, "dim_scores": dim_scores,
             "recalculated_categories": categories, "analysis_version": ANALYSIS_VERSION, "generated_at": _now()}

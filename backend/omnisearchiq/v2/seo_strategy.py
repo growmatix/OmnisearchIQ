@@ -189,7 +189,9 @@ def page_inventory(sources):
 # --------------------------------------------------------------------------- AI schemas
 _BAND = {"type": "string", "enum": ["High", "Medium", "Low"]}
 _RATING = {"type": "string", "enum": ["EXCELLENT", "STRONG", "ADEQUATE", "WEAK", "POOR",
-                                      "NOT_APPLICABLE", "INSUFFICIENT_EVIDENCE"]}
+                                      "NOT_APPLICABLE", "INSUFFICIENT_EVIDENCE",
+                                      "PLANNED", "RECOMMENDED", "REQUIRED_BEFORE_LAUNCH",
+                                      "REQUIRED_AFTER_LAUNCH", "NOT_YET_VERIFIABLE"]}
 _STATUS = {"type": "string", "enum": ["PASSED", "NEEDS_ATTENTION", "HIGH_PRIORITY", "PLANNED",
                                       "RECOMMENDED", "NOT_APPLICABLE", "INSUFFICIENT_EVIDENCE",
                                       "EXTERNAL_DATA_REQUIRED", "NOT_YET_VERIFIABLE"]}
@@ -584,6 +586,8 @@ def _context_hash(payload):
 
 # --------------------------------------------------------------------------- generate
 async def generate(strategy_doc, force=False):
+    if strategy_doc.get("mode") in ("new_website", "new_product"):
+        return await _generate_planning(strategy_doc, force=force)
     db = get_db()
     audit_id = strategy_doc.get("audit_id")
     website_id = strategy_doc.get("website_id")
@@ -611,6 +615,8 @@ async def generate(strategy_doc, force=False):
             merged.append(c)
         signals["category_scores_full"] = merged
         signals["page_intelligence"] = {"pages_analyzed": agg["pages_analyzed"],
+                                        "eligible_pages": agg.get("eligible_pages"),
+                                        "representative": agg.get("representative"),
                                         "dim_coverage": agg["dim_coverage"]}
 
     chash = _context_hash({"sig": signals, "ctx": ctx})
@@ -658,6 +664,86 @@ async def generate(strategy_doc, force=False):
                                    "competitor_research": (sources.get("competitor_research") or {}).get("version"),
                                    "seo_version": SEO_VERSION, "prompt_version": _ai.PROMPT_VERSION}
 
+    await db[COL].update_one({"id": strategy_doc["id"]},
+        {"$set": {"strategy": strategy, "context_hash": chash, "generated_at": _now(),
+                  "seo_version": SEO_VERSION, "status": "generated",
+                  "_ai_meta": {"diagnosis": meta_a, "execution": meta_b}, "updated_at": _now()}})
+    return strategy, False, 2
+
+
+# --------------------------------------------------------------------------- planning modes (Phase 2)
+_SYS_PLAN = (
+    "You are OmniSearchIQ Search Intelligence creating a PRE-LAUNCH / LAUNCH SEO strategy from business context only "
+    "(the website or offering may not exist yet). AEO = Answer Engine Optimization. GEO = Generative Engine "
+    "Optimization (AI answer-engine readiness via entity clarity, fact structure, first-party evidence, definitions, "
+    "extractable answers) and NEVER geographic/local SEO. There is NO crawl and NO audit: do NOT invent audit scores, "
+    "rankings, traffic, search volume, difficulty, backlinks or AI citations. Use PLANNING states for dimensions: "
+    "PLANNED, RECOMMENDED, REQUIRED_BEFORE_LAUNCH, REQUIRED_AFTER_LAUNCH, NOT_YET_VERIFIABLE, NOT_APPLICABLE. "
+    "Everything must be specific to the supplied business/offering (never generic). Safeguards: never recommend FAQ "
+    "accordions or FAQPage/LocalBusiness schema by default; recommend structured data only where the page/entity "
+    "genuinely fits and never to earn rankings/rich-results/AI citations; no arbitrary word counts or rigid meta "
+    "lengths; no unsupported outcome promises (use 'designed to strengthen', 'creates a stronger foundation'). "
+    "Never use em dashes. Return ONLY the JSON."
+)
+
+
+async def _generate_planning(strategy_doc, force=False):
+    db = get_db()
+    ctx = strategy_doc.get("business_context") or {}
+    mode = strategy_doc["mode"]
+    # optional connected website intelligence (new_product only) - read-only, no rerun
+    connected = None
+    if strategy_doc.get("website_id") and strategy_doc.get("audit_id"):
+        src = await resolve_sources(strategy_doc["audit_id"], strategy_doc["website_id"])
+        si = (src.get("site_intelligence") or {})
+        connected = {"domain": strategy_doc.get("website_domain"),
+                     "clusters": [c.get("label") for c in (si.get("clusters") or [])][:12],
+                     "topic_gaps": (si.get("topic_gaps") or [])[:8],
+                     "categories": [{"category": c.get("category"), "score": c.get("score")}
+                                    for c in (src.get("scores") or {}).get("categories", [])]}
+    chash = _context_hash({"ctx": ctx, "mode": mode, "connected": connected})
+    if not force and strategy_doc.get("context_hash") == chash and strategy_doc.get("strategy"):
+        return strategy_doc["strategy"], True, 0
+
+    kind = ("a NEW / UPCOMING WEBSITE (pre-launch)" if mode == "new_website"
+            else "a NEW PRODUCT / SERVICE launch")
+    base = (f"STRATEGY TYPE: {kind}.\nBUSINESS CONTEXT (may be partial):\n{ctx}\n\n"
+            + (f"CONNECTED ANALYZED WEBSITE (reuse; do NOT recrawl):\n{connected}\n\n" if connected else
+               "No existing website is connected; produce a standalone launch strategy.\n\n"))
+    integ = ("Recommend how to integrate the new offering into the existing site architecture (primary destination "
+             "page, supporting pages, topic cluster, internal linking into existing clusters). " if connected else
+             "Produce a standalone launch plan (primary destination, supporting pages, topic cluster). ")
+
+    user_a = base + ("Produce the DIAGNOSIS/PLANNING layer: executive_summary (6 fields framed for launch: current "
+                     "position=readiness, biggest constraint, biggest opportunity, strategic focus, first priority, "
+                     "90-day outcome), a PLANNING rating+reasoning for EACH of the 12 dimensions (use PLANNED/"
+                     "RECOMMENDED/REQUIRED_BEFORE_LAUNCH states, NOT audit scores), 3-6 strategic pillars, the "
+                     "off_page LAUNCH readiness + business-fit opportunities, and 0-5 deprioritize items.")
+    res_a = await _ai.chat_json(_SYS_PLAN, user_a, SCHEMA_A, schema_name="seo_strategy_plan_diag", max_tokens=13000)
+    meta_a = res_a.pop("_meta", {})
+
+    user_b = base + integ + ("Produce the EXECUTION layer: 10-16 connected launch initiatives (technical foundation, "
+             "architecture, URL/navigation, robots/sitemap/canonical/schema planning, on-page framework, content "
+             "clusters, commercial + supporting pages, internal linking, AEO, GEO, entity, trust foundation, off-page "
+             "launch) with dependencies, timing (days_1_30/31_60/61_90), acceptance_criteria and verification_method; "
+             "3-7 advanced opportunities; and a master checklist of 18-28 checks across Technical, On-Page, Content, "
+             "Off-Page, AEO, GEO using PLANNED/RECOMMENDED statuses (this is pre-launch, so use PLANNED not PASSED). "
+             "Everything specific to the offering; one initiative per underlying need.")
+    res_b = await _ai.chat_json(_SYS_PLAN, user_b, SCHEMA_B, schema_name="seo_strategy_plan_exec", max_tokens=22000)
+    meta_b = res_b.pop("_meta", {})
+
+    signals = {"category_scores_full": []}
+    strategy = _finalize(res_a, res_b, signals)
+    strategy["scope"] = strategy_doc.get("scope")
+    strategy["mode"] = mode
+    strategy["planning_mode"] = True
+    strategy["overall"] = {"planning_readiness": True, "search_presence_score": None,
+                           "score_status": "PLANNING", "status_label": "Planning Readiness",
+                           "score_label": "Pre-Launch Plan", "analysis_coverage": None, "confidence": None}
+    strategy["category_scores"] = []
+    strategy["source_availability"] = {"business_context": {"state": "Included"},
+                                       "connected_website": {"state": "Included" if connected else "Not connected"}}
+    strategy["source_versions"] = {"seo_version": SEO_VERSION, "prompt_version": _ai.PROMPT_VERSION}
     await db[COL].update_one({"id": strategy_doc["id"]},
         {"$set": {"strategy": strategy, "context_hash": chash, "generated_at": _now(),
                   "seo_version": SEO_VERSION, "status": "generated",

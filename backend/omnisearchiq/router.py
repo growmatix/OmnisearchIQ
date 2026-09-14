@@ -1594,16 +1594,26 @@ async def seo_strategy_sources(website_id: str = None, url: str = None, user=Dep
 @router.post("/v2/seo-strategies")
 async def seo_create_strategy(body: SeoStrategyCreate, user=Depends(get_current_user)):
     db = get_db()
-    if body.mode != "existing":
+    if body.mode not in ("existing", "new_website", "new_product"):
         raise HTTPException(status_code=400, detail="This strategy mode is not available yet.")
-    w, st = await _cs_resolve_website(db, user, body.website_id, body.website_url)
-    if not w:
-        raise HTTPException(status_code=404, detail="WEBSITE_NOT_FOUND")
-    if not st["has_intelligence"]:
-        raise HTTPException(status_code=409, detail="WEBSITE_ANALYSIS_REQUIRED")
+    website_id = website_domain = audit_id = None
+    if body.mode == "existing":
+        w, st = await _cs_resolve_website(db, user, body.website_id, body.website_url)
+        if not w:
+            raise HTTPException(status_code=404, detail="WEBSITE_NOT_FOUND")
+        if not st["has_intelligence"]:
+            raise HTTPException(status_code=409, detail="WEBSITE_ANALYSIS_REQUIRED")
+        website_id, website_domain, audit_id = w["id"], st["domain"], st["audit_id"]
+    elif body.mode == "new_product" and (body.website_id or body.website_url):
+        # optional connect to an already-analyzed website (reuse persisted intelligence, no rerun)
+        w, st = await _cs_resolve_website(db, user, body.website_id, body.website_url)
+        if w and st.get("has_intelligence"):
+            website_id, website_domain, audit_id = w["id"], st["domain"], st["audit_id"]
+    scope = {"existing": "Existing Website", "new_website": "New / Upcoming Website",
+             "new_product": "New Product / Service"}[body.mode]
     doc = {"id": new_id(), "owner_id": user["id"], "name": (body.name or "").strip() or "SEO Strategy",
-           "mode": "existing", "scope": body.scope, "website_id": w["id"], "website_domain": st["domain"],
-           "audit_id": st["audit_id"], "business_context": body.business_context,
+           "mode": body.mode, "scope": scope, "website_id": website_id,
+           "website_domain": website_domain, "audit_id": audit_id, "business_context": body.business_context,
            "status": "draft", "strategy": None, "context_hash": None,
            "seo_version": _v2seo.SEO_VERSION, "created_at": now_iso(), "updated_at": now_iso()}
     await db[_v2seo.COL].insert_one(doc)

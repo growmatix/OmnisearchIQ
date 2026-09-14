@@ -106,8 +106,8 @@ const StrategyList = ({ onNew, onOpen }) => {
 /* ----------------------------------------------------------------- setup */
 const MODES = [
   { id: "existing", label: "Existing Website", icon: Globe, desc: "Diagnose, prioritize and sequence improvements for a live site", active: true },
-  { id: "new", label: "New / Upcoming Website", icon: Building2, desc: "Pre-launch plan and architecture", active: false },
-  { id: "product", label: "New Product or Service", icon: FilePlus, desc: "Launch a new offering", active: false },
+  { id: "new_website", label: "New / Upcoming Website", icon: Building2, desc: "Pre-launch plan and architecture", active: true },
+  { id: "new_product", label: "New Product or Service", icon: FilePlus, desc: "Launch a new offering", active: true },
   { id: "page", label: "Single Page", icon: PenLine, desc: "Optimize one page", active: false },
 ];
 
@@ -160,6 +160,33 @@ const Setup = ({ onCancel, onReady }) => {
       setErr(d === "WEBSITE_ANALYSIS_REQUIRED" ? "This website needs a Website Audit first." : "Something went wrong. Please try again.");
       setPhase("form");
     }
+  };
+
+  const [planCtx, setPlanCtx] = useState({});
+  const pset = (k, v) => setPlanCtx((p) => ({ ...p, [k]: v }));
+
+  const createPlanning = async () => {
+    setErr("");
+    if (!name.trim() && !planCtx.brand_name && !planCtx.offering_name) { setErr("Please enter a name."); return; }
+    setPhase("generating"); setStage(0);
+    const stageTimer = setInterval(() => setStage((s) => Math.min(s + 1, STAGES.length - 1)), 12000);
+    try {
+      const bc = { strategy_name: name, ...planCtx };
+      const created = await api.createSeoStrategy({
+        name: name.trim() || planCtx.brand_name || planCtx.offering_name || "SEO Strategy",
+        mode, business_context: bc,
+        website_id: mode === "new_product" && websiteId ? websiteId : undefined });
+      await api.generateSeoStrategyV2(created.id);
+      let status = "GENERATING";
+      while (status === "GENERATING" || status === "draft") {
+        await new Promise((r) => setTimeout(r, 5000));
+        const st = await api.seoStrategyStatus(created.id);
+        status = st.status;
+        if (status === "FAILED") { clearInterval(stageTimer); setErr("We could not build the strategy. Please try again."); setPhase("form"); return; }
+      }
+      clearInterval(stageTimer);
+      onReady(created.id);
+    } catch { clearInterval(stageTimer); setErr("Something went wrong. Please try again."); setPhase("form"); }
   };
 
   if (phase === "generating") return (
@@ -247,6 +274,45 @@ const Setup = ({ onCancel, onReady }) => {
             </>
           )}
           {err && !sources?.has_intelligence && <p className="text-rose-400 text-sm">{err}</p>}
+        </div>
+      )}
+
+      {(mode === "new_website" || mode === "new_product") && (
+        <div className="space-y-5" data-testid="planning-form">
+          {mode === "new_product" && (
+            <Card title="Connect an analyzed website (optional)" testid="plan-connect">
+              <p className="osq-muted text-xs mb-2">Connect an already-analyzed site to integrate the new offering into its existing architecture. Leave empty for a standalone launch plan.</p>
+              <select value={websiteId} onChange={(e) => setWebsiteId(e.target.value)} className="w-full bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" data-testid="plan-website-select">
+                <option value="">No connected website (standalone)</option>
+                {websites.filter((w) => w.has_intelligence).map((w) => <option key={w.website_id} value={w.website_id}>{w.domain}</option>)}
+              </select>
+            </Card>
+          )}
+          <Card title={mode === "new_website" ? "Business context" : "Offering details"} testid="plan-context">
+            <div className="grid sm:grid-cols-2 gap-3">
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Strategy name" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" data-testid="plan-name" />
+              <input onChange={(e) => pset(mode === "new_website" ? "brand_name" : "offering_name", e.target.value)} placeholder={mode === "new_website" ? "Website / brand name" : "Product / service name"} className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" data-testid="plan-primary-name" />
+              <textarea onChange={(e) => pset("description", e.target.value)} placeholder={mode === "new_website" ? "Business description" : "Description"} className="sm:col-span-2 bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" rows={2} data-testid="plan-desc" />
+              {mode === "new_website" && <input onChange={(e) => pset("business_type", e.target.value)} placeholder="Business type" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />}
+              <input onChange={(e) => pset("products_services", e.target.value)} placeholder={mode === "new_website" ? "Products / services" : "Features / benefits"} className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+              <input onChange={(e) => pset("target_audience", e.target.value)} placeholder="Target audience" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" data-testid="plan-audience" />
+              <input onChange={(e) => pset("target_geography", e.target.value)} placeholder="Target geography" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+              <input onChange={(e) => pset("locations", e.target.value)} placeholder="Locations (comma separated)" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+              <select onChange={(e) => pset("primary_goal", e.target.value)} className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" data-testid="plan-goal">
+                <option value="">Primary {mode === "new_website" ? "business" : "conversion"} goal...</option>
+                {["Generate Leads", "Increase Sales", "Increase Qualified Organic Traffic", "Improve Brand Visibility", "Expand Into New Markets", "Launch New Product / Service", "Build Topical Authority", "Improve Search + AI Discoverability", "Other"].map((g) => <option key={g} value={g}>{g}</option>)}
+              </select>
+              <input onChange={(e) => pset("primary_cta", e.target.value)} placeholder="Primary CTA" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+              <input onChange={(e) => pset("differentiators", e.target.value)} placeholder="Differentiators / USPs" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+              <input onChange={(e) => pset("seed_keywords", e.target.value)} placeholder="Seed keywords" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" data-testid="plan-keywords" />
+              <input onChange={(e) => pset("commercial_keywords", e.target.value)} placeholder="Commercial keywords" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+              <input onChange={(e) => pset("question_keywords", e.target.value)} placeholder="Question keywords" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+              <input onChange={(e) => pset("priority_topics", e.target.value)} placeholder="Priority / supporting topics" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+              <textarea onChange={(e) => pset("additional_context", e.target.value)} placeholder="Additional context (optional)" className="sm:col-span-2 bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" rows={2} />
+            </div>
+          </Card>
+          {err && <p className="text-rose-400 text-sm">{err}</p>}
+          <button onClick={createPlanning} className="btn-primary" data-testid="create-plan-btn"><Target className="h-4 w-4" /> Create {mode === "new_website" ? "Pre-Launch" : "Launch"} Strategy</button>
         </div>
       )}
     </div>
@@ -381,10 +447,32 @@ const Overview = ({ s, avail, goTo }) => {
       </Card>
 
       <div className="osq-card rounded-2xl p-6 flex flex-col md:flex-row items-center gap-8" data-testid="search-presence">
-        <ScoreDonut value={ov.search_presence_score} status={ov.score_status} />
+        {ov.planning_readiness ? (
+          <div className="shrink-0 h-32 w-32 rounded-full border-4 border-[#34E3A6]/40 flex flex-col items-center justify-center text-center">
+            <MapIcon className="h-7 w-7 text-[#34E3A6]" />
+            <p className="text-[11px] osq-muted mt-1 px-2">Planning Readiness</p>
+          </div>
+        ) : <ScoreDonut value={ov.search_presence_score} status={ov.score_status} />}
         <div className="flex-1 w-full">
+          {ov.planning_readiness ? (
+            <>
+              <p className="font-display font-bold mb-1">Planning Readiness — <span className="text-[#34E3A6]">{ov.score_label}</span></p>
+              <p className="osq-muted text-xs mb-2">This is a pre-launch plan built from your business context. Category readiness is shown as planned actions, not audit scores.</p>
+            </>
+          ) : (
+          <>
           <p className="font-display font-bold mb-1">Search Presence — <span style={{ color: band(ov.search_presence_score || 0).color }}>{ov.score_label}</span></p>
-          <p className="osq-muted text-xs mb-3">Analysis coverage {Math.round((ov.analysis_coverage || 0) * 100)}% · Confidence {ov.confidence}. Coverage and confidence are separate from the score.</p>
+          <p className="osq-muted text-xs mb-2">Analysis coverage {Math.round((ov.analysis_coverage || 0) * 100)}% · Confidence {ov.confidence}. Coverage and confidence are separate from the score.</p>
+          </>
+          )}
+          {s.page_intel_summary?.pages_analyzed > 0 && (
+            <div className="text-[11px] osq-muted mb-3 rounded-lg border border-white/8 bg-white/[0.02] px-3 py-2" data-testid="deep-analysis-note">
+              <b className="text-slate-300">Deep analysis:</b> {s.page_intel_summary.pages_analyzed} priority pages analyzed
+              {s.page_intel_summary.eligible_pages ? ` (${s.page_intel_summary.pages_analyzed} of ${s.page_intel_summary.eligible_pages} eligible pages deeply analyzed).` : "."}
+              {s.page_intel_summary.dim_coverage?.aeo != null && ` AEO signal coverage ${Math.round(s.page_intel_summary.dim_coverage.aeo * 100)}% and GEO ${Math.round((s.page_intel_summary.dim_coverage.geo || 0) * 100)}% across analyzed priority pages.`}
+              {!s.page_intel_summary.representative && " Category scores from deep analysis are shown as Provisional until more of the site is analyzed."}
+            </div>
+          )}
           <div className="grid grid-cols-2 md:grid-cols-3 gap-2" data-testid="score-cards">
             {(s.dimensions || []).map((d) => (
               <button key={d.dimension} onClick={() => goTo(d.tab, d.dimension)} className="text-left rounded-xl border border-white/8 bg-white/[0.02] p-3 hover:border-[#34E3A6]/40 transition" data-testid={`score-card-${d.dimension.replace(/[^a-z]/gi, "-").toLowerCase()}`}>
