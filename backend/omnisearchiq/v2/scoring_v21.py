@@ -408,9 +408,12 @@ async def get_canonical_for_website(db, website_id, owner_id=None):
 
 
 def strip_internal(record):
-    """Customer-facing: drop provider/AI/debug internals from a score record."""
+    """Customer-facing: drop provider/AI/debug internals from a score record.
+
+    Keeps strategic, customer-friendly signals (supporting_signals, primary_penalties,
+    why_this_score) so the UI can render Advanced Opportunities / What's Holding You Back.
+    """
     if not record:
         return record
-    drop = {"checkpoint_contributions", "supporting_signals", "non_scoring_findings",
-            "_id", "owner_id"}
+    drop = {"checkpoint_contributions", "non_scoring_findings", "_id", "owner_id"}
     return {k: v for k, v in record.items() if k not in drop}

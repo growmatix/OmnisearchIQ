@@ -62,12 +62,16 @@ const Dashboard = () => {
             const byCat = {};
             (cs.categories || []).forEach((c) => { byCat[c.category] = c.score; });
             const card = (name) => ({ score: byCat[name] ?? null });
+            const working = [];
+            [...(cs.categories || [])].sort((a, b) => (b.score || 0) - (a.score || 0)).forEach((c) => {
+              (c.strengths || []).forEach((s) => { if (working.length < 4 && !working.includes(s)) working.push(s); });
+            });
             setScores({
               search_presence_score: cs.search_presence_score,
               analysis_coverage: Math.round((cs.check_coverage || 0) * 100),
               confidence: cs.analysis_confidence,
               eligible_pages: cs.meaningful_pages ?? cs.total_pages,
-              scoring_version: cs.scoring_version,
+              scoring_version: cs.scoring_version, working,
               category_scorecards: {
                 on_page: card("On-Page SEO"), technical: card("Technical SEO"),
                 content: card("Content"), aeo: card("AEO"), geo: card("GEO"),
@@ -203,6 +207,27 @@ const Dashboard = () => {
           ) : (
             <p className="osq-muted text-sm mt-3">Your highest-impact actions, drawn from real grouped findings, will be listed here once analysis is available.</p>
           )}
+        </div>
+      </div>
+
+      {/* What's Working + Search Presence trend */}
+      <div className="grid lg:grid-cols-2 gap-6 mb-8">
+        <div className="osq-card rounded-2xl p-6" data-testid="dash-whats-working">
+          <h2 className="text-lg font-display font-bold flex items-center gap-2"><Sparkles className="h-5 w-5 text-[#34E3A6]" /> What's Working</h2>
+          {scores && (scores.working || []).length ? (
+            <div className="mt-4 space-y-2">
+              {scores.working.map((w, i) => (
+                <div key={i} className="flex items-start gap-2 text-sm"><ShieldQuestion className="h-4 w-4 text-[#34E3A6] shrink-0 mt-0.5" /><span>{w}</span></div>
+              ))}
+            </div>
+          ) : (
+            <p className="osq-muted text-sm mt-3">Your website's strengths will appear here once analysis is available.</p>
+          )}
+        </div>
+        <div className="osq-card rounded-2xl p-6" data-testid="dash-trend">
+          <h2 className="text-lg font-display font-bold flex items-center gap-2"><TrendingUp className="h-5 w-5 text-[#22D3EE]" /> Search Presence Trend</h2>
+          <p className="osq-muted text-sm mt-3">Your Search Presence trend will appear after another comparable audit.</p>
+          <button onClick={() => navigate("/app/progress")} className="mt-4 text-xs osq-muted hover:text-[#34E3A6] inline-flex items-center gap-1">View Progress <ArrowRight className="h-3 w-3" /></button>
         </div>
       </div>
 
