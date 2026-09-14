@@ -82,6 +82,8 @@ export const api = {
   v2SiteIntel: (auditId) => client.get(`/v2/audits/${auditId}/site-intelligence`).then((r) => r.data),
   v2PageScores: (auditId) => client.get(`/v2/audits/${auditId}/page-scores`).then((r) => r.data),
   v2WebsiteScore: (websiteId) => client.get(`/v2/websites/${websiteId}/score`).then((r) => r.data),
+  startV2Crawl: (websiteId, auditType) => client.post(`/v2/websites/${websiteId}/crawl`, null, { params: auditType ? { audit_type: auditType } : {} }).then((r) => r.data),
+  websiteAuditStatus: (websiteId) => client.get(`/v2/websites/${websiteId}/audit-status`).then((r) => r.data),
   // V2 Content Strategy (Step 2A)
   listContentStrategies: () => client.get("/v2/content-strategies").then((r) => r.data),
   createContentStrategy: (data) => client.post("/v2/content-strategies", data).then((r) => r.data),

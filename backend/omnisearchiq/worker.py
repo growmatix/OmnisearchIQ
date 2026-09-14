@@ -8,6 +8,7 @@ Jobs live in `osq_jobs`. Phases: queued -> preparing -> discovering -> crawling
 -> processing -> completed | failed.
 """
 import asyncio
+import logging
 import os
 from datetime import datetime, timezone
 
@@ -52,6 +53,36 @@ async def _notify_audit_done(db, job):
         pass
 
 
+async def _finalize_v2_audit(db, job, run_ai=True):
+    """Completion pipeline: contextual analysis (bounded, best-effort) -> checkpoints ->
+    category intelligence -> canonical 2.1 score -> snapshot -> mirror. 0 recrawl.
+
+    Contextual failure is non-fatal (audit still completes with lower confidence).
+    """
+    audit_id = job["audit_id"]
+    job_id = job["id"]
+    if run_ai:
+        await _set_job(db, job_id, status="analyzing", phase="Understanding Content & Search Context", progress=68)
+        try:
+            from .v2 import ai as _v2ai
+            pages = await db.osq_v2_pages.find(
+                {"audit_id": audit_id}, {"page_identity.normalized_url": 1}).sort(
+                "architecture.depth", 1).to_list(8)
+            urls = [p["page_identity"]["normalized_url"] for p in pages]
+            if urls:
+                await _v2ai.run_batch(db, audit_id, urls=urls, force=False)
+        except Exception as e:  # noqa: BLE001 — partial intelligence failure is non-fatal
+            logging.getLogger("omnisearchiq.worker").warning("v2 finalize contextual step skipped: %s", e)
+    await _set_job(db, job_id, status="scoring", phase="Calculating Search Presence", progress=92)
+    from .v2 import scoring_v21 as _sc
+    await _sc.run_scoring(audit_id)  # checkpoints + category intelligence + snapshot + site.scores mirror
+    await db.osq_audits.update_one(
+        {"id": audit_id},
+        {"$set": {"status": "COMPLETED", "scoring_version": _sc.SCORING_VERSION,
+                  "analysis_status": "complete", "finished_at": _now()}})
+
+
+
 async def _process_job(db, job):
     job_id = job["id"]
     pct = {"n": 0}
@@ -70,12 +101,15 @@ async def _process_job(db, job):
         try:
             await _set_job(db, job_id, started_at=_now())
             await run_v2_audit(job, v2_phase, v2_progress)
-            await _set_job(db, job_id, status="completed", phase="READY_FOR_AI",
+            await _finalize_v2_audit(db, job, run_ai=True)
+            await _set_job(db, job_id, status="completed", phase="Finalizing Audit",
                            progress=100, finished_at=_now(), error=None)
             await _notify_audit_done(db, job)
         except Exception as e:
             await _set_job(db, job_id, status="failed", phase="failed", error=str(e)[:500], finished_at=_now())
-            await db.osq_audits.update_one({"id": job["audit_id"]}, {"$set": {"status": "FAILED", "finished_at": _now()}})
+            await db.osq_audits.update_one({"id": job["audit_id"]},
+                                           {"$set": {"status": "FAILED", "finished_at": _now(),
+                                                     "safe_failure_message": "We couldn't complete this audit. Your previous results are unchanged."}})
         return
 
     async def on_phase(phase):

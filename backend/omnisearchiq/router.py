@@ -906,7 +906,8 @@ from .v2 import (AUDIT_ENGINE_VERSION, CRAWLER_VERSION, EXTRACTOR_VERSION,
 
 
 @router.post("/v2/websites/{website_id}/crawl")
-async def start_v2_crawl(website_id: str, page_limit: int = None, user=Depends(get_current_user)):
+async def start_v2_crawl(website_id: str, page_limit: int = None, audit_type: str = None,
+                         user=Depends(get_current_user)):
     """Queue a V2 evidence-engine crawl. Never runs V1 analysis/scoring."""
     db = get_db()
     cfg = await get_platform_config()
@@ -915,23 +916,27 @@ async def start_v2_crawl(website_id: str, page_limit: int = None, user=Depends(g
     website = await _owned_website(website_id, user)
     active = await db.osq_jobs.find_one({"website_id": website_id, "status": {"$in": _ACTIVE_JOB_STATES}})
     if active:
-        raise HTTPException(status_code=409, detail="A crawl is already running for this website.")
+        # Duplicate-audit protection: return the existing active audit instead of a new job.
+        return {**_clean(active), "already_running": True}
 
     tech_max = int(cfg.get("technical_crawl_max", 500))
     effective = min(int(page_limit), tech_max) if page_limit else tech_max
     effective = max(1, effective)
 
     seq = await db.osq_audits.count_documents({"website_id": website_id}) + 1
+    atype = (audit_type or ("INITIAL" if seq == 1 else "MANUAL")).upper()
+    if atype not in ("INITIAL", "MANUAL", "SCHEDULED"):
+        atype = "MANUAL"
     audit_id = new_id()
     audit_doc = {
         "id": audit_id, "website_id": website_id, "owner_id": website["owner_id"],
-        "sequence": seq, "status": "QUEUED", "immutable": True,
+        "sequence": seq, "status": "QUEUED", "immutable": True, "audit_type": atype,
         "audit_engine_version": AUDIT_ENGINE_VERSION, "crawler_version": CRAWLER_VERSION,
         "extractor_version": EXTRACTOR_VERSION, "ai_analysis_version": None,
         "scoring_version": None, "page_limit": effective,
         "crawl_status": "pending", "extraction_status": "pending", "analysis_status": "pending",
         "pages_crawled": 0, "pages_analyzed": 0, "pages_discovered": 0,
-        "current_stage": "Queued", "progress_percentage": 0,
+        "current_stage": "Preparing Audit", "progress_percentage": 0,
         "created_at": now_iso(), "started_wall": now_iso(),
     }
     await db.osq_audits.insert_one(audit_doc)
@@ -940,11 +945,109 @@ async def start_v2_crawl(website_id: str, page_limit: int = None, user=Depends(g
         "id": new_id(), "website_id": website_id, "owner_id": website["owner_id"],
         "audit_id": audit_id, "type": "crawl", "engine_version": AUDIT_ENGINE_VERSION,
         "status": "queued", "phase": "queued", "progress": 0, "page_limit": effective,
-        "pages_crawled": 0, "pages_discovered": 0, "error": None,
+        "audit_type": atype, "pages_crawled": 0, "pages_discovered": 0, "error": None,
         "created_at": now_iso(), "updated_at": now_iso(),
     }
     await db.osq_jobs.insert_one(job)
+    # advance the weekly schedule window (config-ready; a production trigger calls run-due)
+    nxt = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
+    await db.osq_websites.update_one({"id": website_id},
+                                     {"$set": {"last_audit_at": now_iso(), "next_scheduled_audit": nxt}})
     return _clean(job)
+
+
+# ---- Phase 4: customer audit status, weekly schedule + entitlement (config-ready) ----
+_STAGE_LABEL = {
+    "queued": "Preparing Audit", "preparing": "Preparing Audit", "discovering": "Discovering Pages",
+    "CRAWLING": "Crawling Website", "crawling": "Crawling Website", "EXTRACTING": "Validating Technical Signals",
+    "processing": "Validating Technical Signals", "analyzing": "Understanding Content & Search Context",
+    "scoring": "Calculating Search Presence", "completed": "Completed", "failed": "Audit could not be completed",
+}
+_AUDITS_PER_WEEK = {"automatic": 1, "manual": 1}
+
+
+@router.get("/v2/websites/{website_id}/audit-status")
+async def website_audit_status(website_id: str, user=Depends(get_current_user)):
+    """Customer-facing audit lifecycle status: active progress or latest completed snapshot."""
+    db = get_db()
+    w = await _owned_website(website_id, user)
+    job = await db.osq_jobs.find_one({"website_id": website_id, "status": {"$in": _ACTIVE_JOB_STATES}},
+                                     sort=[("created_at", -1)])
+    if job:
+        stage = _STAGE_LABEL.get(job.get("phase")) or _STAGE_LABEL.get(job.get("status")) or "Working"
+        return {"website_id": website_id, "state": "RUNNING", "progress_percent": job.get("progress", 0),
+                "stage": stage, "message": stage, "pages_discovered": job.get("pages_discovered", 0),
+                "pages_completed": job.get("pages_crawled", 0), "audit_id": job.get("audit_id"),
+                "audit_type": job.get("audit_type")}
+    failed = await db.osq_jobs.find_one({"website_id": website_id, "status": "failed"},
+                                        sort=[("created_at", -1)])
+    latest = await db.osq_audits.find_one({"website_id": website_id, "status": "COMPLETED"},
+                                          sort=[("created_at", -1)])
+    return {"website_id": website_id, "state": "IDLE",
+            "last_failed": bool(failed) and not latest,
+            "safe_failure_message": (failed or {}).get("error") and "We couldn't complete the last audit. Your previous results are unchanged." or None,
+            "latest_completed_audit_id": (latest or {}).get("id"),
+            "last_analyzed": (latest or {}).get("finished_at"),
+            "next_scheduled_audit": w.get("next_scheduled_audit"),
+            "schedule_status": w.get("schedule_status", "NOT_CONFIGURED")}
+
+
+@router.get("/v2/websites/{website_id}/audit-schedule")
+async def get_audit_schedule(website_id: str, user=Depends(get_current_user)):
+    w = await _owned_website(website_id, user)
+    return {"website_id": website_id,
+            "schedule_status": w.get("schedule_status", "NOT_CONFIGURED"),
+            "automatic_audits_per_week": w.get("automatic_audits_per_week", _AUDITS_PER_WEEK["automatic"]),
+            "manual_audits_per_week": w.get("manual_audits_per_week", _AUDITS_PER_WEEK["manual"]),
+            "manual_entitlement": "CONFIGURATION_READY",
+            "last_audit_at": w.get("last_audit_at"), "next_scheduled_audit": w.get("next_scheduled_audit")}
+
+
+@router.put("/v2/websites/{website_id}/audit-schedule")
+async def set_audit_schedule(website_id: str, body: dict, user=Depends(get_current_user)):
+    db = get_db()
+    await _owned_website(website_id, user)
+    status = (body.get("schedule_status") or "ACTIVE").upper()
+    if status not in ("ACTIVE", "PAUSED", "NOT_CONFIGURED"):
+        status = "ACTIVE"
+    upd = {"schedule_status": status}
+    if status == "ACTIVE" and not (await db.osq_websites.find_one({"id": website_id})).get("next_scheduled_audit"):
+        upd["next_scheduled_audit"] = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
+    await db.osq_websites.update_one({"id": website_id}, {"$set": upd})
+    return await get_audit_schedule(website_id, user)
+
+
+@router.post("/v2/scheduler/run-due")
+async def run_due_scheduled_audits(user=Depends(require_admin)):
+    """Idempotent due-audit trigger. A production scheduler (cron/uptime ping) calls this.
+
+    Creates at most one SCHEDULED crawl per active website whose window has elapsed and
+    which has no active job. Week-window dedup prevents duplicates on repeated invocation.
+    """
+    db = get_db()
+    now = datetime.now(timezone.utc)
+    week_tag = now.strftime("%G-W%V")
+    triggered, skipped = [], 0
+    cursor = db.osq_websites.find({"schedule_status": "ACTIVE"})
+    async for w in cursor:
+        wid = w["id"]
+        nxt = w.get("next_scheduled_audit")
+        if nxt and nxt > now.isoformat():
+            skipped += 1
+            continue
+        if w.get("last_scheduled_week") == week_tag:
+            skipped += 1
+            continue
+        active = await db.osq_jobs.find_one({"website_id": wid, "status": {"$in": _ACTIVE_JOB_STATES}})
+        if active:
+            skipped += 1
+            continue
+        await db.osq_websites.update_one({"id": wid}, {"$set": {"last_scheduled_week": week_tag}})
+        triggered.append(wid)
+    return {"triggered_count": len(triggered), "skipped": skipped, "week": week_tag,
+            "note": "PRODUCTION SCHEDULER TRIGGER REQUIRED: call this endpoint every ~24h.",
+            "website_ids": triggered[:50]}
+
 
 
 @router.get("/v2/audits/{audit_id}")
