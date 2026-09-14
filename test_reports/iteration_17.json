@@ -1,0 +1,30 @@
+{
+  "summary": "OMNISEARCHIQ LAUNCH QA (frontend-only, no generation triggered). Logged in as non-admin onestep_1789382374@example.com and walked every launch-blocker checkpoint: auth+session persistence, sidebar/header, protected/admin/evidence route guards, notifications, Dashboard, Website Audit tabs, SEO Strategy list + reopen (Proclin One-Step 2, Proclin Training Page, CRA Certification Cost Guide), Progress, Reports, bad deep-open (?open=doesnotexist), broken CTAs, logout+redirect, and mobile 390px across 7 routes. Terminology scan (PageKnowledge, gpt-oss, Together AI, MiniMax, Evidence Inspector) returned ZERO forbidden hits on any tested screen (Dashboard, Audit + all tabs, SEO list, SEO reopened strategies, Progress, Reports). Reopening persisted strategies did NOT show any generating/progress banner (no regeneration). Bad deep-open did NOT crash. Sidebar hides Evidence Inspector and Admin. Logout returns to /login and /app/reports post-logout redirects to /login. Mobile 390px: NO horizontal overflow on /, /app, /app/audit, /app/seo-strategy, /app/progress, /app/reports, /app/account; notification bell reachable and panel opens on mobile.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "SEO Strategy list still displays two rows with status GENERATING ('TEST OneStep Auto' and 'Proclin One-Step') long after creation. If the underlying job is not actually in progress this is a stale state that a customer will see on launch. If clicked, verify it doesn't loop on 'Generating…' or expose worker/model text. Confirmed no terminology leak from list view, but the status pill should probably resolve to Failed/Retry or Ready.", "affected_selectors": ["strategy-status-badge"]}
+    ],
+    "design_issues": [
+      {"screen": "URL guards /app/admin and /app/evidence-inspector", "issues": ["Direct navigation renders the public Growmatix marketing landing page inside the authenticated app context instead of a clean 404 / redirect to /app. No admin or evidence functionality is exposed (safe from a security standpoint) but the fall-through UX is confusing and off-brand for a customer who mistypes. /app/evidence falls through to the OmniSearchIQ shell with no content. Recommend an explicit 404 or redirect to /app."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Resolve stale GENERATING state on SEO strategy rows ('TEST OneStep Auto', 'Proclin One-Step') OR ensure clicking such a row shows a friendly 'still processing / retry' screen with no provider/model text.",
+    "Add an explicit not-found / redirect for /app/admin, /app/evidence, /app/evidence-inspector (currently they fall through to the marketing landing or an empty shell)."
+  ],
+  "critical_code_review_comments": [
+    "Route fall-through: unknown /app/* paths render the marketing homepage instead of a 404 – catch-all in the app router should be tightened.",
+    "SEO strategy list surfaces long-running GENERATING states without a timeout/failure UX – customer risk of confusion on launch day."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested (per instructions)", "frontend": "100% on launch-blocker checklist; 2 minor UX observations, 0 blockers"},
+  "test_credentials": "onestep_1789382374@example.com / TestPass123",
+  "seed_data_creation": "None. No strategy/audit/competitor generation triggered. No writes performed.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Launch QA passed on all critical items: session persistence, logout redirect, sidebar (no Admin/Evidence for non-admin), header (bell+account), notifications open+contain Website/SEO items, reopen of persisted strategies (Proclin One-Step 2, Proclin Training Page, CRA Certification Cost Guide) is instant with no regeneration and no forbidden terminology, Website Audit tabs walked with no terminology leak, Progress/Reports clean, bad deep-open does not crash, mobile 390 no horizontal overflow across 7 core routes. Only non-blocker observations are: stale GENERATING SEO rows and the /app/admin, /app/evidence, /app/evidence-inspector fall-through UX.",
+  "rca of the issue": "N/A – no launch blockers found."
+}

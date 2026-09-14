@@ -98,11 +98,12 @@ function App() {
                 <Route path="progress" element={<ProgressView />} />
                 <Route path="reports" element={<ReportsView />} />
                 <Route path="account" element={<AccountView />} />
-                <Route path="evidence" element={<EvidenceInspector />} />
+                <Route path="evidence" element={<ProtectedRoute adminOnly><EvidenceInspector /></ProtectedRoute>} />
                 {/* aliases — keep old routes working, mapped into new IA */}
                 <Route path="intelligence" element={<Navigate to="/app/audit" replace />} />
                 <Route path="strategy" element={<Navigate to="/app/seo-strategy" replace />} />
                 <Route path="content" element={<Navigate to="/app/content-strategy" replace />} />
+                <Route path="*" element={<Navigate to="/app" replace />} />
               </Route>
 
               {/* Admin (scoped theme root) */}
