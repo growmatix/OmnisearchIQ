@@ -27,6 +27,12 @@ EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY', '')
 app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
+
+@api_router.get("/health")
+async def health_check():
+    """Lightweight liveness probe for production hosts (Railway/Render)."""
+    return {"status": "ok", "service": "growmatix-api"}
+
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
@@ -313,10 +319,14 @@ async def _osq_startup():
     except Exception:
         pass
 
+_cors_env = os.environ.get("CORS_ORIGINS", "*").strip()
+# Browsers reject "*" together with credentials; production MUST set explicit origins
+# e.g. CORS_ORIGINS="https://growmatix.in,https://www.growmatix.in"
+_cors_origins = ["*"] if _cors_env == "*" else [o.strip() for o in _cors_env.split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=["*"],
+    allow_origins=_cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
