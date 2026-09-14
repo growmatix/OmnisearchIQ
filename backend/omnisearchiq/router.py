@@ -1749,6 +1749,69 @@ async def seo_one_step(body: SeoOneStepCreate, user=Depends(get_current_user)):
             "website_domain": domain, "message": "Analyzing your website and building your SEO strategy."}
 
 
+# ---- Step 5: Single Page SEO Strategy ----
+from .v2 import single_page as _v2sp
+
+
+class SinglePageCreate(_CSBase):
+    name: str = ""
+    single_page_mode: str = "existing"          # existing | planned
+    url: _Opt[str] = None
+    business_context: _Dict[str, _Any] = {}
+
+
+async def _run_single_page(sid):
+    db = get_db()
+
+    async def _bg():
+        try:
+            fresh = await db[_v2seo.COL].find_one({"id": sid})
+            await _v2sp.generate(fresh, force=True)
+        except Exception as e:  # noqa: BLE001
+            logging.getLogger("osq.v2.seo").error("single-page strategy failed: %s", e)
+            await db[_v2seo.COL].update_one({"id": sid},
+                {"$set": {"status": "FAILED", "error": str(e)[:300], "updated_at": now_iso()}})
+
+    asyncio.create_task(_bg())
+
+
+@router.post("/v2/seo-strategies/single-page")
+async def seo_single_page(body: SinglePageCreate, user=Depends(get_current_user)):
+    db = get_db()
+    cfg = await get_platform_config()
+    if cfg.get("maintenance_mode"):
+        raise HTTPException(status_code=503, detail="OmniSearchIQ is in maintenance mode. Please try again shortly.")
+    mode = body.single_page_mode if body.single_page_mode in ("existing", "planned") else "existing"
+    page_url = (body.url or "").strip()
+    website_domain = None
+    if mode == "existing":
+        if not page_url:
+            raise HTTPException(status_code=400, detail="Please enter the page URL.")
+        try:
+            norm = page_url if page_url.startswith("http") else "https://" + page_url
+            from . import netsafe as _ns
+            _ns.assert_url_safe(norm)
+        except HTTPException:
+            raise
+        except Exception:  # noqa: BLE001
+            raise HTTPException(status_code=400, detail="This page URL could not be reached safely. Please check it and try again.")
+        website_domain = _cs_domain(page_url)
+    default_name = (website_domain and f"{website_domain} page strategy") or \
+        (body.business_context or {}).get("page_name") or "Single Page Strategy"
+    doc = {"id": new_id(), "owner_id": user["id"], "name": (body.name or "").strip() or default_name,
+           "mode": "single_page", "single_page_mode": mode, "creation_source": "single_page",
+           "scope": "Single Page", "page_url": page_url or None, "website_domain": website_domain,
+           "website_id": None, "audit_id": None, "business_context": body.business_context,
+           "status": "GENERATING", "strategy": None, "context_hash": None,
+           "seo_version": _v2sp.SP_VERSION, "progress_percent": 3,
+           "progress_message": "Preparing page strategy",
+           "created_at": now_iso(), "updated_at": now_iso()}
+    await db[_v2seo.COL].insert_one(doc)
+    await _run_single_page(doc["id"])
+    return {"id": doc["id"], "status": "GENERATING", "creation_source": "single_page",
+            "single_page_mode": mode, "message": "Building your single page strategy."}
+
+
 async def _run_seo_generation(sid, force):
     db = get_db()
     await db[_v2seo.COL].update_one({"id": sid}, {"$set": {"status": "GENERATING", "error": None,

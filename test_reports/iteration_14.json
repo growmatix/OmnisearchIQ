@@ -1,0 +1,20 @@
+{
+  "summary": "Frontend-only testing of OMNISEARCHIQ Step 5 Single-Page SEO/AEO/GEO strategy. Verified existing-page result (Proclin Training Page), planned-page result (CRA Certification Cost Guide), New-Strategy Single-Page scope activation with sub-mode switch, PDF export, and cache-based reopen. All requested checks passed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested (per request)", "frontend": "100%"},
+  "test_credentials": "onestep_1789382374@example.com / TestPass123 (works)",
+  "seed_data_creation": "None. Used pre-generated strategies as directed.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Step 5 Single Page verified. Existing page (Proclin Training Page): Overview shows Page Search Readiness donut with score 62, page type/purpose/topic/intent/journey/business goal/conversion goal, Top Priorities, Quick Wins, Strengths, Needs Attention, Advanced Opportunities, Execution Plan (NOW/NEXT/POST PUBLISH tags). All 8 tabs (sp-tab-overview/on_page/content/aeo/geo/technical/internal_links/checklist) render. NO 90-Day roadmap tab, NO Off-Page tab. Checklist has 8 sp-checklist-item entries. Planned page (CRA Certification Cost Guide): Overview shows 'Page Planning Readiness' (no numeric /100), 'Pre-Publish Plan' status, checklist has 5 items all with PLANNED tag, Execution Plan phases render as 'PRE PUBLISH' (UI formats underscores as spaces - matches backend PRE_PUBLISH). New-strategy modal: mode-page card is active (not 'Coming soon'), sub-mode switch (sp-mode-existing/sp-mode-planned) works. Existing form: sp-url-input + sp-create-btn present. Planned form: sp-planned-name + full brief form present. Export: PDF downloaded successfully (~18KB). Reopen from list triggered ZERO /single-page API calls (cache hit), all content rendered instantly at score 62. No provider terms (Together/MiniMax/gpt-oss/openai/GPT-/token/LLM) found in any view.",
+  "rca of the issue": "N/A - no issues found."
+}

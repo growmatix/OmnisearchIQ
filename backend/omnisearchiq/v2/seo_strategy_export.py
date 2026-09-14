@@ -33,6 +33,10 @@ def _t(s):
     return _scrub("" if s is None else str(s))
 
 
+def _te(s):
+    return _t(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def _styles():
     ss = getSampleStyleSheet()
     return {
@@ -121,6 +125,8 @@ def _category_section(S, strat, catg, dim_name):
 
 
 def build_pdf(doc):
+    if doc.get("mode") == "single_page":
+        return _sp_pdf(doc)
     strat = doc.get("strategy") or {}
     S = _styles()
     buf = io.BytesIO()
@@ -289,6 +295,8 @@ def build_pdf(doc):
 
 # ------------------------------------------------------------------ CSV
 def build_csv(doc):
+    if doc.get("mode") == "single_page":
+        return _sp_csv(doc)
     strat = doc.get("strategy") or {}
     out = io.StringIO()
     w = csv.writer(out)
@@ -322,6 +330,8 @@ def build_csv(doc):
 def build_xlsx(doc):
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill, Alignment
+    if doc.get("mode") == "single_page":
+        return _sp_xlsx(doc)
     strat = doc.get("strategy") or {}
     wb = Workbook()
     hdr_fill = PatternFill("solid", fgColor="0E9E74")
@@ -425,4 +435,249 @@ def build_xlsx(doc):
         sheet("Affected Pages", ["URL", "Page Type", "Title"],
               [[p.get("url"), p.get("page_type"), p.get("title")] for p in inv[:300]], [50, 18, 50])
 
+    out = io.BytesIO(); wb.save(out); return out.getvalue()
+
+
+# ================================================================== Single Page exports
+_SP_TABS = [("Technical", "technical"), ("On-Page", "on_page"), ("Content", "content"),
+            ("AEO", "aeo"), ("GEO", "geo"), ("Internal Linking", "internal_links")]
+
+
+def _sp_pdf(doc):
+    strat = doc.get("strategy") or {}
+    S = _styles()
+    buf = io.BytesIO()
+
+    def _footer(canvas, d):
+        canvas.saveState(); canvas.setFont("Helvetica", 7); canvas.setFillColor(MUTE)
+        canvas.drawString(15 * mm, 10 * mm, "OmniSearchIQ Search Intelligence")
+        canvas.drawRightString(A4[0] - 15 * mm, 10 * mm, f"Page {d.page}"); canvas.restoreState()
+
+    pdf = SimpleDocTemplate(buf, pagesize=A4, topMargin=16 * mm, bottomMargin=16 * mm,
+                            leftMargin=15 * mm, rightMargin=15 * mm, title=_te(doc.get("name")))
+    ov = strat.get("overall", {})
+    ps = strat.get("page_summary", {})
+    planned = ov.get("planning_readiness")
+    el = [Spacer(1, 60), Paragraph("OmniSearchIQ", S["h2"]), Paragraph("Single Page Strategy", S["h1"]),
+          Paragraph(_te(doc.get("name")), S["body"]),
+          HRFlowable(width="100%", color=LINE, spaceBefore=8, spaceAfter=8),
+          Paragraph(f"Page: {_te(doc.get('page_url') or ps.get('page_type'))}", S["body"]),
+          Paragraph(f"Page type: {_te(ps.get('page_type'))}   Purpose: {_te(ps.get('page_purpose'))}", S["small"]),
+          Paragraph(f"Primary topic: {_te(ps.get('primary_topic'))}   Intent: {_te(ps.get('primary_intent'))}", S["small"]),
+          Paragraph(("Page Planning Readiness: " + _te(ov.get("score_label"))) if planned else
+                    f"Page Search Readiness: {ov.get('page_score')} ({_te(ov.get('score_label'))}) - {_te(ov.get('score_status'))}", S["body"])]
+    el.append(PageBreak())
+
+    if ps.get("summary"):
+        el += [Paragraph("Page Strategy Summary", S["h2"]), Paragraph(_te(ps.get("summary")), S["body"])]
+    for lbl, k in (("Business goal", "business_goal"), ("Conversion goal", "conversion_goal"),
+                   ("Journey stage", "journey_stage")):
+        if ps.get(k):
+            el.append(Paragraph(f"<b>{lbl}:</b> {_te(ps.get(k))}", S["small"]))
+
+    def _bullets(title, items):
+        out = []
+        if items:
+            out.append(Paragraph(title, S["h3"]))
+            for x in items[:12]:
+                out.append(Paragraph("- " + _te(x if isinstance(x, str) else x.get("title") or ""), S["body"]))
+        return out
+
+    el.append(Paragraph("Top Priorities", S["h2"]))
+    for tp in strat.get("top_priorities", [])[:10]:
+        el.append(Paragraph(f"<b>[{_te(tp.get('priority'))}]</b> {_te(tp.get('title'))} - {_te(tp.get('why'))}", S["body"]))
+    el += _bullets("Quick Wins", strat.get("quick_wins", []))
+    el += _bullets("Strengths", strat.get("strengths", []))
+    el += _bullets("Needs Attention", strat.get("needs_attention", []))
+
+    # dimensions table
+    dims = strat.get("dimensions", [])
+    if dims:
+        el.append(Paragraph("Page Category Health", S["h2"]))
+        data = [[Paragraph(h, S["cellh"]) for h in ["Dimension", "Rating", "Score", "Why"]]]
+        for d in dims:
+            data.append([Paragraph(_te(d.get("dimension")), S["cell"]), Paragraph(_te(d.get("rating")), S["cell"]),
+                         Paragraph(str(d.get("score") if d.get("score") is not None else "-"), S["cell"]),
+                         Paragraph(_te(d.get("why"))[:260], S["cell"])])
+        t = Table(data, colWidths=[95, 70, 40, 195], repeatRows=1)
+        t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), ACCENT), ("GRID", (0, 0), (-1, -1), 0.4, LINE),
+                               ("VALIGN", (0, 0), (-1, -1), "TOP"), ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, SOFT]),
+                               ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]))
+        el.append(t)
+
+    # On-Page
+    op = strat.get("on_page", {})
+    if op:
+        el.append(Paragraph("On-Page Strategy", S["h2"]))
+        for lbl, k in (("Suggested URL", "suggested_url"), ("Suggested title", "suggested_meta_title"),
+                       ("Title strategy", "title_strategy"), ("Suggested meta description", "suggested_meta_description"),
+                       ("Meta description strategy", "meta_description_strategy"), ("Suggested H1", "suggested_h1"),
+                       ("H1 strategy", "h1_strategy"), ("Intent alignment", "intent_alignment"),
+                       ("Audience clarity", "audience_clarity"), ("CTA alignment", "cta_alignment"),
+                       ("Differentiation", "differentiation"), ("Conversion alignment", "conversion_alignment")):
+            if op.get(k):
+                el.append(Paragraph(f"<b>{lbl}:</b> {_te(op.get(k))}", S["body"]))
+        if op.get("heading_architecture"):
+            el.append(Paragraph("<b>Heading architecture:</b> " + _te("; ".join(op["heading_architecture"])), S["small"]))
+
+    # Content
+    cont = strat.get("content", {})
+    if cont:
+        el.append(Paragraph("Content Strategy", S["h2"]))
+        for lbl, k in (("Content objective", "content_objective"), ("Audience need", "audience_need"),
+                       ("Differentiation", "differentiation"), ("CTA guidance", "cta_guidance")):
+            if cont.get(k):
+                el.append(Paragraph(f"<b>{lbl}:</b> {_te(cont.get(k))}", S["body"]))
+        for lbl, k in (("Supporting topics", "supporting_topics"), ("Semantic concepts", "semantic_concepts"),
+                       ("Questions to answer", "questions_to_answer"), ("Entities to cover", "entities_to_cover"),
+                       ("Trust requirements", "trust_requirements"), ("First-party opportunities", "first_party_opportunities")):
+            if cont.get(k):
+                el.append(Paragraph(f"<b>{lbl}:</b> " + _te("; ".join(cont[k])), S["small"]))
+        for sec in cont.get("recommended_sections", [])[:14]:
+            el.append(Paragraph(f"[{_te(sec.get('action'))}] <b>{_te(sec.get('section'))}</b> - {_te(sec.get('purpose'))}", S["body"]))
+
+    # AEO
+    if strat.get("aeo"):
+        el.append(Paragraph("AEO Strategy", S["h2"]))
+        for a in strat["aeo"][:16]:
+            el.append(Paragraph(f"<b>Q: {_te(a.get('question'))}</b> [{_te(a.get('priority'))}]", S["body"]))
+            el.append(Paragraph(f"State: {_te(a.get('current_state'))}. Approach: {_te(a.get('recommended_answer_approach'))}. "
+                                f"Placement: {_te(a.get('suggested_placement'))}. Format: {_te(a.get('recommended_format'))}.", S["small"]))
+    # GEO
+    if strat.get("geo"):
+        el.append(Paragraph("GEO Strategy", S["h2"]))
+        for g in strat["geo"][:16]:
+            el.append(Paragraph(f"<b>{_te(g.get('signal'))}</b> [{_te(g.get('priority'))}] - {_te(g.get('current_state'))}", S["body"]))
+            el.append(Paragraph(f"Improve: {_te(g.get('recommended_improvement'))}. Stronger: {_te(g.get('stronger_implementation'))}.", S["small"]))
+    # Technical
+    if strat.get("technical"):
+        el.append(Paragraph("Technical", S["h2"]))
+        for tch in strat["technical"][:16]:
+            el.append(Paragraph(f"<b>{_te(tch.get('signal'))}</b> [{_te(tch.get('priority'))}] - {_te(tch.get('state'))}. {_te(tch.get('requirement'))}", S["body"]))
+    # Internal links
+    il = strat.get("internal_links", {})
+    if il.get("links_in") or il.get("links_out"):
+        el.append(Paragraph("Internal Link Strategy", S["h2"]))
+        if il.get("note"):
+            el.append(Paragraph(_te(il["note"]), S["small"]))
+        for l in il.get("links_in", [])[:10]:
+            el.append(Paragraph(f"IN from <b>{_te(l.get('source'))}</b> ({_te(l.get('relationship'))}) - {_te(l.get('why_natural'))}", S["body"]))
+        for l in il.get("links_out", [])[:10]:
+            el.append(Paragraph(f"OUT to <b>{_te(l.get('target'))}</b> ({_te(l.get('relationship'))}) - {_te(l.get('why_natural'))}", S["body"]))
+    # Structured data
+    if strat.get("structured_data"):
+        el.append(Paragraph("Structured Data", S["h2"]))
+        for sd in strat["structured_data"][:10]:
+            el.append(Paragraph(f"<b>{_te(sd.get('recommended_type'))}</b> - {_te(sd.get('why_applicable'))}. Requires: {_te(sd.get('required_content'))}", S["body"]))
+    # Advanced
+    if strat.get("advanced_opportunities"):
+        el.append(Paragraph("Advanced Opportunities (Things Standard Audits Often Miss)", S["h2"]))
+        for ao in strat["advanced_opportunities"]:
+            el.append(Paragraph(f"<b>{_te(ao.get('title'))}</b> [{_te(ao.get('priority'))}]", S["body"]))
+            el.append(Paragraph(f"{_te(ao.get('observation'))} Why missed: {_te(ao.get('why_easy_to_miss'))} "
+                                f"Consequence: {_te(ao.get('strategic_consequence'))} Action: {_te(ao.get('recommended_action'))}", S["small"]))
+    # Execution plan
+    if strat.get("execution_plan"):
+        el.append(Paragraph("Execution Plan", S["h2"]))
+        for e in strat["execution_plan"]:
+            el.append(Paragraph(f"<b>[{_te(e.get('phase'))}]</b> {_te(e.get('task'))} [{_te(e.get('priority'))}] "
+                                f"({_te(e.get('owner_type'))}, effort {_te(e.get('effort'))})", S["body"]))
+            if e.get("acceptance_criteria"):
+                el.append(Paragraph("Acceptance: " + _te(e.get("acceptance_criteria")), S["small"]))
+    # Checklist
+    if strat.get("checklist"):
+        el.append(Paragraph("Page Checklist", S["h2"]))
+        data = [[Paragraph(h, S["cellh"]) for h in ["Checkpoint", "Group", "Status", "Priority", "Recommended Action"]]]
+        for c in strat["checklist"]:
+            data.append([Paragraph(_te(c.get("checkpoint")), S["cell"]), Paragraph(_te(c.get("group")), S["cell"]),
+                         Paragraph(_te(c.get("status")), S["cell"]), Paragraph(_te(c.get("priority")), S["cell"]),
+                         Paragraph(_te(c.get("recommended_action"))[:200], S["cell"])])
+        t = Table(data, colWidths=[120, 60, 70, 45, 165], repeatRows=1)
+        t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), ACCENT), ("GRID", (0, 0), (-1, -1), 0.4, LINE),
+                               ("VALIGN", (0, 0), (-1, -1), "TOP"), ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, SOFT])]))
+        el.append(t)
+
+    pdf.build(el, onFirstPage=_footer, onLaterPages=_footer)
+    return buf.getvalue()
+
+
+def _sp_csv(doc):
+    strat = doc.get("strategy") or {}
+    out = io.StringIO(); w = csv.writer(out)
+    w.writerow(["Type", "Group", "Item", "Status/Priority", "Detail", "Recommended Action", "Acceptance Criteria"])
+    for tp in strat.get("top_priorities", []):
+        w.writerow(["Priority", "", _t(tp.get("title")), _t(tp.get("priority")), _t(tp.get("why")), "", ""])
+    for a in strat.get("aeo", []):
+        w.writerow(["AEO", "", _t(a.get("question")), _t(a.get("priority")), _t(a.get("current_state")),
+                    _t(a.get("recommended_answer_approach")), _t(a.get("suggested_placement"))])
+    for g in strat.get("geo", []):
+        w.writerow(["GEO", "", _t(g.get("signal")), _t(g.get("priority")), _t(g.get("current_state")),
+                    _t(g.get("recommended_improvement")), _t(g.get("stronger_implementation"))])
+    for e in strat.get("execution_plan", []):
+        w.writerow(["Execution", _t(e.get("phase")), _t(e.get("task")), _t(e.get("priority")), _t(e.get("reason")),
+                    "", _t(e.get("acceptance_criteria"))])
+    for c in strat.get("checklist", []):
+        w.writerow(["Checklist", _t(c.get("group")), _t(c.get("checkpoint")),
+                    f"{_t(c.get('status'))}/{_t(c.get('priority'))}", _t(c.get("what_we_found")),
+                    _t(c.get("recommended_action")), _t(c.get("acceptance_criteria"))])
+    for ao in strat.get("advanced_opportunities", []):
+        w.writerow(["Advanced", "", _t(ao.get("title")), _t(ao.get("priority")), _t(ao.get("observation")),
+                    _t(ao.get("recommended_action")), ""])
+    return out.getvalue().encode("utf-8-sig")
+
+
+def _sp_xlsx(doc):
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment
+    strat = doc.get("strategy") or {}
+    wb = Workbook()
+    hdr_fill = PatternFill("solid", fgColor="0E9E74"); hdr_font = Font(color="FFFFFF", bold=True)
+    wrap = Alignment(wrap_text=True, vertical="top")
+
+    def sheet(title, headers, rows, widths=None, active=False):
+        ws = wb.active if active else wb.create_sheet(title[:31])
+        if active:
+            ws.title = title[:31]
+        ws.append(headers)
+        for j, _h in enumerate(headers, 1):
+            c = ws.cell(row=1, column=j); c.fill = hdr_fill; c.font = hdr_font
+            ws.column_dimensions[c.column_letter].width = (widths[j - 1] if widths and j - 1 < len(widths) else 24)
+        for r in rows:
+            ws.append([_t(x) if isinstance(x, str) else x for x in r])
+        for row in ws.iter_rows(min_row=2):
+            for cell in row:
+                cell.alignment = wrap
+        ws.freeze_panes = "A2"; ws.auto_filter.ref = ws.dimensions
+        return ws
+
+    ov = strat.get("overall", {}); ps = strat.get("page_summary", {})
+    sheet("Overview", ["Field", "Value"],
+          [["Page", doc.get("page_url") or ps.get("page_type")], ["Page type", ps.get("page_type")],
+           ["Purpose", ps.get("page_purpose")], ["Primary topic", ps.get("primary_topic")],
+           ["Primary intent", ps.get("primary_intent")], ["Journey stage", ps.get("journey_stage")],
+           ["Business goal", ps.get("business_goal")], ["Conversion goal", ps.get("conversion_goal")],
+           ["Readiness", (ov.get("score_label") if ov.get("planning_readiness") else
+                          f"{ov.get('page_score')} ({ov.get('score_label')})")],
+           ["Status", ov.get("score_status")], ["Summary", ps.get("summary")]], [24, 100], active=True)
+    sheet("Dimensions", ["Dimension", "Rating", "Score", "Applicability", "Why", "Recommended Action"],
+          [[d.get("dimension"), d.get("rating"), d.get("score"), d.get("applicability"), d.get("why"),
+            d.get("recommended_action")] for d in strat.get("dimensions", [])], [22, 16, 8, 16, 60, 50])
+    sheet("Page Checklist", ["Checkpoint", "Group", "Status", "Priority", "What We Found", "Recommended Action", "Acceptance Criteria"],
+          [[c.get("checkpoint"), c.get("group"), c.get("status"), c.get("priority"), c.get("what_we_found"),
+            c.get("recommended_action"), c.get("acceptance_criteria")] for c in strat.get("checklist", [])],
+          [40, 16, 18, 10, 44, 44, 40])
+    sheet("AEO", ["Question", "Intent", "Current State", "Recommended Approach", "Placement", "Format", "Priority"],
+          [[a.get("question"), a.get("intent"), a.get("current_state"), a.get("recommended_answer_approach"),
+            a.get("suggested_placement"), a.get("recommended_format"), a.get("priority")] for a in strat.get("aeo", [])],
+          [44, 18, 34, 44, 30, 20, 10])
+    sheet("GEO", ["Signal", "Current State", "Recommended Improvement", "Stronger Implementation", "Priority"],
+          [[g.get("signal"), g.get("current_state"), g.get("recommended_improvement"), g.get("stronger_implementation"),
+            g.get("priority")] for g in strat.get("geo", [])], [26, 34, 44, 44, 10])
+    sheet("Execution Plan", ["Phase", "Task", "Priority", "Reason", "Owner", "Effort", "Acceptance Criteria"],
+          [[e.get("phase"), e.get("task"), e.get("priority"), e.get("reason"), e.get("owner_type"), e.get("effort"),
+            e.get("acceptance_criteria")] for e in strat.get("execution_plan", [])], [16, 40, 10, 40, 14, 8, 40])
+    sheet("Advanced", ["Title", "Observation", "Why Easy To Miss", "Strategic Consequence", "Recommended Action", "Priority"],
+          [[ao.get("title"), ao.get("observation"), ao.get("why_easy_to_miss"), ao.get("strategic_consequence"),
+            ao.get("recommended_action"), ao.get("priority")] for ao in strat.get("advanced_opportunities", [])],
+          [32, 44, 36, 36, 44, 10])
     out = io.BytesIO(); wb.save(out); return out.getvalue()

@@ -37,7 +37,7 @@ Build **OmniSearchIQ**, a deterministic Search Intelligence SaaS, inside the Gro
 ## Backlog / Roadmap
 ### Launch Day status (2026-06)
 - Step 4 One-Step SEO Strategy: DONE (see CHANGELOG). POST /v2/seo-strategies/one-step, mode=existing/creation_source=one_step, bounded 25-page crawl -> scoring -> tiered page intel (best-effort) -> generate; PROVISIONAL scores; frontend one-step CTA + Provisional badge. Validated on proclinresearch.com.
-- Step 5 Single Page mode: P1, NOT STARTED (STAGE_SETS.single_page labels already pre-defined in SEOStrategyV2.jsx).
+- Step 5 Single Page mode: DONE (see CHANGELOG). POST /v2/seo-strategies/single-page, existing + planned sub-modes, 1 AI call, focused 8-tab SinglePageResult, adapted PDF/CSV/XLSX. Validated on proclinresearch.com/training-program + a planned page.
 - Step 6 Final Launch QA (auth, all 5 strategy modes, exports, mobile, provider-leak scan, ownership isolation, broken routes): P1.
 - Step 7 Production preparation: P1.
 

@@ -129,7 +129,7 @@ const MODES = [
   { id: "existing", label: "Existing Website", icon: Globe, desc: "Diagnose, prioritize and sequence improvements for a live site", active: true },
   { id: "new_website", label: "New / Upcoming Website", icon: Building2, desc: "Pre-launch plan and architecture", active: true },
   { id: "new_product", label: "New Product or Service", icon: FilePlus, desc: "Launch a new offering", active: true },
-  { id: "page", label: "Single Page", icon: PenLine, desc: "Optimize one page", active: false },
+  { id: "page", label: "Single Page", icon: PenLine, desc: "Optimize one page (existing or planned)", active: true },
 ];
 
 const Setup = ({ onCancel, onReady }) => {
@@ -202,6 +202,33 @@ const Setup = ({ onCancel, onReady }) => {
 
   const [planCtx, setPlanCtx] = useState({});
   const pset = (k, v) => setPlanCtx((p) => ({ ...p, [k]: v }));
+
+  // Single Page mode (existing live page OR planned page)
+  const [spMode, setSpMode] = useState("existing");
+  const [spUrl, setSpUrl] = useState("");
+  const [spCtx, setSpCtx] = useState({});
+  const sset = (k, v) => setSpCtx((p) => ({ ...p, [k]: v }));
+  const singlePage = async () => {
+    setErr("");
+    if (spMode === "existing" && !spUrl.trim()) { setErr("Please enter the page URL."); return; }
+    if (spMode === "planned" && !name.trim() && !spCtx.page_name) { setErr("Please give the page a name."); return; }
+    setGenMode("single_page");
+    setPhase("generating"); setProgress({ pct: 1, delayed: false });
+    try {
+      const bc = spMode === "planned" ? { page_name: name || spCtx.page_name, ...spCtx } : { ...spCtx };
+      const created = await api.seoStrategySinglePage({
+        name: (name || spCtx.page_name || "").trim() || undefined,
+        single_page_mode: spMode, url: spMode === "existing" ? spUrl.trim() : undefined,
+        business_context: bc });
+      const res = await pollUntilReady(created.id);
+      if (res === "FAILED") { setErr("We could not build the page strategy. Please try again."); setPhase("form"); setGenMode(null); return; }
+      onReady(created.id);
+    } catch (e) {
+      const d = e?.response?.data?.detail;
+      setErr(typeof d === "string" ? d : "Something went wrong. Please try again.");
+      setPhase("form"); setGenMode(null);
+    }
+  };
 
   // One-Step: build a full strategy directly from an unanalyzed URL (bounded crawl -> provisional strategy)
   const selectedWebsite = websites.find((w) => w.website_id === websiteId);
@@ -381,6 +408,61 @@ const Setup = ({ onCancel, onReady }) => {
           <button onClick={createPlanning} className="btn-primary" data-testid="create-plan-btn"><Target className="h-4 w-4" /> Create {mode === "new_website" ? "Pre-Launch" : "Launch"} Strategy</button>
         </div>
       )}
+
+      {mode === "page" && (
+        <div className="space-y-5" data-testid="single-page-form">
+          <Card title="What are you working on?" testid="sp-mode">
+            <div className="flex gap-2">
+              <button onClick={() => setSpMode("existing")} className={cx("text-xs px-3 py-1.5 rounded-lg border", spMode === "existing" ? "border-[#34E3A6] text-[#34E3A6]" : "border-white/10 osq-muted")} data-testid="sp-mode-existing">Existing Page</button>
+              <button onClick={() => setSpMode("planned")} className={cx("text-xs px-3 py-1.5 rounded-lg border", spMode === "planned" ? "border-[#34E3A6] text-[#34E3A6]" : "border-white/10 osq-muted")} data-testid="sp-mode-planned">New / Planned Page</button>
+            </div>
+          </Card>
+
+          {spMode === "existing" ? (
+            <Card title="Page details" testid="sp-existing">
+              <input value={spUrl} onChange={(e) => setSpUrl(e.target.value)} placeholder="Page URL (e.g. yourdomain.com/service)" className="w-full bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm mb-3" data-testid="sp-url-input" />
+              <div className="grid sm:grid-cols-2 gap-3">
+                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Strategy name (optional)" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" data-testid="sp-name" />
+                <input onChange={(e) => sset("primary_goal", e.target.value)} placeholder="Primary business goal (optional)" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+                <input onChange={(e) => sset("conversion_goal", e.target.value)} placeholder="Conversion goal (optional)" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+                <input onChange={(e) => sset("target_audience", e.target.value)} placeholder="Target audience (optional)" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+                <input onChange={(e) => sset("primary_keyword", e.target.value)} placeholder="Primary keyword / topic (optional)" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+                <textarea onChange={(e) => sset("additional_context", e.target.value)} placeholder="Additional context (optional)" className="sm:col-span-2 bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" rows={2} />
+              </div>
+            </Card>
+          ) : (
+            <Card title="Planned page brief" testid="sp-planned">
+              <div className="grid sm:grid-cols-2 gap-3">
+                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Page name" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" data-testid="sp-planned-name" />
+                <input onChange={(e) => sset("page_type", e.target.value)} placeholder="Page type (e.g. service, guide, product)" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+                <input onChange={(e) => sset("product_service_topic", e.target.value)} placeholder="Product / service / topic" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+                <input onChange={(e) => sset("page_purpose", e.target.value)} placeholder="Page purpose" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+                <input onChange={(e) => sset("target_audience", e.target.value)} placeholder="Target audience" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" data-testid="sp-planned-audience" />
+                <input onChange={(e) => sset("primary_topic", e.target.value)} placeholder="Primary topic" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+                <input onChange={(e) => sset("primary_keyword", e.target.value)} placeholder="Primary keyword / seed" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+                <input onChange={(e) => sset("secondary_keywords", e.target.value)} placeholder="Secondary keywords" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+                <input onChange={(e) => sset("question_keywords", e.target.value)} placeholder="Question keywords" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+                <select onChange={(e) => sset("search_intent", e.target.value)} className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm">
+                  <option value="">Search intent...</option>
+                  {["Informational", "Commercial", "Transactional", "Navigational", "Comparison"].map((g) => <option key={g} value={g}>{g}</option>)}
+                </select>
+                <select onChange={(e) => sset("journey_stage", e.target.value)} className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm">
+                  <option value="">Journey stage...</option>
+                  {["Awareness", "Consideration", "Decision", "Retention"].map((g) => <option key={g} value={g}>{g}</option>)}
+                </select>
+                <input onChange={(e) => sset("business_goal", e.target.value)} placeholder="Business goal" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+                <input onChange={(e) => sset("conversion_goal", e.target.value)} placeholder="Conversion goal" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+                <input onChange={(e) => sset("primary_cta", e.target.value)} placeholder="Primary CTA" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+                <input onChange={(e) => sset("important_entities", e.target.value)} placeholder="Important entities" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+                <input onChange={(e) => sset("related_urls", e.target.value)} placeholder="Related existing URLs (optional)" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" />
+                <textarea onChange={(e) => sset("additional_context", e.target.value)} placeholder="Additional context (optional)" className="sm:col-span-2 bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" rows={2} />
+              </div>
+            </Card>
+          )}
+          {err && <p className="text-rose-400 text-sm">{err}</p>}
+          <button onClick={singlePage} className="btn-primary" data-testid="sp-create-btn"><PenLine className="h-4 w-4" /> Create Page Strategy</button>
+        </div>
+      )}
     </div>
   );
 };
@@ -403,6 +485,7 @@ const Result = ({ id, onBack }) => {
   });
   if (isLoading) return <Loader2 className="h-6 w-6 animate-spin text-[#34E3A6]" />;
   const s = data?.strategy;
+  if (data?.mode === "single_page") return <SinglePageResult id={id} data={data} onBack={onBack} />;
   const goTo = (t, dim) => { setTab(t); setFocusDim(dim || null); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const doExport = async (fmt) => {
     setDl(fmt);
@@ -454,6 +537,236 @@ const Result = ({ id, onBack }) => {
           {tab === "off_page" && <OffPageTab s={s} />}
           {tab === "roadmap" && <RoadmapTab s={s} />}
           {tab === "checklist" && <ChecklistTab s={s} />}
+        </>
+      )}
+    </div>
+  );
+};
+
+const SP_TABS = [
+  { id: "overview", label: "Overview" }, { id: "on_page", label: "On-Page" },
+  { id: "content", label: "Content" }, { id: "aeo", label: "AEO" }, { id: "geo", label: "GEO" },
+  { id: "technical", label: "Technical" }, { id: "internal_links", label: "Internal Links" },
+  { id: "checklist", label: "Page Checklist" },
+];
+const SP_STATUS_CLS = { ...STATUS_CLS, REQUIRED_BEFORE_PUBLISH: "text-rose-300 bg-rose-500/12 border-rose-500/30",
+  READY: "text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30", NEEDS_DEFINITION: "text-amber-300 bg-amber-500/12 border-amber-500/30",
+  LIMITED_COVERAGE: "text-slate-400 bg-white/5 border-white/10" };
+
+const KV = ({ k, v }) => v ? <div className="mb-2"><p className="text-[11px] osq-muted uppercase tracking-wide">{k}</p><p className="text-sm mt-0.5">{v}</p></div> : null;
+const List = ({ title, items }) => (items && items.length) ? (
+  <div className="mb-3"><p className="text-xs font-semibold osq-muted uppercase tracking-wide mb-1">{title}</p>
+    <ul className="space-y-1">{items.map((x, i) => <li key={i} className="text-sm flex gap-2"><span className="text-[#34E3A6]">-</span><span>{x}</span></li>)}</ul></div>
+) : null;
+
+const SinglePageResult = ({ id, data, onBack }) => {
+  const [tab, setTab] = useState("overview");
+  const [dl, setDl] = useState("");
+  const s = data?.strategy;
+  const doExport = async (fmt) => {
+    setDl(fmt);
+    try {
+      const blob = await api.exportSeoStrategy(id, fmt);
+      const u = window.URL.createObjectURL(blob); const a = document.createElement("a");
+      a.href = u; a.download = `${(data?.name || "page-strategy").replace(/[^a-z0-9]/gi, "-")}.${fmt}`;
+      document.body.appendChild(a); a.click(); a.remove(); window.URL.revokeObjectURL(u);
+    } catch { /* ignore */ } finally { setDl(""); }
+  };
+  const ov = s?.overall || {};
+  const ps = s?.page_summary || {};
+  const planned = ov.planning_readiness;
+  return (
+    <div data-testid="single-page-result">
+      <button onClick={onBack} className="text-sm osq-muted hover:text-white flex items-center gap-1 mb-3"><ArrowLeft className="h-4 w-4" /> Back</button>
+      <div className="flex items-center gap-2 flex-wrap mb-4">
+        <h1 className="text-2xl font-display font-extrabold">{data?.name}</h1>
+        <Pill cls="text-sky-300 bg-sky-500/10 border-sky-500/30">Single Page</Pill>
+        {data?.page_url && <span className="text-xs osq-muted flex items-center gap-1"><Globe className="h-3 w-3" />{short(data.page_url)}</span>}
+        {s && <ExportMenu onExport={doExport} dl={dl} />}
+      </div>
+      {data?.status === "GENERATING" && !s ? (
+        <div className="osq-card rounded-2xl p-12 text-center" data-testid="sp-generating">
+          <Loader2 className="h-8 w-8 animate-spin text-[#34E3A6] mx-auto mb-4" />
+          <div className="max-w-md mx-auto">
+            <div className="flex items-center justify-between mb-2 gap-3">
+              <p className="font-semibold text-left">{labelFor("single_page", data?.progress_percent || 3)}</p>
+              <span className="text-[#34E3A6] font-bold tabular-nums" data-testid="sp-progress-pct">{Math.round(data?.progress_percent || 3)}%</span>
+            </div>
+            <div className="h-2.5 w-full rounded-full bg-white/10 overflow-hidden"><div className="h-full rounded-full bg-[#34E3A6] transition-all duration-500" style={{ width: `${data?.progress_percent || 3}%` }} data-testid="sp-progress-bar" /></div>
+          </div>
+        </div>
+      ) : !s ? <div className="osq-card rounded-2xl p-8 text-center osq-muted text-sm">{data?.status === "FAILED" ? "We could not build this page strategy." : "This strategy has not been generated yet."}</div> : (
+        <>
+          <div className="flex gap-1 overflow-x-auto border-b border-white/10 mb-5 -mx-1 px-1">
+            {SP_TABS.map((t) => (
+              <button key={t.id} onClick={() => { setTab(t.id); window.scrollTo({ top: 0, behavior: "smooth" }); }} className={cx("px-3 py-2 text-sm whitespace-nowrap border-b-2 -mb-px", tab === t.id ? "border-[#34E3A6] text-[#34E3A6]" : "border-transparent osq-muted hover:text-white")} data-testid={`sp-tab-${t.id}`}>{t.label}</button>
+            ))}
+          </div>
+
+          {tab === "overview" && (
+            <div className="space-y-4" data-testid="sp-overview">
+              <div className="osq-card rounded-2xl p-6 flex flex-col md:flex-row gap-6">
+                <div className="shrink-0 flex flex-col items-center justify-center">
+                  {planned ? (
+                    <div className="h-28 w-28 rounded-full border-4 border-[#34E3A6]/40 flex flex-col items-center justify-center text-center"><MapIcon className="h-6 w-6 text-[#34E3A6]" /><p className="text-[10px] osq-muted mt-1 px-2">Planning Readiness</p></div>
+                  ) : <ScoreDonut value={ov.page_score} status={ov.score_status} />}
+                  <p className="text-xs mt-2 font-semibold" style={{ color: band(ov.page_score || 0).color }}>{ov.score_label}</p>
+                  {!planned && ov.score_status && ov.score_status !== "ESTABLISHED" && <Pill cls="text-amber-300 bg-amber-500/12 border-amber-500/30 mt-1">{titleCase(ov.score_status)}</Pill>}
+                </div>
+                <div className="flex-1">
+                  <p className="font-display font-bold mb-1">{planned ? "Page Planning Readiness" : "Page Search Readiness"}</p>
+                  {ps.summary && <p className="text-sm mb-3">{ps.summary}</p>}
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6">
+                    <KV k="Page type" v={ps.page_type} /><KV k="Page purpose" v={ps.page_purpose} />
+                    <KV k="Primary topic" v={ps.primary_topic} /><KV k="Primary intent" v={ps.primary_intent} />
+                    <KV k="Journey stage" v={ps.journey_stage} /><KV k="Business goal" v={ps.business_goal} />
+                    <KV k="Conversion goal" v={ps.conversion_goal} />
+                  </div>
+                </div>
+              </div>
+              {(s.top_priorities || []).length > 0 && (
+                <Card title="Top Priorities" testid="sp-priorities">
+                  <div className="space-y-2">{s.top_priorities.map((tp, i) => (
+                    <div key={i} className="flex items-start gap-2"><Pill cls={PRIORITY_CLS[tp.priority] || PRIORITY_CLS.LOW}>{tp.priority}</Pill><div><p className="text-sm font-medium">{tp.title}</p><p className="osq-muted text-xs">{tp.why}</p></div></div>
+                  ))}</div>
+                </Card>
+              )}
+              <div className="grid md:grid-cols-2 gap-4">
+                <Card title="Quick Wins"><List title="" items={s.quick_wins} /></Card>
+                <Card title="Strengths"><List title="" items={s.strengths} /></Card>
+              </div>
+              <Card title="Needs Attention"><List title="" items={s.needs_attention} /></Card>
+              {(s.advanced_opportunities || []).length > 0 && (
+                <Card title="Advanced Opportunities" right={<span className="text-[11px] osq-muted">Things standard audits often miss</span>} testid="sp-advanced">
+                  <div className="space-y-3">{s.advanced_opportunities.map((ao, i) => (
+                    <div key={i} className="rounded-xl border border-white/8 bg-white/[0.02] p-3">
+                      <div className="flex items-center gap-2 mb-1"><Pill cls={PRIORITY_CLS[ao.priority] || PRIORITY_CLS.LOW}>{ao.priority}</Pill><p className="text-sm font-semibold">{ao.title}</p></div>
+                      <p className="text-sm osq-muted">{ao.observation}</p>
+                      <p className="text-xs mt-1"><b>Why missed:</b> {ao.why_easy_to_miss}</p>
+                      <p className="text-xs"><b>Consequence:</b> {ao.strategic_consequence}</p>
+                      <p className="text-xs mt-1 text-[#34E3A6]"><b>Action:</b> {ao.recommended_action}</p>
+                    </div>
+                  ))}</div>
+                </Card>
+              )}
+              {(s.execution_plan || []).length > 0 && (
+                <Card title="Execution Plan" testid="sp-execution">
+                  <div className="space-y-2">{s.execution_plan.map((e, i) => (
+                    <div key={i} className="flex items-start gap-2"><Pill cls="text-sky-300 bg-sky-500/10 border-sky-500/30">{titleCase(e.phase)}</Pill><div><p className="text-sm font-medium">{e.task} <span className="osq-muted text-xs">({e.owner_type}, {titleCase(e.effort)} effort)</span></p><p className="osq-muted text-xs">{e.reason}</p>{e.acceptance_criteria && <p className="text-[11px] mt-0.5"><b>Acceptance:</b> {e.acceptance_criteria}</p>}</div></div>
+                  ))}</div>
+                </Card>
+              )}
+            </div>
+          )}
+
+          {tab === "on_page" && (
+            <div className="space-y-4" data-testid="sp-onpage">
+              <Card title="Page Category Health">
+                <div className="grid sm:grid-cols-2 gap-2">{(s.dimensions || []).map((d, i) => (
+                  <div key={i} className="rounded-xl border border-white/8 bg-white/[0.02] p-3">
+                    <div className="flex items-center justify-between"><p className="text-sm font-medium">{d.dimension}</p><Pill cls={SP_STATUS_CLS[d.rating] || "text-slate-300 bg-white/5 border-white/10"}>{titleCase(d.rating)}{d.score != null ? ` · ${d.score}` : ""}</Pill></div>
+                    <p className="osq-muted text-xs mt-1">{d.why}</p>
+                    {d.recommended_action && <p className="text-xs mt-1 text-[#34E3A6]">{d.recommended_action}</p>}
+                  </div>
+                ))}</div>
+              </Card>
+              <Card title="On-Page Strategy" testid="sp-onpage-detail">
+                <KV k="Suggested URL" v={s.on_page?.suggested_url} />
+                <KV k="Suggested meta title" v={s.on_page?.suggested_meta_title} /><KV k="Title strategy" v={s.on_page?.title_strategy} />
+                <KV k="Suggested meta description" v={s.on_page?.suggested_meta_description} /><KV k="Meta description strategy" v={s.on_page?.meta_description_strategy} />
+                <KV k="Suggested H1" v={s.on_page?.suggested_h1} /><KV k="H1 strategy" v={s.on_page?.h1_strategy} />
+                <List title="Heading architecture" items={s.on_page?.heading_architecture} />
+                <KV k="Intent alignment" v={s.on_page?.intent_alignment} /><KV k="Audience clarity" v={s.on_page?.audience_clarity} />
+                <KV k="CTA alignment" v={s.on_page?.cta_alignment} /><KV k="Differentiation" v={s.on_page?.differentiation} />
+                <KV k="Conversion alignment" v={s.on_page?.conversion_alignment} />
+              </Card>
+            </div>
+          )}
+
+          {tab === "content" && (
+            <Card title="Content Strategy" testid="sp-content">
+              <KV k="Content objective" v={s.content?.content_objective} /><KV k="Audience need" v={s.content?.audience_need} />
+              <List title="Supporting topics" items={s.content?.supporting_topics} />
+              <List title="Semantic concepts" items={s.content?.semantic_concepts} />
+              {(s.content?.recommended_sections || []).length > 0 && (
+                <div className="mb-3"><p className="text-xs font-semibold osq-muted uppercase tracking-wide mb-1">Recommended sections</p>
+                  <div className="space-y-1">{s.content.recommended_sections.map((sec, i) => (
+                    <div key={i} className="flex items-start gap-2 text-sm"><Pill cls="text-[#34E3A6] bg-[#34E3A6]/10 border-[#34E3A6]/30">{sec.action}</Pill><span><b>{sec.section}</b> — {sec.purpose}</span></div>
+                  ))}</div></div>
+              )}
+              <List title="Questions to answer" items={s.content?.questions_to_answer} />
+              <List title="Entities to cover" items={s.content?.entities_to_cover} />
+              <List title="Trust requirements" items={s.content?.trust_requirements} />
+              <List title="First-party opportunities" items={s.content?.first_party_opportunities} />
+              <KV k="Differentiation" v={s.content?.differentiation} /><KV k="CTA guidance" v={s.content?.cta_guidance} />
+            </Card>
+          )}
+
+          {tab === "aeo" && (
+            <div className="space-y-3" data-testid="sp-aeo">
+              {(s.aeo || []).length === 0 ? <Card><p className="osq-muted text-sm">No AEO opportunities identified for this page.</p></Card> :
+                s.aeo.map((a, i) => (
+                  <Card key={i}>
+                    <div className="flex items-center gap-2 mb-1"><Pill cls={PRIORITY_CLS[a.priority] || PRIORITY_CLS.LOW}>{a.priority}</Pill><p className="text-sm font-semibold">{a.question}</p></div>
+                    <KV k="Current state" v={a.current_state} /><KV k="Recommended answer approach" v={a.recommended_answer_approach} />
+                    <KV k="Suggested placement" v={a.suggested_placement} /><KV k="Recommended format" v={a.recommended_format} />
+                    <KV k="Why it matters" v={a.why_it_matters} />
+                  </Card>
+                ))}
+            </div>
+          )}
+
+          {tab === "geo" && (
+            <div className="space-y-3" data-testid="sp-geo">
+              {(s.geo || []).length === 0 ? <Card><p className="osq-muted text-sm">No GEO signals identified for this page.</p></Card> :
+                s.geo.map((g, i) => (
+                  <Card key={i}>
+                    <div className="flex items-center gap-2 mb-1"><Pill cls={PRIORITY_CLS[g.priority] || PRIORITY_CLS.LOW}>{g.priority}</Pill><p className="text-sm font-semibold">{g.signal}</p></div>
+                    <KV k="Current state" v={g.current_state} /><KV k="Recommended improvement" v={g.recommended_improvement} />
+                    <KV k="What stronger looks like" v={g.stronger_implementation} />
+                  </Card>
+                ))}
+              {(s.structured_data || []).length > 0 && (
+                <Card title="Structured Data">
+                  {s.structured_data.map((sd, i) => (<div key={i} className="mb-2"><p className="text-sm font-medium">{sd.recommended_type}</p><p className="osq-muted text-xs">{sd.why_applicable}</p><p className="text-xs">Requires: {sd.required_content}</p></div>))}
+                </Card>
+              )}
+            </div>
+          )}
+
+          {tab === "technical" && (
+            <div className="space-y-3" data-testid="sp-technical">
+              {(s.technical || []).length === 0 ? <Card><p className="osq-muted text-sm">No page-level technical items.</p></Card> :
+                s.technical.map((t, i) => (
+                  <Card key={i}><div className="flex items-center gap-2 mb-1"><Pill cls={PRIORITY_CLS[t.priority] || PRIORITY_CLS.LOW}>{t.priority}</Pill><p className="text-sm font-semibold">{t.signal}</p></div><KV k="State" v={t.state} /><KV k="Requirement" v={t.requirement} /></Card>
+                ))}
+            </div>
+          )}
+
+          {tab === "internal_links" && (
+            <Card title="Internal Link Strategy" testid="sp-internal-links">
+              {s.internal_links?.note && <p className="osq-muted text-xs mb-3">{s.internal_links.note}</p>}
+              <p className="text-xs font-semibold osq-muted uppercase tracking-wide mb-1">Links in</p>
+              {(s.internal_links?.links_in || []).length === 0 ? <p className="osq-muted text-sm mb-3">None proposed.</p> :
+                <div className="space-y-1 mb-4">{s.internal_links.links_in.map((l, i) => (<div key={i} className="text-sm flex items-start gap-2"><Pill cls={PRIORITY_CLS[l.priority] || PRIORITY_CLS.LOW}>{l.priority}</Pill><span><b>{l.source}</b> ({l.relationship}){l.proposed ? " · proposed" : ""} — {l.why_natural}. Anchor: {l.anchor_direction}</span></div>))}</div>}
+              <p className="text-xs font-semibold osq-muted uppercase tracking-wide mb-1">Links out</p>
+              {(s.internal_links?.links_out || []).length === 0 ? <p className="osq-muted text-sm">None proposed.</p> :
+                <div className="space-y-1">{s.internal_links.links_out.map((l, i) => (<div key={i} className="text-sm flex items-start gap-2"><Pill cls={PRIORITY_CLS[l.priority] || PRIORITY_CLS.LOW}>{l.priority}</Pill><span><b>{l.target}</b> ({l.relationship}){l.proposed ? " · proposed" : ""} — {l.why_natural}. Anchor: {l.anchor_direction}</span></div>))}</div>}
+            </Card>
+          )}
+
+          {tab === "checklist" && (
+            <Card title="Page Checklist" testid="sp-checklist">
+              <div className="space-y-2">{(s.checklist || []).map((c, i) => (
+                <div key={i} className="rounded-xl border border-white/8 bg-white/[0.02] p-3" data-testid="sp-checklist-item">
+                  <div className="flex items-center gap-2 flex-wrap"><Pill cls={SP_STATUS_CLS[c.status] || "text-slate-300 bg-white/5 border-white/10"}>{titleCase(c.status)}</Pill><Pill>{c.group}</Pill>{c.priority && c.priority !== "NONE" && <Pill cls={PRIORITY_CLS[c.priority] || PRIORITY_CLS.LOW}>{c.priority}</Pill>}<p className="text-sm font-medium">{c.checkpoint}</p></div>
+                  {c.what_we_found && <p className="osq-muted text-xs mt-1">{c.what_we_found}</p>}
+                  {c.recommended_action && <p className="text-xs mt-1 text-[#34E3A6]">{c.recommended_action}</p>}
+                  {c.acceptance_criteria && <p className="text-[11px] mt-0.5 osq-muted"><b>Acceptance:</b> {c.acceptance_criteria}</p>}
+                </div>
+              ))}</div>
+            </Card>
+          )}
         </>
       )}
     </div>
