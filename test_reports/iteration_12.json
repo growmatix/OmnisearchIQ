@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only smoke of OmniSearchIQ One-Step SEO Strategy flows. Logged in as onestep_1789382374@example.com, opened the pre-generated 'Proclin One-Step 2' strategy (renders exec summary, 12 dimensions, initiatives, master checklist w/ 22+ items, advanced opps, overall score 58). CTA flow: New strategy -> Existing Website -> Enter website URL -> URL 'proclinresearch.com' triggers data-testid=one-step-cta with one-step-create-btn and one-step-name. Clicking Create SEO Strategy transitions to data-testid=strategy-generating with data-testid=progress-bar and data-testid=progress-pct advancing 4% -> 8% -> 12% -> 17% -> 21% -> 25% -> 30% and stage labels 'Crawling website', 'Understanding website', 'Analyzing search readiness' observed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SEOStrategyV2 Result score badge", "issue": "Overall score badge does NOT render 'PROVISIONAL'/'Provisional' label anywhere on the result view for the one-step (creation_source=one_step, bounded crawl) strategy. Only '58 /100' is shown. Requirement stated the badge should read PROVISIONAL/Provisional. Full-text page scan returned 0 matches for 'provisional' (case-insensitive) on the Result view. Strategy list only shows a green 'Ready' pill.", "selector": "score badge on strategy Result view", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Create one-step CTA with unreachable URL", "issue": "Entering an unresolvable URL like 'exampleunanalyzed.com' correctly shows the one-step CTA, but clicking 'Create SEO Strategy' fails with error 'This website URL could not be reached safely. Please check it and try again.' No graceful in-CTA validation before submit. Using a reachable URL (proclinresearch.com) works.", "affected_selectors": ["[data-testid=one-step-create-btn]"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Add a visible 'PROVISIONAL' / 'Provisional' badge on the SEO Strategy Result view for strategies with creation_source='one_step' (or when scores are provisional due to bounded crawl). Should be visible next to the overall score '58 /100' and ideally on the strategy list row too."
+  ],
+  "critical_code_review_comments": [
+    "SEOStrategyV2 result view: no visual indicator that a one-step strategy's scores are provisional; users won't know accuracy is bounded to 25 pages.",
+    "Setup one-step CTA: pre-flight URL reachability check is done only after clicking Create; consider validating on Check to prevent dead-end flow."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (skipped)", "frontend": "90%"},
+  "test_credentials": "onestep_1789382374@example.com / TestPass123",
+  "seed_data_creation": "Triggered a new one-step job for proclinresearch.com (name 'TEST OneStep Auto') during CTA test; left running in background as instructed.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "One-step CTA + generating flow works end-to-end (progress goes 0->30% with correct stage labels within ~20s). The only real gap is missing PROVISIONAL/Provisional badge on the Result view for one-step strategies. Use 'Proclin One-Step 2' row on the strategy list to open the already-completed result. For CTA flow use a reachable URL like proclinresearch.com (exampleunanalyzed.com fails safety check).",
+  "rca of the issue": "Missing 'PROVISIONAL' label: likely the Result component in /app/frontend/src/omnisearchiq/pages/SEOStrategyV2.jsx does not read strategy.creation_source==='one_step' (or a provisional/coverage flag from the backend response) to render a Provisional badge next to the score. Backend returns bounded/provisional scoring, but the UI treats it identically to a full strategy."
+}

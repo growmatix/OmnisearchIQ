@@ -96,6 +96,7 @@ export const api = {
   seoStrategies: () => client.get("/v2/seo-strategies").then((r) => r.data),
   seoStrategySources: (params) => client.get("/v2/seo-strategy/sources", { params }).then((r) => r.data),
   createSeoStrategy: (data) => client.post("/v2/seo-strategies", data).then((r) => r.data),
+  seoStrategyOneStep: (data) => client.post("/v2/seo-strategies/one-step", data).then((r) => r.data),
   getSeoStrategyV2: (id) => client.get(`/v2/seo-strategies/${id}`).then((r) => r.data),
   seoStrategyStatus: (id) => client.get(`/v2/seo-strategies/${id}/status`).then((r) => r.data),
   generateSeoStrategyV2: (id, force = false) => client.post(`/v2/seo-strategies/${id}/generate?force=${force}`).then((r) => r.data),

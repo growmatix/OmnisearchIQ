@@ -1573,6 +1573,7 @@ async def seo_list_strategies(user=Depends(get_current_user)):
     db = get_db()
     docs = await db[_v2seo.COL].find({"owner_id": user["id"]}).sort("updated_at", -1).to_list(100)
     return [{"id": d["id"], "name": d["name"], "mode": d.get("mode"), "scope": d.get("scope"),
+             "creation_source": d.get("creation_source"),
              "website_domain": d.get("website_domain"), "status": d.get("status", "draft"),
              "updated_at": d.get("updated_at"), "generated": bool(d.get("strategy"))} for d in docs]
 
@@ -1618,6 +1619,134 @@ async def seo_create_strategy(body: SeoStrategyCreate, user=Depends(get_current_
            "seo_version": _v2seo.SEO_VERSION, "created_at": now_iso(), "updated_at": now_iso()}
     await db[_v2seo.COL].insert_one(doc)
     return {k: v for k, v in doc.items() if k != "_id"}
+
+
+# ---- Step 4: One-Step SEO Strategy (URL -> bounded crawl -> scoring -> page intel -> strategy) ----
+class SeoOneStepCreate(_CSBase):
+    name: str = ""
+    url: str
+
+
+ONE_STEP_PAGE_LIMIT = 25
+ONE_STEP_DEEP_CAP = 9
+
+
+async def _resolve_or_create_website(db, user, url):
+    """Reuse an owned website matching the URL's domain, else create a minimal one.
+    Never triggers a crawl here (the one-step background job does that)."""
+    from . import netsafe
+    norm = url if url.startswith("http") else "https://" + url
+    netsafe.assert_url_safe(norm)                      # SSRF-safe fail-fast
+    w, _st = await _cs_resolve_website(db, user, None, url)
+    if w:
+        return w
+    cfg = await get_platform_config()
+    tier = user.get("access_tier", "free")
+    max_sites = cfg["max_websites_full"] if (tier == "full" or user.get("role") == "admin") else cfg["max_websites_free"]
+    existing = await db.osq_websites.count_documents({"owner_id": user["id"]})
+    if existing >= max_sites:
+        raise HTTPException(status_code=403, detail=f"Your plan allows {max_sites} website(s). Upgrade to add more.")
+    domain = _cs_domain(norm)
+    website = Website(owner_id=user["id"], url=norm,
+                      business_name=(domain or "My website").split(".")[0].title(),
+                      is_primary=(existing == 0))
+    await db.osq_websites.insert_one(website.dict())
+    crawl_limit = cfg["full_crawl_pages"] if tier == "full" else cfg["free_crawl_pages"]
+    await db.osq_website_settings.insert_one(WebsiteSettings(
+        website_id=website.id, owner_id=user["id"], crawl_page_limit=crawl_limit,
+        recrawl_interval_days=cfg["recrawl_interval_days"], competitor_limit=cfg["competitor_limit"],
+        competitor_crawl_pages=cfg["competitor_crawl_pages"]).dict())
+    return website.dict()
+
+
+async def _run_one_step(sid):
+    """ONE background job: bounded V2 crawl -> scoring -> tiered page intelligence -> strategy.
+    Wires the one_step progress milestones 3/10/25/40/55/68/82/92/97/100."""
+    db = get_db()
+    from .v2 import scoring as _score, page_intelligence as _pi, seo_strategy as _seo
+    from .v2.pipeline import run_v2_audit
+
+    async def prog(pct, msg):
+        await db[_v2seo.COL].update_one({"id": sid},
+            {"$set": {"progress_percent": pct, "progress_message": msg, "updated_at": now_iso()}})
+
+    try:
+        doc = await db[_v2seo.COL].find_one({"id": sid})
+        website_id, owner_id = doc["website_id"], doc["owner_id"]
+
+        seq = await db.osq_audits.count_documents({"website_id": website_id}) + 1
+        audit_id = new_id()
+        await db.osq_audits.insert_one({
+            "id": audit_id, "website_id": website_id, "owner_id": owner_id, "sequence": seq,
+            "status": "QUEUED", "immutable": True, "creation_source": "one_step",
+            "audit_engine_version": AUDIT_ENGINE_VERSION, "crawler_version": CRAWLER_VERSION,
+            "extractor_version": EXTRACTOR_VERSION, "page_limit": ONE_STEP_PAGE_LIMIT,
+            "created_at": now_iso(), "started_wall": now_iso()})
+        await db[_v2seo.COL].update_one({"id": sid}, {"$set": {"audit_id": audit_id, "updated_at": now_iso()}})
+
+        job = {"id": new_id(), "website_id": website_id, "owner_id": owner_id, "audit_id": audit_id,
+               "type": "crawl", "engine_version": AUDIT_ENGINE_VERSION, "page_limit": ONE_STEP_PAGE_LIMIT}
+
+        async def _noop_phase(_phase):
+            return None
+
+        async def _crawl_progress(crawled, discovered):
+            # keep the bar alive during the crawl (10 -> 24)
+            pct = min(24, 10 + int(14 * crawled / ONE_STEP_PAGE_LIMIT))
+            await prog(pct, "Crawling website")
+
+        await prog(10, "Crawling website")
+        await run_v2_audit(job, _noop_phase, _crawl_progress)
+
+        await prog(25, "Understanding website")
+        await _score.run_scoring(audit_id)
+        await prog(40, "Analyzing search readiness")
+
+        await prog(55, "Evaluating content")
+        try:
+            await _pi.run(audit_id, website_id, owner_id, deep_cap=ONE_STEP_DEEP_CAP, batch=3)
+        except Exception as pe:  # noqa: BLE001 - best-effort deep intel; strategy still uses deterministic scores
+            logging.getLogger("osq.v2.seo").warning("one-step page intel skipped: %s", pe)
+        await prog(68, "Evaluating AEO & GEO")
+
+        await prog(82, "Building strategy")
+        fresh = await db[_v2seo.COL].find_one({"id": sid})
+        await _seo.generate(fresh, force=True)   # sets status=generated + progress 100
+        await prog(100, "Strategy complete")
+    except Exception as e:  # noqa: BLE001
+        logging.getLogger("osq.v2.seo").error("one-step strategy failed: %s", e)
+        await db[_v2seo.COL].update_one({"id": sid},
+            {"$set": {"status": "FAILED", "error": str(e)[:300], "updated_at": now_iso()}})
+
+
+@router.post("/v2/seo-strategies/one-step")
+async def seo_one_step(body: SeoOneStepCreate, user=Depends(get_current_user)):
+    db = get_db()
+    cfg = await get_platform_config()
+    if cfg.get("maintenance_mode"):
+        raise HTTPException(status_code=503, detail="OmniSearchIQ is in maintenance mode. Please try again shortly.")
+    url = (body.url or "").strip()
+    if not url:
+        raise HTTPException(status_code=400, detail="Please enter a website URL.")
+    try:
+        website = await _resolve_or_create_website(db, user, url)
+    except HTTPException:
+        raise
+    except Exception:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="This website URL could not be reached safely. Please check it and try again.")
+    domain = _cs_domain(website["url"])
+    doc = {"id": new_id(), "owner_id": user["id"],
+           "name": (body.name or "").strip() or f"{domain} SEO Strategy",
+           "mode": "existing", "creation_source": "one_step", "scope": "Existing Website",
+           "website_id": website["id"], "website_domain": domain, "audit_id": None,
+           "business_context": {}, "status": "GENERATING", "strategy": None, "context_hash": None,
+           "seo_version": _v2seo.SEO_VERSION, "progress_percent": 3,
+           "progress_message": "Preparing your strategy",
+           "created_at": now_iso(), "updated_at": now_iso()}
+    await db[_v2seo.COL].insert_one(doc)
+    asyncio.create_task(_run_one_step(doc["id"]))
+    return {"id": doc["id"], "status": "GENERATING", "creation_source": "one_step",
+            "website_domain": domain, "message": "Analyzing your website and building your SEO strategy."}
 
 
 async def _run_seo_generation(sid, force):

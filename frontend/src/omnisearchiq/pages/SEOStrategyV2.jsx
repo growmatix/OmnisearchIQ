@@ -113,6 +113,7 @@ const StrategyList = ({ onNew, onOpen }) => {
                 <p className="osq-muted text-xs truncate">{titleCase(s.scope)} · {s.website_domain || "Not connected"}</p>
               </div>
               <Pill cls={s.generated ? "text-[#34E3A6] bg-[#34E3A6]/10 border-[#34E3A6]/30" : "text-amber-300 bg-amber-500/10 border-amber-500/30"}>{s.generated ? "Ready" : titleCase(s.status)}</Pill>
+              {s.creation_source === "one_step" && <Pill cls="text-sky-300 bg-sky-500/10 border-sky-500/30">One-step</Pill>}
               <button onClick={(e) => { e.stopPropagation(); if (window.confirm("Delete this strategy?")) del.mutate(s.id); }} className="osq-muted hover:text-rose-400" data-testid="delete-strategy-btn"><Trash2 className="h-4 w-4" /></button>
               <ChevronRight className="h-4 w-4 osq-muted" />
             </div>
@@ -141,6 +142,7 @@ const Setup = ({ onCancel, onReady }) => {
   const [name, setName] = useState("");
   const [ctx, setCtx] = useState({ primary_goal: "", target_audience: "", target_geography: "", primary_conversion_goal: "", primary_cta: "", priority_topics: "" });
   const [phase, setPhase] = useState("form");
+  const [genMode, setGenMode] = useState(null);
   const [progress, setProgress] = useState({ pct: 1, delayed: false });
   const backendPctRef = useRef(1);
 
@@ -181,6 +183,7 @@ const Setup = ({ onCancel, onReady }) => {
   const create = async () => {
     setErr("");
     if (!sources?.has_intelligence) { setErr("Analyze this website first (Website Audit) before building a strategy."); return; }
+    setGenMode("existing");
     setPhase("generating"); setProgress({ pct: 1, delayed: false });
     try {
       const created = await api.createSeoStrategy({ name: name.trim() || "SEO Strategy", mode: "existing",
@@ -200,9 +203,30 @@ const Setup = ({ onCancel, onReady }) => {
   const [planCtx, setPlanCtx] = useState({});
   const pset = (k, v) => setPlanCtx((p) => ({ ...p, [k]: v }));
 
+  // One-Step: build a full strategy directly from an unanalyzed URL (bounded crawl -> provisional strategy)
+  const selectedWebsite = websites.find((w) => w.website_id === websiteId);
+  const oneStepUrl = inputMode === "url" ? url : (selectedWebsite?.url || selectedWebsite?.domain || "");
+  const oneStep = async () => {
+    setErr("");
+    if (!oneStepUrl) { setErr("Please enter a website URL."); return; }
+    setGenMode("one_step");
+    setPhase("generating"); setProgress({ pct: 1, delayed: false });
+    try {
+      const created = await api.seoStrategyOneStep({ name: name.trim() || undefined, url: oneStepUrl });
+      const res = await pollUntilReady(created.id);
+      if (res === "FAILED") { setErr("We could not build the strategy. Please try again."); setPhase("form"); setGenMode(null); return; }
+      onReady(created.id);
+    } catch (e) {
+      const d = e?.response?.data?.detail;
+      setErr(typeof d === "string" ? d : "Something went wrong. Please try again.");
+      setPhase("form"); setGenMode(null);
+    }
+  };
+
   const createPlanning = async () => {
     setErr("");
     if (!name.trim() && !planCtx.brand_name && !planCtx.offering_name) { setErr("Please enter a name."); return; }
+    setGenMode(mode);
     setPhase("generating"); setProgress({ pct: 1, delayed: false });
     try {
       const bc = { strategy_name: name, ...planCtx };
@@ -222,7 +246,7 @@ const Setup = ({ onCancel, onReady }) => {
       <div className="max-w-md mx-auto">
         <Loader2 className="h-8 w-8 animate-spin text-[#34E3A6] mx-auto mb-4" />
         <div className="flex items-center justify-between mb-2 gap-3">
-          <p className="font-display font-bold text-base text-left">{labelFor(mode, progress.pct)}</p>
+          <p className="font-display font-bold text-base text-left">{labelFor(genMode || mode, progress.pct)}</p>
           <span className="text-[#34E3A6] font-bold tabular-nums" data-testid="progress-pct">{Math.round(progress.pct)}%</span>
         </div>
         <div className="h-2.5 w-full rounded-full bg-white/10 overflow-hidden">
@@ -284,8 +308,14 @@ const Setup = ({ onCancel, onReady }) => {
                       ))}
                     </div>
                   </div>
-                ) : sources.found ? <p className="text-amber-300 flex items-center gap-1.5"><AlertTriangle className="h-4 w-4" /> {sources.domain} needs a Website Audit first. Run it from Website Audit, then return.</p>
-                  : <p className="text-amber-300 flex items-center gap-1.5"><AlertTriangle className="h-4 w-4" /> This website isn't analyzed yet. Add and analyze it in Website Audit first.</p>}
+                ) : (
+                  <div data-testid="one-step-cta" className="space-y-3">
+                    <p className="text-amber-300 flex items-center gap-1.5"><AlertTriangle className="h-4 w-4" /> {sources.domain || short(oneStepUrl)} isn't analyzed yet. Build a full SEO strategy directly from the URL, no separate audit needed.</p>
+                    <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Strategy name (optional)" className="w-full bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" data-testid="one-step-name" />
+                    <button onClick={oneStep} disabled={!oneStepUrl} className="btn-primary" data-testid="one-step-create-btn"><Zap className="h-4 w-4" /> Create SEO Strategy</button>
+                    <p className="osq-muted text-[11px]">We crawl a focused set of pages and produce a provisional, evidence-based strategy. Run a full Website Audit later for deeper coverage.</p>
+                  </div>
+                )}
               </div>
             )}
           </Card>
@@ -419,7 +449,7 @@ const Result = ({ id, onBack }) => {
               <button key={t.id} onClick={() => goTo(t.id)} className={cx("px-3 py-2 text-sm whitespace-nowrap border-b-2 -mb-px", tab === t.id ? "border-[#34E3A6] text-[#34E3A6]" : "border-transparent osq-muted hover:text-white")} data-testid={`tab-${t.id}`}>{t.label}</button>
             ))}
           </div>
-          {tab === "overview" && <Overview s={s} avail={s.source_availability} goTo={goTo} />}
+          {tab === "overview" && <Overview s={s} avail={s.source_availability} goTo={goTo} creationSource={data?.creation_source} />}
           {["technical", "on_page", "content", "aeo", "geo"].includes(tab) && <DimensionTab s={s} tabId={tab} focusDim={focusDim} />}
           {tab === "off_page" && <OffPageTab s={s} />}
           {tab === "roadmap" && <RoadmapTab s={s} />}
@@ -474,7 +504,7 @@ const Init = ({ it }) => (
   </details>
 );
 
-const Overview = ({ s, avail, goTo }) => {
+const Overview = ({ s, avail, goTo, creationSource }) => {
   const es = s.executive_summary || {};
   const ov = s.overall || {};
   const byId = (ids) => (ids || []).map((i) => s.initiatives.find((x) => x.initiative_id === i)).filter(Boolean);
@@ -514,7 +544,15 @@ const Overview = ({ s, avail, goTo }) => {
             </>
           ) : (
           <>
-          <p className="font-display font-bold mb-1">Search Presence — <span style={{ color: band(ov.search_presence_score || 0).color }}>{ov.score_label}</span></p>
+          <p className="font-display font-bold mb-1 flex items-center gap-2 flex-wrap">
+            <span>Search Presence — <span style={{ color: band(ov.search_presence_score || 0).color }}>{ov.score_label}</span></span>
+            {ov.score_status && ov.score_status !== "ESTABLISHED" && (
+              <Pill cls="text-amber-300 bg-amber-500/12 border-amber-500/30" >{ov.status_label || titleCase(ov.score_status)}</Pill>
+            )}
+          </p>
+          {creationSource === "one_step" && (
+            <p className="osq-muted text-xs mb-2" data-testid="one-step-provisional-note">Built in one step from a focused crawl of your site. Scores are <b className="text-amber-300">Provisional</b> and based on a bounded sample of pages. Run a full Website Audit for deeper, established coverage.</p>
+          )}
           <p className="osq-muted text-xs mb-2">Analysis coverage {Math.round((ov.analysis_coverage || 0) * 100)}% · Confidence {ov.confidence}. Coverage and confidence are separate from the score.</p>
           </>
           )}

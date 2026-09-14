@@ -1,0 +1,22 @@
+{
+  "summary": "Targeted retest of MEDIUM issue from iteration_12: PROVISIONAL indicator on one-step SEO Strategy Result view. Found a runtime crash in Overview due to referencing undefined `data` variable, plus a scoping bug where `creation_source` lives on the top-level response but was being read off `s` (which is `data.strategy`). Applied minimal fix: pass `creationSource` prop to Overview from parent. Re-verified end-to-end: Provisional pill, Provisional note (data-testid=one-step-provisional-note), donut score 58, One-step list pill, and absence of AI/provider terms all confirmed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/test_reports/onestep_result_final.png"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "SEOStrategyV2.jsx line 405 sets `s = data?.strategy`, so `creation_source` (top-level) is not accessible inside Overview via `s`. Fixed by passing `creationSource` prop explicitly. Consider merging `creation_source` into the strategy sub-object at the API layer for consistency, or thread it through DimensionTab/OffPageTab/RoadmapTab/ChecklistTab if any of them also need provisional context in future."
+  ],
+  "updated_files": ["/app/frontend/src/omnisearchiq/pages/SEOStrategyV2.jsx"],
+  "success_rate": {"backend": "n/a (skipped)", "frontend": "100%"},
+  "test_credentials": "onestep_1789382374@example.com / TestPass123",
+  "seed_data_creation": "None. Used existing 'Proclin One-Step 2' strategy.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Fix for iteration_12 MEDIUM (Provisional indicator on one-step Result view) is verified. Overview component now receives creationSource prop from parent (top-level API response), because s=data.strategy doesn't carry creation_source. If future one-step flows are added, ensure the prop is threaded down or the field is merged onto the strategy sub-object server-side.",
+  "rca of the issue": "iteration_12 fix intended `s?.creation_source` but (a) initially referenced undefined `data` inside Overview causing a runtime crash, and (b) even after correcting to `s?.creation_source`, `s` is `data.strategy` (line 405) which doesn't contain `creation_source` — that field is only on the top-level document. Mitigation: pass `data.creation_source` from parent as a `creationSource` prop into Overview and guard the note with it. Retest confirmed the amber Provisional pill next to Search Presence, the provisional note, score 58, list-row One-step pill, and no AI/provider term leakage."
+}
