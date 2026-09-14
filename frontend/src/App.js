@@ -7,6 +7,7 @@ import ChatWidget from "./components/ChatWidget";
 import Home from "./pages/Home";
 import AIWorkflows from "./pages/AIWorkflows";
 import Landing from "./omnisearchiq/pages/Landing";
+import Pricing from "./omnisearchiq/pages/Pricing";
 import { Toaster } from "./components/ui/toaster";
 import { Toaster as SonnerToaster } from "sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -69,6 +70,7 @@ function App() {
             <Routes>
               {/* OmniSearchIQ public product landing page (no auth) */}
               <Route path="/omnisearchiq" element={<Landing />} />
+              <Route path="/pricing" element={<Pricing />} />
 
               {/* OmniSearchIQ auth */}
               <Route path="/login" element={<Login />} />
