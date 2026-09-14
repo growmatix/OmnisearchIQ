@@ -2264,3 +2264,59 @@ async def get_foundation_registry(user=Depends(get_current_user)):
     """Canonical checkpoint registry (stable IDs). Admin-facing definition source."""
     return {"foundation_version": _v2fnd.FOUNDATION_VERSION, "count": len(_v2fnd.REGISTRY),
             "checkpoints": [{"checkpoint_id": k, **v} for k, v in _v2fnd.REGISTRY.items()]}
+
+
+# ===================== Website Audit V2.1 — Phase 2A checkpoint runner (stored data) =====================
+from .v2 import checkpoints_runner as _v2ck
+from .v2.checkpoints_registry import extended_registry as _v2ck_registry
+
+
+@router.get("/v2/checkpoints/registry")
+async def get_checkpoints_registry(user=Depends(get_current_user)):
+    """Extended checkpoint registry (Phase 2A definitions). Admin/definition source."""
+    reg = _v2ck_registry()
+    return {"registry_version": _v2ck.REGISTRY_VERSION, "count": len(reg),
+            "checkpoints": [{"checkpoint_id": k, **v} for k, v in reg.items()]}
+
+
+@router.post("/v2/audits/{audit_id}/checkpoints")
+async def run_checkpoints_eval(audit_id: str, use_ai: bool = False, sample: int = 12,
+                               user=Depends(get_current_user)):
+    """Evaluate the extended checkpoint registry over STORED audit data. No recrawl, no scoring.
+
+    Deterministic + aggregate lanes are always zero-AI. Contextual reuse of stored intelligence is
+    zero-AI. `use_ai=true` runs a BOUNDED gateway batch (<=2 calls) for expert checkpoints only.
+    """
+    db = get_db()
+    a = await _owned_audit_or_403(db, audit_id, user)
+    pages = await db.osq_v2_pages.find({"audit_id": audit_id}).to_list(500)
+    site = await db[_v2score.COL_SITE].find_one({"audit_id": audit_id})
+    if not pages:
+        raise HTTPException(status_code=409, detail="No stored pages for this audit. Run a crawl first.")
+    sample = max(4, min(int(sample or 12), 20))
+    results, meta = await _v2ck.run_checkpoints(pages, site, use_ai=bool(use_ai), sample_limit=sample)
+    doc = {"audit_id": audit_id, "owner_id": a.get("owner_id"),
+           "runner_version": _v2ck.RUNNER_VERSION, "registry_version": _v2ck.REGISTRY_VERSION,
+           "results": results, "meta": meta, "updated_at": now_iso()}
+    await db[_v2ck.COL_CHECKPOINTS].update_one({"audit_id": audit_id}, {"$set": doc}, upsert=True)
+    is_admin = user.get("role") == "admin"
+    out_results, out_meta = (results, meta) if is_admin else _v2ck.strip_admin(results, meta)
+    return {"audit_id": audit_id, "runner_version": _v2ck.RUNNER_VERSION,
+            "registry_version": _v2ck.REGISTRY_VERSION, "meta": out_meta, "results": out_results}
+
+
+@router.get("/v2/audits/{audit_id}/checkpoints")
+async def get_checkpoints_eval(audit_id: str, category: str = None, user=Depends(get_current_user)):
+    db = get_db()
+    await _owned_audit_or_403(db, audit_id, user)
+    doc = await db[_v2ck.COL_CHECKPOINTS].find_one({"audit_id": audit_id})
+    if not doc:
+        return {"audit_id": audit_id, "results": [], "meta": None, "status": "not_run"}
+    results, meta = doc.get("results", []), doc.get("meta")
+    is_admin = user.get("role") == "admin"
+    if not is_admin:
+        results, meta = _v2ck.strip_admin(results, meta or {})
+    if category:
+        results = [r for r in results if r.get("category") == category]
+    return {"audit_id": audit_id, "runner_version": doc.get("runner_version"),
+            "registry_version": doc.get("registry_version"), "meta": meta, "results": results}
