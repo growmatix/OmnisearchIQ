@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 
 // Reusable sticky sub-navigation for feature areas.
 export const SubNav = ({ tabs, active, onChange }) => (
-  <div className="flex gap-1 overflow-x-auto osq-surface rounded-xl p-1 mb-6 sticky top-16 z-30">
+  <div className="flex gap-1 overflow-x-auto osq-surface rounded-xl p-1 mb-6 sticky top-0 z-30">
     {tabs.map((t) => (
       <button key={t} onClick={() => onChange(t)}
         className={`whitespace-nowrap px-4 py-2 rounded-lg text-sm font-medium transition-colors ${active === t ? "bg-[#34E3A6]/12 text-[#34E3A6]" : "osq-muted hover:text-[#34E3A6] hover:bg-white/5"}`}>

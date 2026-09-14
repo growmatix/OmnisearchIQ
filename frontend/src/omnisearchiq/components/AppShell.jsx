@@ -221,18 +221,18 @@ const AppShell = () => {
   );
 
   return (
-    <div className="min-h-screen flex">
-      <aside className="hidden lg:flex w-64 shrink-0 osq-surface flex-col">{SidebarInner()}</aside>
+    <div className="flex min-h-screen overflow-x-hidden lg:h-screen lg:overflow-hidden">
+      <aside className="hidden lg:flex w-64 shrink-0 osq-surface flex-col lg:h-screen">{SidebarInner()}</aside>
 
       {open && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
           <div className="absolute inset-0 bg-black/60" onClick={() => setOpen(false)} />
-          <aside className="relative w-64 osq-surface">{SidebarInner()}</aside>
+          <aside className="relative w-64 osq-surface h-full overflow-y-auto">{SidebarInner()}</aside>
         </div>
       )}
 
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 osq-surface flex items-center justify-between px-4 lg:px-8 sticky top-0 z-40">
+      <div className="flex-1 flex flex-col min-w-0 lg:h-screen">
+        <header className="h-16 shrink-0 osq-surface flex items-center justify-between px-4 lg:px-8 sticky top-0 z-40">
           <div className="flex items-center gap-3">
             <button className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu className="h-6 w-6" /></button>
             <div className="hidden lg:block text-sm osq-muted">Search Intelligence for the AI Era</div>
@@ -243,7 +243,7 @@ const AppShell = () => {
             <AccountMenu />
           </div>
         </header>
-        <main className="flex-1 p-4 lg:p-8 overflow-y-auto"><Outlet /></main>
+        <main className="flex-1 p-4 lg:p-8 overflow-x-hidden lg:min-h-0 lg:overflow-y-auto"><Outlet /></main>
       </div>
     </div>
   );

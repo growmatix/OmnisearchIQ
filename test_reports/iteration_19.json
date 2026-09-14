@@ -1,0 +1,22 @@
+{
+  "summary": "Targeted retest of iteration_18 blocker: mobile horizontal overflow on /app shell + desktop scroll regression. All 5 mobile pages PASS (no horizontal overflow), hamburger drawer opens, bell/account reachable. Desktop /app/audit regression PASS - only <main> scrolls, header/aside remain fixed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "overflow-x-hidden applied at both AppShell root and <main> effectively eliminates mobile horizontal overflow across all authenticated routes."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "test_credentials": "onestep_1789382374@example.com / TestPass123",
+  "seed_data_creation": "",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Mobile 390x844 overflow measurements: Dashboard/Audit/Progress/Reports/Account all scrollWidth=390 == innerWidth=390 (PASS). Desktop 1920x800 /app/audit: windowScrollY=0, main.scrollTop=300 after programmatic scroll, header.top=0, aside.top=0, docSW=1920 == innerW=1920. Hamburger drawer opens on mobile; bell + account testids reachable. Minor: 404 for one resource observed in console (likely favicon/asset), non-blocking.",
+  "rca of the issue": "N/A - fix verified. AppShell root class 'overflow-x-hidden' + main 'overflow-x-hidden' prevents any child (charts, tables, wide cards) from causing document-level horizontal scroll on mobile viewports."
+}

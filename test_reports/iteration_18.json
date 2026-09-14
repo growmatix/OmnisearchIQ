@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only layout regression testing for the OMNISEARCHIQ global app-shell scroll behavior. Verified via JS assertions (getBoundingClientRect / scrollTop / scrollY) + screenshots at 1920x800 and 390x844. Desktop app-shell behavior is correct on all tested authenticated pages: document does not scroll, main is the scroll container, header stays at top=0, aside stays at top=0, no double scrollbar, no horizontal overflow, dropdowns (bell + account) render fully in-viewport while scrolled, scroll resets to top on route change. Landing pages (/, /omnisearchiq) still use normal document scroll and are unaffected. Mobile drawer + document scroll work. One real blocker found: horizontal overflow on mobile /app (documentElement.scrollWidth=457 > innerWidth=390, ~67px overflow).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AppShell (mobile)", "issue": "Horizontal overflow on /app at 390x844: document.documentElement.scrollWidth=457 vs window.innerWidth=390 (~67px overflow). Requirement explicitly forbids horizontal overflow on mobile. Likely a child inside main/header exceeds viewport width (e.g., padding lg:p-8 falling back to p-4 fine, but some inner element or the fixed sidebar taking width even when hidden). Please audit widths and add min-w-0/overflow-x-hidden on the mobile root or main.", "selector": "html, body, main", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix mobile horizontal overflow on /app (documentElement.scrollWidth=457 vs innerWidth=390 at 390x844). Add overflow-x-hidden / min-w-0 where appropriate; verify the hidden lg:flex <aside> is not contributing width and no fixed-width child forces overflow."
+  ],
+  "critical_code_review_comments": [
+    "AppShell.jsx: mobile viewport currently allows a 67px horizontal overflow, likely from a child inside <main> or the header/logo row. Consider adding overflow-x-hidden on the root wrapper for <lg and ensure min-w-0 on flex children to prevent flex-item overflow.",
+    "SubNav sticky top-0 is correct now (top-0 relative to main scroll container). No 64px gap seen. Confirmed on /app/account (behavior only visible when tab content is long enough to trigger sticky)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a", "frontend": "~90% (1 mobile overflow blocker)"},
+  "seed_data_creation": "None. No AI generation / crawls triggered.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Layout-only change. Desktop shell (fixed sidebar+header, main-only scroll) is verified working across /app, /app/audit, /app/progress, /app/reports, /app/account, /app/seo-strategy. Dropdowns not clipped. Scroll reset on route change works. Landing / and /omnisearchiq unaffected (normal document scroll). Only remaining issue: mobile horizontal overflow at 390x844 on /app (docW=457 > iw=390). After fix, re-check `document.documentElement.scrollWidth <= window.innerWidth` at 390 for /app and 1-2 sub-pages.",
+  "test_credentials": "onestep_1789382374@example.com / TestPass123",
+  "rca of the issue": "Mobile horizontal overflow: at 390x844 on /app the document scrollWidth is 457px (67px wider than viewport). Persists on initial load and after scrolling. Not present on desktop 1920 (docW==iw==1920). Likely cause: a child inside <main> (or the header row) has an intrinsic width > viewport (e.g., an image, chart, table, long text without min-w-0 on a flex ancestor, or leftover fixed width from the sidebar column). Recommended: add overflow-x-hidden to the mobile shell wrapper and audit main children for missing min-w-0 / w-full constraints."
+}
