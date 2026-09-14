@@ -283,6 +283,9 @@ def compute(results, pages, site):
         confidence = "Low"
 
     why = _why_overall(categories, primary_pen)
+    cat_intel = _build_category_intelligence(results, categories, total, local_ok, intl_ok)
+    for c in categories:
+        c["intelligence"] = cat_intel.get(c["category"])
     return {
         "scoring_version": SCORING_VERSION,
         "search_presence_score": overall, "search_presence_band": _band(overall),
@@ -297,6 +300,7 @@ def compute(results, pages, site):
         "layer_aggregates": {"foundational": _r(found_agg), "quality": _r(qual_agg),
                              "advanced": _r(adv_agg)},
         "categories": categories, "category_scores": {c["category"]: c["score"] for c in categories},
+        "category_intelligence": cat_intel,
         "subcategory_scores": {k: round(100 * subcat_num[k] / subcat_den[k])
                                for k in subcat_den if subcat_den[k] > 0},
         "checkpoint_contributions": contributions,
@@ -317,12 +321,152 @@ def _r(x):
     return round(x, 3) if x is not None else None
 
 
+_FND_HINTS = ("QUESTION_DISCOVERY", "DIRECT_ANSWER", "DEFINITION", "QUESTION_HEADING",
+              "STEP_FORMAT", "PRIMARY_TOPIC", "PAGE_PURPOSE", "HEADING", "ORG_CLARITY",
+              "FACT_EXTRACT", "USEFULNESS", "TOPIC_CLARITY")
+_ADV_ROUTE = (("AEO", "AEO"), ("GEO", "GEO"), ("ENTITY", "Entity Clarity"), ("AIR", "AI Readiness"),
+              ("CONTENT", "Content"), ("TOPIC", "Topical Authority"), ("LINK", "Internal Linking"),
+              ("SCHEMA", "Structured Data"), ("TRUST", "Trust & Expertise"))
+_SEV_OF = {"FAIL": "high", "POOR": "high", "WEAK": "medium", "WARNING": "medium", "ADEQUATE": "low"}
+_PASS_V = {"PASS", "EXCELLENT", "STRONG"}
+_SKIP_V = {"NOT_APPLICABLE", "EXTERNAL_DATA_REQUIRED", "ANALYSIS_PENDING", "LIMITED_CONTEXT"}
+_EFFECT = {
+    "AEO": "Improves answer extractability for search and answer engines.",
+    "GEO": "Improves factual clarity for generative engines.",
+    "AI Readiness": "Improves machine-readable context.",
+    "Entity Clarity": "Strengthens entity understanding.",
+    "Content": "Strengthens content usefulness and depth.",
+    "Topical Authority": "Strengthens topical relationships.",
+    "Internal Linking": "Improves internal authority distribution.",
+    "Technical SEO": "Strengthens crawl discovery and preferred-URL signals.",
+    "On-Page SEO": "Clarifies page topic and intent signals.",
+    "Semantic SEO": "Improves topical coherence and semantic breadth.",
+    "Structured Data": "Improves machine understanding of the page.",
+    "Trust & Expertise": "Strengthens trust and expertise signals.",
+}
+
+
+def _display_tier(cid, etype, reg_cat):
+    if cid.startswith("ADV.") or reg_cat in ("Advanced Opportunities", "Authority & Journey"):
+        return "advanced"
+    if etype == "DETERMINISTIC":
+        return "foundational"
+    if any(h in cid for h in _FND_HINTS):
+        return "foundational"
+    return "quality"
+
+
+def _route_advanced(cid):
+    for key, cat in _ADV_ROUTE:
+        if key in cid:
+            return cat
+    return None
+
+
+def _build_category_intelligence(results, categories, total, local_ok, intl_ok):
+    """Deterministic, tiered per-category explainability from persisted checkpoint results.
+
+    ZERO AI. Guarantees every scored category has meaningful content (recommendations for
+    all scores, maintain/monitor for high scores, no fabricated issues).
+    """
+    by_cat_score = {c["category"]: c for c in categories}
+    buckets = defaultdict(lambda: {"foundational": [], "quality": [], "advanced": [], "passed": []})
+
+    for r in results:
+        cid = r["checkpoint_id"]
+        reg_cat, subcat, etype = r.get("category"), r.get("subcategory"), r.get("evaluation_type")
+        verdict = r.get("verdict")
+        cat = _canonical_category(reg_cat, subcat, cid)
+        if cat is None:
+            cat = _route_advanced(cid)          # route ADV.* / journey to a home category
+        if cat not in CANONICAL_WEIGHTS:
+            continue
+        if verdict in _SKIP_V:
+            continue
+        tier = _display_tier(cid, etype, reg_cat)
+        item = {"title": r.get("name"), "status": r.get("verdict_label") or verdict,
+                "verdict": verdict, "severity": _SEV_OF.get(verdict),
+                "what": r.get("what_we_found") or "", "why": r.get("why_it_matters") or "",
+                "action": r.get("recommended_action") or "",
+                "effect": r.get("expected_search_effect") or _EFFECT.get(cat, ""),
+                "affected_pages": r.get("affected_count") or 0}
+        if verdict in _PASS_V:
+            buckets[cat]["passed"].append(item)
+        else:
+            buckets[cat][tier].append(item)
+
+    out = {}
+    for cat in CANONICAL_WEIGHTS:
+        b = buckets[cat]
+        cinfo = by_cat_score.get(cat, {})
+        score = cinfo.get("score")
+        band = _band(score) if score is not None else "Analysis Pending"
+        weak_items = b["foundational"] + b["quality"] + b["advanced"]
+
+        recs = []
+        for it in sorted(weak_items, key=lambda x: {"high": 0, "medium": 1, "low": 2}.get(x["severity"], 3)):
+            if not it["action"]:
+                continue
+            v = it["verdict"]
+            rtype = ("FIX" if v in ("FAIL", "POOR") else "IMPROVE" if v in ("WEAK", "WARNING")
+                     else "ADVANCED" if it in b["advanced"] else "OPTIMIZE")
+            prio = ("High" if rtype == "FIX" else "Medium" if rtype == "IMPROVE"
+                    else "Optimization" if rtype == "ADVANCED" else "Low")
+            recs.append({"type": rtype, "title": it["title"], "why": it["why"],
+                         "action": it["action"], "expected_effect": it["effect"],
+                         "priority": prio, "affected_pages": it["affected_pages"]})
+        recs = recs[:6]
+
+        monitoring = []
+        if score is not None and score >= 90 and not any(r["type"] in ("FIX", "IMPROVE") for r in recs):
+            for p in b["passed"][:2]:
+                recs.append({"type": "MAINTAIN", "title": f"Maintain: {p['title']}",
+                             "why": "This is currently a strength worth preserving.",
+                             "action": f"Keep {p['title'].lower()} healthy as the site evolves.",
+                             "expected_effect": _EFFECT.get(cat, ""), "priority": "Low", "affected_pages": 0})
+        if b["passed"]:
+            monitoring.append(f"Monitor {b['passed'][0]['title'].lower()} on future audits.")
+        monitoring.append("Re-check this area after your next audit to confirm improvements hold.")
+        if not recs:
+            recs.append({"type": "MONITOR", "title": "Continue monitoring",
+                         "why": "No material issues detected in stored analysis for this area.",
+                         "action": "Keep this area healthy and re-verify on future audits.",
+                         "expected_effect": _EFFECT.get(cat, ""), "priority": "Optimization",
+                         "affected_pages": 0})
+
+        needs = len([i for i in weak_items if i["severity"] in ("high", "medium")])
+        opps = len([i for i in weak_items if i["severity"] == "low"]) + len(b["advanced"])
+        summary = ("Critical deficiencies are limiting this area." if score is not None and score < 40
+                   else "Major weaknesses are limiting search readiness." if score is not None and score < 60
+                   else "A solid base with meaningful optimization opportunities." if score is not None and score < 80
+                   else "Strong, with refinement and monitoring opportunities." if score is not None and score < 90
+                   else "Excellent — focus on maintenance and monitoring." if score is not None
+                   else "Deeper analysis is still expanding for this area.")
+
+        out[cat] = {
+            "category_name": cat, "score": score, "band": band, "summary": summary,
+            "why_this_score": cinfo.get("why_this_score"),
+            "counts": {"needs_attention": needs, "opportunities": opps, "passed": len(b["passed"])},
+            "foundational_checks": b["foundational"][:8],
+            "quality_checks": b["quality"][:8],
+            "advanced_opportunities": b["advanced"][:8],
+            "recommendations": recs,
+            "passed_checks": [p["title"] for p in b["passed"]],
+            "monitoring_points": monitoring[:3],
+            "top_priority": cinfo.get("top_priority"),
+        }
+    return out
+
+
+
 def _why_category(cat, sc, strong, weak):
-    parts = [f"{cat} scores {sc}."]
+    parts = []
     if strong:
-        parts.append("Strengths: " + ", ".join(i[1] for i in strong) + ".")
+        parts.append("Working well: " + ", ".join(i[1] for i in strong) + ".")
     if weak:
-        parts.append("Held back by: " + ", ".join(i[1] for i in weak) + ".")
+        parts.append("Main gaps: " + ", ".join(i[1] for i in weak) + ".")
+    if not parts:
+        parts.append(f"Performing at a {_band(sc).lower()} level with no material issues detected in stored analysis.")
     return " ".join(parts)
 
 
