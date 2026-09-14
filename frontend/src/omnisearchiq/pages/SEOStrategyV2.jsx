@@ -1,0 +1,581 @@
+import React, { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  Loader2, Plus, Globe, ArrowLeft, Trash2, Target, Download, Zap, ChevronRight, Search,
+  FileText, Users, Building2, FilePlus, PenLine, CheckCircle2, AlertTriangle, Layers, Map as MapIcon,
+} from "lucide-react";
+import { api } from "../lib/api";
+import { band, ScoreDonut, PriorityBadge } from "../components/audit-ui";
+
+const cx = (...a) => a.filter(Boolean).join(" ");
+const short = (u) => (u || "").replace(/^https?:\/\//, "").replace(/\/$/, "") || "-";
+const titleCase = (s) => (s || "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+const STAGES = ["Analyzing your intelligence", "Evaluating search readiness", "Evaluating content",
+  "Evaluating AEO readiness", "Evaluating GEO readiness", "Building strategic priorities",
+  "Creating your SEO checklist", "Building your 90-day roadmap", "Finalizing strategy"];
+
+const PRIORITY_CLS = {
+  CRITICAL: "text-rose-300 bg-rose-500/12 border-rose-500/30",
+  HIGH: "text-amber-300 bg-amber-500/12 border-amber-500/30",
+  MEDIUM: "text-sky-300 bg-sky-500/12 border-sky-500/30",
+  LOW: "text-slate-300 bg-white/5 border-white/10", NONE: "text-slate-400 bg-white/5 border-white/10",
+};
+const STATUS_CLS = {
+  PASSED: "text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30",
+  NEEDS_ATTENTION: "text-amber-300 bg-amber-500/12 border-amber-500/30",
+  HIGH_PRIORITY: "text-rose-300 bg-rose-500/12 border-rose-500/30",
+  EXTERNAL_DATA_REQUIRED: "text-violet-300 bg-violet-500/12 border-violet-500/30",
+  INSUFFICIENT_EVIDENCE: "text-slate-400 bg-white/5 border-white/10",
+  NOT_APPLICABLE: "text-slate-400 bg-white/5 border-white/10",
+  PLANNED: "text-sky-300 bg-sky-500/12 border-sky-500/30",
+  RECOMMENDED: "text-sky-300 bg-sky-500/12 border-sky-500/30",
+  NOT_YET_VERIFIABLE: "text-slate-400 bg-white/5 border-white/10",
+};
+
+const Pill = ({ children, cls }) => (
+  <span className={cx("text-[11px] px-2 py-0.5 rounded-full border whitespace-nowrap", cls || "text-slate-300 bg-white/5 border-white/10")}>{children}</span>
+);
+const Card = ({ title, children, testid, right }) => (
+  <div className="osq-card rounded-2xl p-5" data-testid={testid}>
+    {title && <div className="flex items-center gap-2 mb-3"><p className="text-xs font-semibold osq-muted uppercase tracking-wide">{title}</p>{right}</div>}
+    {children}
+  </div>
+);
+
+export default function SEOStrategyV2() {
+  const [view, setView] = useState("list");
+  const [activeId, setActiveId] = useState(null);
+  const open = (id) => { setActiveId(id); setView("result"); };
+  return (
+    <div className="max-w-6xl mx-auto" data-testid="seo-strategy-v2">
+      {view === "list" && <StrategyList onNew={() => setView("setup")} onOpen={open} />}
+      {view === "setup" && <Setup onCancel={() => setView("list")} onReady={open} />}
+      {view === "result" && <Result id={activeId} onBack={() => { setActiveId(null); setView("list"); }} />}
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------------- list */
+const StrategyList = ({ onNew, onOpen }) => {
+  const qc = useQueryClient();
+  const { data = [], isLoading } = useQuery({ queryKey: ["osq", "seo-strategies"], queryFn: api.seoStrategies });
+  const del = useMutation({ mutationFn: api.deleteSeoStrategyV2, onSuccess: () => qc.invalidateQueries({ queryKey: ["osq", "seo-strategies"] }) });
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-5">
+        <div>
+          <h1 className="text-2xl font-display font-extrabold flex items-center gap-2"><Target className="h-6 w-6 text-[#34E3A6]" /> SEO Strategy</h1>
+          <p className="osq-muted text-sm mt-1">A connected, evidence-driven plan built from your OmniSearchIQ intelligence.</p>
+        </div>
+        <button onClick={onNew} className="btn-primary text-sm" data-testid="new-strategy-btn"><Plus className="h-4 w-4" /> New strategy</button>
+      </div>
+      {isLoading ? <Loader2 className="h-6 w-6 animate-spin text-[#34E3A6]" /> : !data.length ? (
+        <div className="osq-card rounded-2xl p-10 text-center">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#34E3A6]/12 border border-[#34E3A6]/25 mb-4 mx-auto"><Target className="h-7 w-7 text-[#34E3A6]" /></span>
+          <h3 className="text-lg font-display font-bold">Build your first SEO strategy</h3>
+          <p className="osq-muted text-sm mt-1 max-w-md mx-auto">We turn your Website Audit, Content Strategy and Competitor Research into one prioritized plan with a 90-day roadmap.</p>
+          <button onClick={onNew} className="btn-primary text-sm mt-5 mx-auto"><Plus className="h-4 w-4" /> New strategy</button>
+        </div>
+      ) : (
+        <div className="space-y-2" data-testid="strategy-list">
+          {data.map((s) => (
+            <div key={s.id} className="osq-card rounded-xl p-4 flex items-center gap-3 hover:border-white/20 cursor-pointer" onClick={() => onOpen(s.id)} data-testid="strategy-row">
+              <Target className="h-5 w-5 text-[#34E3A6] shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="font-medium truncate">{s.name}</p>
+                <p className="osq-muted text-xs truncate">{titleCase(s.scope)} · {s.website_domain || "Not connected"}</p>
+              </div>
+              <Pill cls={s.generated ? "text-[#34E3A6] bg-[#34E3A6]/10 border-[#34E3A6]/30" : "text-amber-300 bg-amber-500/10 border-amber-500/30"}>{s.generated ? "Ready" : titleCase(s.status)}</Pill>
+              <button onClick={(e) => { e.stopPropagation(); if (window.confirm("Delete this strategy?")) del.mutate(s.id); }} className="osq-muted hover:text-rose-400" data-testid="delete-strategy-btn"><Trash2 className="h-4 w-4" /></button>
+              <ChevronRight className="h-4 w-4 osq-muted" />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/* ----------------------------------------------------------------- setup */
+const MODES = [
+  { id: "existing", label: "Existing Website", icon: Globe, desc: "Diagnose, prioritize and sequence improvements for a live site", active: true },
+  { id: "new", label: "New / Upcoming Website", icon: Building2, desc: "Pre-launch plan and architecture", active: false },
+  { id: "product", label: "New Product or Service", icon: FilePlus, desc: "Launch a new offering", active: false },
+  { id: "page", label: "Single Page", icon: PenLine, desc: "Optimize one page", active: false },
+];
+
+const Setup = ({ onCancel, onReady }) => {
+  const [mode, setMode] = useState(null);
+  const [inputMode, setInputMode] = useState("select");
+  const [url, setUrl] = useState("");
+  const [websiteId, setWebsiteId] = useState("");
+  const [sources, setSources] = useState(null);
+  const [resolving, setResolving] = useState(false);
+  const [name, setName] = useState("");
+  const [ctx, setCtx] = useState({ primary_goal: "", target_audience: "", target_geography: "", primary_conversion_goal: "", primary_cta: "", priority_topics: "" });
+  const [phase, setPhase] = useState("form");
+  const [stage, setStage] = useState(0);
+  const [err, setErr] = useState("");
+  const { data: websites = [] } = useQuery({ queryKey: ["osq", "cs-websites"], queryFn: api.csWebsites });
+
+  const checkSources = async (params) => {
+    setResolving(true); setErr(""); setSources(null);
+    try {
+      const r = await api.seoStrategySources(params);
+      setSources(r);
+      if (r.found && r.website_id) setWebsiteId(r.website_id);
+      if (r.found && r.domain && !name) setName(`${r.domain} SEO Strategy`);
+    } catch { setErr("Could not check this website."); } finally { setResolving(false); }
+  };
+
+  const create = async () => {
+    setErr("");
+    if (!sources?.has_intelligence) { setErr("Analyze this website first (Website Audit) before building a strategy."); return; }
+    setPhase("generating"); setStage(0);
+    const stageTimer = setInterval(() => setStage((s) => Math.min(s + 1, STAGES.length - 1)), 12000);
+    try {
+      const created = await api.createSeoStrategy({ name: name.trim() || "SEO Strategy", mode: "existing",
+        scope: "Existing Website", website_id: websiteId || undefined, website_url: websiteId ? undefined : url,
+        business_context: { strategy_name: name, ...ctx, priority_topics: (ctx.priority_topics || "").split(",").map((s) => s.trim()).filter(Boolean) } });
+      await api.generateSeoStrategyV2(created.id);
+      let status = "GENERATING";
+      while (status === "GENERATING" || status === "draft") {
+        await new Promise((r) => setTimeout(r, 5000));
+        const st = await api.seoStrategyStatus(created.id);
+        status = st.status;
+        if (status === "FAILED") { clearInterval(stageTimer); setErr("We could not build the strategy. Please try again."); setPhase("form"); return; }
+      }
+      clearInterval(stageTimer);
+      onReady(created.id);
+    } catch (e) {
+      clearInterval(stageTimer);
+      const d = e?.response?.data?.detail;
+      setErr(d === "WEBSITE_ANALYSIS_REQUIRED" ? "This website needs a Website Audit first." : "Something went wrong. Please try again.");
+      setPhase("form");
+    }
+  };
+
+  if (phase === "generating") return (
+    <div className="osq-card rounded-2xl p-12 text-center" data-testid="strategy-generating">
+      <Loader2 className="h-9 w-9 animate-spin text-[#34E3A6] mx-auto mb-4" />
+      <p className="font-display font-bold text-lg">{STAGES[stage]}...</p>
+      <p className="osq-muted text-sm mt-1">Building your connected strategy from persisted intelligence. This runs in the background.</p>
+    </div>
+  );
+
+  return (
+    <div>
+      <button onClick={onCancel} className="text-sm osq-muted hover:text-white flex items-center gap-1 mb-3"><ArrowLeft className="h-4 w-4" /> Back</button>
+      <h1 className="text-2xl font-display font-extrabold mb-1">What do you want to build a strategy for?</h1>
+      <p className="osq-muted text-sm mb-5">Choose a scope. Each produces a meaningfully different strategy.</p>
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+        {MODES.map((m) => (
+          <button key={m.id} disabled={!m.active} onClick={() => m.active && setMode(m.id)}
+            className={cx("text-left rounded-2xl border p-4 transition", mode === m.id ? "border-[#34E3A6] bg-[#34E3A6]/[0.06]" : "border-white/10 bg-white/[0.02]", !m.active && "opacity-45 cursor-not-allowed")}
+            data-testid={`mode-${m.id}`}>
+            <m.icon className={cx("h-5 w-5 mb-2", mode === m.id ? "text-[#34E3A6]" : "osq-muted")} />
+            <p className="font-semibold text-sm">{m.label}</p>
+            <p className="osq-muted text-xs mt-1">{m.desc}</p>
+            {!m.active && <Pill cls="mt-2 inline-block">Coming soon</Pill>}
+          </button>
+        ))}
+      </div>
+
+      {mode === "existing" && (
+        <div className="space-y-5">
+          <Card title="Your website" testid="website-picker">
+            <div className="flex gap-2 mb-3">
+              <button onClick={() => setInputMode("select")} className={cx("text-xs px-3 py-1.5 rounded-lg border", inputMode === "select" ? "border-[#34E3A6] text-[#34E3A6]" : "border-white/10 osq-muted")} data-testid="mode-select">Choose an analyzed website</button>
+              <button onClick={() => setInputMode("url")} className={cx("text-xs px-3 py-1.5 rounded-lg border", inputMode === "url" ? "border-[#34E3A6] text-[#34E3A6]" : "border-white/10 osq-muted")} data-testid="mode-url">Enter website URL</button>
+            </div>
+            {inputMode === "select" ? (
+              <select value={websiteId} onChange={(e) => { setWebsiteId(e.target.value); if (e.target.value) checkSources({ website_id: e.target.value }); }}
+                className="w-full bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" data-testid="website-select">
+                <option value="">Select an analyzed website...</option>
+                {websites.map((w) => <option key={w.website_id} value={w.website_id}>{w.domain}{w.has_intelligence ? "" : " (needs analysis)"}</option>)}
+              </select>
+            ) : (
+              <div className="flex gap-2">
+                <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="yourdomain.com" className="flex-1 bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" data-testid="website-url-input" />
+                <button onClick={() => { setWebsiteId(""); checkSources({ url }); }} disabled={!url || resolving} className="text-xs px-3 py-2 rounded-lg border border-white/15 hover:border-white/30 disabled:opacity-50" data-testid="resolve-url-btn">{resolving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Check"}</button>
+              </div>
+            )}
+            {sources && (
+              <div className="mt-3 text-sm" data-testid="resolve-state">
+                {sources.has_intelligence ? (
+                  <div>
+                    <p className="text-[#34E3A6] flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4" /> {sources.domain} is analyzed and ready.</p>
+                    <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2" data-testid="source-availability">
+                      {Object.entries(sources.sources || {}).map(([k, v]) => (
+                        <div key={k} className="rounded-lg border border-white/8 bg-white/[0.02] p-2">
+                          <p className="text-[11px] osq-muted">{titleCase(k)}</p>
+                          <p className={cx("text-xs font-medium", v.included ? "text-[#34E3A6]" : "text-slate-500")}>{v.included ? "Included" : "Not connected"}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : sources.found ? <p className="text-amber-300 flex items-center gap-1.5"><AlertTriangle className="h-4 w-4" /> {sources.domain} needs a Website Audit first. Run it from Website Audit, then return.</p>
+                  : <p className="text-amber-300 flex items-center gap-1.5"><AlertTriangle className="h-4 w-4" /> This website isn't analyzed yet. Add and analyze it in Website Audit first.</p>}
+              </div>
+            )}
+          </Card>
+
+          {sources?.has_intelligence && (
+            <>
+              <Card title="Business context (optional)" testid="business-context">
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Strategy name" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" data-testid="ctx-name" />
+                  <select value={ctx.primary_goal} onChange={(e) => setCtx({ ...ctx, primary_goal: e.target.value })} className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" data-testid="ctx-goal">
+                    <option value="">Primary business goal...</option>
+                    {["Generate Leads", "Increase Sales", "Increase Qualified Organic Traffic", "Improve Brand Visibility", "Expand Into New Markets", "Launch New Product / Service", "Improve Local / Location Visibility", "Build Topical Authority", "Improve Search + AI Discoverability", "Other"].map((g) => <option key={g} value={g}>{g}</option>)}
+                  </select>
+                  <input value={ctx.target_audience} onChange={(e) => setCtx({ ...ctx, target_audience: e.target.value })} placeholder="Target audience" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" data-testid="ctx-audience" />
+                  <input value={ctx.target_geography} onChange={(e) => setCtx({ ...ctx, target_geography: e.target.value })} placeholder="Target geography" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" data-testid="ctx-geo" />
+                  <input value={ctx.primary_cta} onChange={(e) => setCtx({ ...ctx, primary_cta: e.target.value })} placeholder="Primary CTA (e.g. Book a tour)" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" data-testid="ctx-cta" />
+                  <input value={ctx.priority_topics} onChange={(e) => setCtx({ ...ctx, priority_topics: e.target.value })} placeholder="Priority topics (comma separated)" className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2 text-sm" data-testid="ctx-topics" />
+                </div>
+              </Card>
+              {err && <p className="text-rose-400 text-sm">{err}</p>}
+              <button onClick={create} className="btn-primary" data-testid="create-strategy-btn"><Target className="h-4 w-4" /> Create SEO Strategy</button>
+            </>
+          )}
+          {err && !sources?.has_intelligence && <p className="text-rose-400 text-sm">{err}</p>}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/* ----------------------------------------------------------------- result */
+const TABS = [
+  { id: "overview", label: "Overview" }, { id: "technical", label: "Technical SEO" },
+  { id: "on_page", label: "On-Page SEO" }, { id: "content", label: "Content" },
+  { id: "off_page", label: "Off-Page SEO" }, { id: "aeo", label: "AEO" }, { id: "geo", label: "GEO" },
+  { id: "roadmap", label: "90-Day Roadmap" }, { id: "checklist", label: "Master Checklist" },
+];
+
+const Result = ({ id, onBack }) => {
+  const [tab, setTab] = useState("overview");
+  const [focusDim, setFocusDim] = useState(null);
+  const [dl, setDl] = useState("");
+  const { data, isLoading } = useQuery({
+    queryKey: ["osq", "seo-strategy", id], queryFn: () => api.getSeoStrategyV2(id),
+    refetchInterval: (q) => (q.state.data?.status === "GENERATING" ? 5000 : false),
+  });
+  if (isLoading) return <Loader2 className="h-6 w-6 animate-spin text-[#34E3A6]" />;
+  const s = data?.strategy;
+  const goTo = (t, dim) => { setTab(t); setFocusDim(dim || null); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const doExport = async (fmt) => {
+    setDl(fmt);
+    try {
+      const blob = await api.exportSeoStrategy(id, fmt);
+      const u = window.URL.createObjectURL(blob); const a = document.createElement("a");
+      a.href = u; a.download = `${(data?.name || "seo-strategy").replace(/[^a-z0-9]+/gi, "-")}.${fmt}`;
+      document.body.appendChild(a); a.click(); a.remove(); window.URL.revokeObjectURL(u);
+    } catch { /* noop */ } finally { setDl(""); }
+  };
+
+  return (
+    <div data-testid="seo-result">
+      <button onClick={onBack} className="text-sm osq-muted hover:text-white flex items-center gap-1 mb-3"><ArrowLeft className="h-4 w-4" /> All strategies</button>
+      <div className="flex items-center gap-2 flex-wrap mb-4">
+        <h1 className="text-2xl font-display font-extrabold">{data?.name}</h1>
+        <Pill cls="text-slate-300 bg-white/5 border-white/10">{titleCase(s?.scope || data?.scope)}</Pill>
+        <span className="text-xs osq-muted flex items-center gap-1"><Globe className="h-3 w-3" />{data?.website_domain}</span>
+        {s && <ExportMenu onExport={doExport} dl={dl} />}
+      </div>
+      {data?.status === "GENERATING" && !s ? (
+        <div className="osq-card rounded-2xl p-12 text-center" data-testid="seo-generating"><Loader2 className="h-8 w-8 animate-spin text-[#34E3A6] mx-auto mb-3" /><p className="font-semibold">Building your strategy...</p></div>
+      ) : !s ? <div className="osq-card rounded-2xl p-8 text-center osq-muted text-sm">This strategy has not been generated yet.</div> : (
+        <>
+          <div className="flex gap-1 overflow-x-auto border-b border-white/10 mb-5 -mx-1 px-1">
+            {TABS.map((t) => (
+              <button key={t.id} onClick={() => goTo(t.id)} className={cx("px-3 py-2 text-sm whitespace-nowrap border-b-2 -mb-px", tab === t.id ? "border-[#34E3A6] text-[#34E3A6]" : "border-transparent osq-muted hover:text-white")} data-testid={`tab-${t.id}`}>{t.label}</button>
+            ))}
+          </div>
+          {tab === "overview" && <Overview s={s} avail={s.source_availability} goTo={goTo} />}
+          {["technical", "on_page", "content", "aeo", "geo"].includes(tab) && <DimensionTab s={s} tabId={tab} focusDim={focusDim} />}
+          {tab === "off_page" && <OffPageTab s={s} />}
+          {tab === "roadmap" && <RoadmapTab s={s} />}
+          {tab === "checklist" && <ChecklistTab s={s} />}
+        </>
+      )}
+    </div>
+  );
+};
+
+const ExportMenu = ({ onExport, dl }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="ml-auto relative">
+      <button onClick={() => setOpen((o) => !o)} className="text-xs px-3 py-1.5 rounded-lg border border-white/15 osq-muted hover:text-white hover:border-white/30 flex items-center gap-1.5" data-testid="export-menu-btn">
+        {dl ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} Export</button>
+      {open && (
+        <div className="absolute right-0 mt-1 w-40 rounded-lg border border-white/12 bg-[#0d1420] shadow-xl z-20 overflow-hidden" data-testid="export-dropdown">
+          {[["pdf", "Download PDF"], ["csv", "Export CSV"], ["xlsx", "Export XLSX"]].map(([f, l]) => (
+            <button key={f} onClick={() => { setOpen(false); onExport(f); }} className="w-full text-left px-3 py-2 text-sm hover:bg-white/5" data-testid={`export-${f}`}>{l}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const Init = ({ it }) => (
+  <details className="rounded-xl border border-white/8 bg-white/[0.02]" data-testid="initiative-row">
+    <summary className="cursor-pointer p-3 flex items-center gap-2 flex-wrap list-none">
+      <Pill cls={PRIORITY_CLS[it.priority]}>{it.priority}</Pill>
+      {it.quick_win && <Pill cls="text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30 flex items-center gap-1"><Zap className="h-3 w-3" /> Quick win</Pill>}
+      <span className="font-medium text-sm flex-1 min-w-[160px]">{it.title}</span>
+      <span className="osq-muted text-[11px]">{it.execution_type} · impact {titleCase(it.impact)} · effort {titleCase(it.effort)} · score {it.opportunity_score}</span>
+      <ChevronRight className="h-4 w-4 osq-muted" />
+    </summary>
+    <div className="px-3 pb-3 text-xs osq-muted space-y-1.5">
+      <p><b className="text-slate-300">Objective:</b> {it.objective}</p>
+      <p><b className="text-slate-300">Why:</b> {it.rationale}</p>
+      {it.what_we_found && <p><b className="text-slate-300">What we found:</b> {it.what_we_found}</p>}
+      <p><b className="text-[#34E3A6]">First step:</b> {it.first_step}</p>
+      <p><b className="text-slate-300">Expected outcome:</b> {it.expected_outcome}</p>
+      <p><b className="text-slate-300">Acceptance:</b> {it.acceptance_criteria}</p>
+      {it.target_pages?.length > 0 && <p><b className="text-slate-300">Target pages:</b> {it.target_pages.slice(0, 4).map(short).join(", ")}</p>}
+      <div className="flex flex-wrap gap-1.5 pt-1">
+        {it.supported_by_multiple && <Pill cls="text-[#34E3A6] bg-[#34E3A6]/10 border-[#34E3A6]/30 flex items-center gap-1"><Layers className="h-3 w-3" /> Supported by {it.reinforcement_count} analyses</Pill>}
+        {(it.evidence_sources || []).map((e) => <Pill key={e}>{e}</Pill>)}
+        <Pill>Verify: {titleCase(it.verification_method)}</Pill>
+        <Pill>Owner: {it.owner_type}</Pill>
+      </div>
+    </div>
+  </details>
+);
+
+const Overview = ({ s, avail, goTo }) => {
+  const es = s.executive_summary || {};
+  const ov = s.overall || {};
+  const byId = (ids) => (ids || []).map((i) => s.initiatives.find((x) => x.initiative_id === i)).filter(Boolean);
+  return (
+    <div className="space-y-6">
+      <Card title="Strategy intelligence sources" testid="cr-sources">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {Object.entries(avail || {}).map(([k, v]) => (
+            <div key={k} className="rounded-lg border border-white/8 bg-white/[0.02] p-2.5">
+              <p className="text-[11px] osq-muted">{titleCase(k)}</p>
+              <p className={cx("text-xs font-medium", v.included ? "text-[#34E3A6]" : "text-slate-500")}>{v.included ? "Included" : "Not connected"}</p>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card title="Executive summary" testid="exec-summary">
+        <div className="grid sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+          {[["Current position", "current_position"], ["Biggest constraint", "biggest_constraint"], ["Biggest opportunity", "biggest_opportunity"], ["Strategic focus", "strategic_focus"], ["First priority", "first_priority"], ["90-day outcome", "ninety_day_outcome"]].map(([l, k]) => (
+            <div key={k}><p className="text-[11px] osq-muted uppercase tracking-wide">{l}</p><p className="mt-0.5">{es[k]}</p></div>
+          ))}
+        </div>
+      </Card>
+
+      <div className="osq-card rounded-2xl p-6 flex flex-col md:flex-row items-center gap-8" data-testid="search-presence">
+        <ScoreDonut value={ov.search_presence_score} status={ov.score_status} />
+        <div className="flex-1 w-full">
+          <p className="font-display font-bold mb-1">Search Presence — <span style={{ color: band(ov.search_presence_score || 0).color }}>{ov.score_label}</span></p>
+          <p className="osq-muted text-xs mb-3">Analysis coverage {Math.round((ov.analysis_coverage || 0) * 100)}% · Confidence {ov.confidence}. Coverage and confidence are separate from the score.</p>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2" data-testid="score-cards">
+            {(s.dimensions || []).map((d) => (
+              <button key={d.dimension} onClick={() => goTo(d.tab, d.dimension)} className="text-left rounded-xl border border-white/8 bg-white/[0.02] p-3 hover:border-[#34E3A6]/40 transition" data-testid={`score-card-${d.dimension.replace(/[^a-z]/gi, "-").toLowerCase()}`}>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium">{d.dimension}</span>
+                  <span className="text-sm font-bold" style={{ color: d.score != null ? band(d.score).color : "#64748b" }}>{d.score != null ? d.score : "—"}</span>
+                </div>
+                <div className="mt-1.5 h-1 rounded-full bg-white/8 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${d.score || 0}%`, background: d.score != null ? band(d.score).color : "#334155" }} /></div>
+                <p className="text-[10px] osq-muted mt-1">{titleCase(d.rating)}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid lg:grid-cols-2 gap-4">
+        <Card title="Top 5 priorities" testid="top-priorities">
+          <div className="space-y-2">{byId(s.top_priorities).map((it) => <Init key={it.initiative_id} it={it} />)}</div>
+        </Card>
+        <Card title="Quick wins" testid="quick-wins">
+          {byId(s.quick_wins).length ? <div className="space-y-2">{byId(s.quick_wins).map((it) => <Init key={it.initiative_id} it={it} />)}</div> : <p className="osq-muted text-sm">No low-effort quick wins identified right now.</p>}
+        </Card>
+      </div>
+
+      <Card title="Strategic pillars" testid="pillars">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {(s.pillars || []).map((p, i) => (
+            <div key={i} className="rounded-xl border border-white/8 bg-white/[0.02] p-3">
+              <div className="flex items-center gap-2 mb-1"><Pill cls={PRIORITY_CLS[p.priority]}>{p.priority}</Pill><p className="font-medium text-sm">{p.name}</p></div>
+              <p className="osq-muted text-xs">{p.objective}</p>
+              <p className="osq-muted text-[11px] mt-1">Goal: {p.business_goal}</p>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {(s.deprioritize || []).length > 0 && (
+        <Card title="Not recommended right now" testid="deprioritize">
+          <div className="space-y-1.5">{s.deprioritize.map((d, i) => <p key={i} className="text-sm"><b className="text-slate-300">{d.item}</b> <span className="osq-muted">— {d.why_not_now}</span></p>)}</div>
+        </Card>
+      )}
+
+      <RoadmapTab s={s} preview />
+      <Card title="Master checklist preview" testid="checklist-preview" right={<span className="text-[11px] osq-muted ml-auto">{Object.entries(s.checklist_counts || {}).map(([k, v]) => `${titleCase(k)} ${v}`).join(" · ")}</span>}>
+        <p className="osq-muted text-sm">Open the Master Checklist tab for all {(s.checklist || []).length} checks with filters.</p>
+      </Card>
+    </div>
+  );
+};
+
+const DimensionTab = ({ s, tabId, focusDim }) => {
+  const dims = (s.dimensions || []).filter((d) => d.tab === tabId);
+  const catName = { technical: "Technical", on_page: "On-Page", content: "Content", aeo: "AEO", geo: "GEO" }[tabId];
+  const inits = (s.initiatives || []).filter((i) => i.category === catName);
+  const checks = (s.checklist || []).filter((c) => c.category === catName);
+  return (
+    <div className="space-y-5" data-testid={`dim-tab-${tabId}`}>
+      {dims.map((d) => (
+        <div key={d.dimension} className={cx("osq-card rounded-2xl p-5", focusDim === d.dimension && "ring-1 ring-[#34E3A6]/50")} data-testid={`dimension-${d.dimension.replace(/[^a-z]/gi, "-").toLowerCase()}`}>
+          <div className="flex items-center gap-3 flex-wrap mb-3">
+            <h3 className="font-display font-bold">{d.dimension}</h3>
+            {d.score != null && <span className="text-lg font-bold" style={{ color: band(d.score).color }}>{d.score}</span>}
+            <Pill cls="text-slate-300 bg-white/5 border-white/10">{titleCase(d.rating)}</Pill>
+            <Pill>{titleCase(d.score_status || "")}</Pill>
+            <span className="osq-muted text-[11px] ml-auto">Coverage {Math.round((d.coverage || 0) * 100)}% · Confidence {d.confidence_score}</span>
+          </div>
+          <p className="text-sm osq-muted mb-3">{d.why}</p>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div><p className="text-[11px] font-semibold text-[#34E3A6] uppercase tracking-wide mb-1">Strengths</p>
+              <ul className="space-y-1">{(d.strengths || []).map((x, i) => <li key={i} className="text-xs osq-muted flex gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-[#34E3A6] shrink-0 mt-0.5" />{x}</li>)}{!(d.strengths || []).length && <li className="text-xs osq-muted">—</li>}</ul></div>
+            <div><p className="text-[11px] font-semibold text-amber-400 uppercase tracking-wide mb-1">Needs attention</p>
+              <ul className="space-y-1">{(d.weaknesses || []).map((x, i) => <li key={i} className="text-xs osq-muted flex gap-1.5"><AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0 mt-0.5" />{x}</li>)}{!(d.weaknesses || []).length && <li className="text-xs osq-muted">—</li>}</ul></div>
+          </div>
+          {d.recommended_action && <p className="text-xs mt-3"><b className="text-slate-300">Recommended:</b> <span className="osq-muted">{d.recommended_action}</span></p>}
+        </div>
+      ))}
+      {inits.length > 0 && <Card title="Initiatives"><div className="space-y-2">{inits.map((it) => <Init key={it.initiative_id} it={it} />)}</div></Card>}
+      {checks.length > 0 && <Card title={`${catName} checklist`}><ChecklistTable rows={checks} /></Card>}
+    </div>
+  );
+};
+
+const OffPageTab = ({ s }) => {
+  const op = s.off_page || {};
+  const inits = (s.initiatives || []).filter((i) => i.category === "Off-Page");
+  return (
+    <div className="space-y-5" data-testid="dim-tab-off_page">
+      <Card title="Off-page strategy readiness">
+        <div className="flex items-center gap-2 mb-3"><Pill cls="text-violet-300 bg-violet-500/12 border-violet-500/30">{titleCase(op.readiness_state || "")}</Pill></div>
+        <p className="osq-muted text-xs mb-3">OmniSearchIQ cannot see backlinks, referring domains, domain authority or link gaps — those require external data and are never fabricated.</p>
+        <div className="grid sm:grid-cols-2 gap-3">
+          <div><p className="text-[11px] font-semibold text-[#34E3A6] uppercase tracking-wide mb-1">Current trust / authority assets</p><ul className="space-y-1">{(op.current_assets || []).map((x, i) => <li key={i} className="text-xs osq-muted">· {x}</li>)}{!(op.current_assets || []).length && <li className="text-xs osq-muted">—</li>}</ul></div>
+          <div><p className="text-[11px] font-semibold text-amber-400 uppercase tracking-wide mb-1">Missing linkable assets</p><ul className="space-y-1">{(op.missing_assets || []).map((x, i) => <li key={i} className="text-xs osq-muted">· {x}</li>)}{!(op.missing_assets || []).length && <li className="text-xs osq-muted">—</li>}</ul></div>
+        </div>
+      </Card>
+      <Card title="Off-page opportunities">
+        <div className="space-y-2">
+          {(op.opportunities || []).map((o, i) => (
+            <details key={i} className="rounded-xl border border-white/8 bg-white/[0.02]" data-testid="offpage-opp">
+              <summary className="cursor-pointer p-3 flex items-center gap-2 flex-wrap list-none"><Pill cls={PRIORITY_CLS[o.priority]}>{o.priority}</Pill><span className="font-medium text-sm flex-1 min-w-[160px]">{o.opportunity}</span><span className="osq-muted text-[11px]">impact {titleCase(o.impact)} · effort {titleCase(o.effort)}</span><ChevronRight className="h-4 w-4 osq-muted" /></summary>
+              <div className="px-3 pb-3 text-xs osq-muted space-y-1">
+                <p><b className="text-slate-300">Why it fits:</b> {o.why_fits}</p>
+                <p><b className="text-slate-300">Recommended asset:</b> {o.recommended_asset}</p>
+                <p><b className="text-slate-300">Target:</b> {o.target_audience_type}</p>
+                <p><b className="text-[#34E3A6]">First step:</b> {o.first_step}</p>
+                <p><b className="text-slate-300">Expected outcome:</b> {o.expected_outcome}</p>
+                <p><b className="text-slate-300">Verification:</b> {o.verification}</p>
+              </div>
+            </details>
+          ))}
+        </div>
+      </Card>
+      {inits.length > 0 && <Card title="Off-page initiatives"><div className="space-y-2">{inits.map((it) => <Init key={it.initiative_id} it={it} />)}</div></Card>}
+      <Card title="External data required" testid="external-data">
+        <p className="osq-muted text-sm">Backlink profile, referring domains, competitor link gap, anchor distribution and lost/new links require an external backlink data source. These will plug in later — OmniSearchIQ never invents them.</p>
+      </Card>
+    </div>
+  );
+};
+
+const RoadmapTab = ({ s, preview }) => {
+  const byId = (ids) => (ids || []).map((i) => s.initiatives.find((x) => x.initiative_id === i)).filter(Boolean);
+  const cols = [["Days 1-30 · Foundation & quick wins", "days_1_30"], ["Days 31-60 · Build & implement", "days_31_60"], ["Days 61-90 · Authority & differentiation", "days_61_90"]];
+  return (
+    <div data-testid={preview ? "roadmap-preview" : "roadmap-tab"}>
+      {preview && <p className="text-xs font-semibold osq-muted uppercase tracking-wide mb-3 flex items-center gap-2"><MapIcon className="h-4 w-4" /> 90-day roadmap preview</p>}
+      <div className="grid md:grid-cols-3 gap-4">
+        {cols.map(([title, key]) => (
+          <div key={key} className="osq-card rounded-2xl p-4">
+            <h3 className="font-display font-bold text-sm mb-3">{title}</h3>
+            <div className="space-y-2">
+              {byId(s.roadmap?.[key]).map((it) => (
+                <div key={it.initiative_id} className="rounded-lg border border-white/8 bg-white/[0.02] p-2.5">
+                  <div className="flex items-center gap-1.5 mb-0.5 flex-wrap"><Pill cls={PRIORITY_CLS[it.priority]}>{it.priority}</Pill>{it.quick_win && <Zap className="h-3 w-3 text-[#34E3A6]" />}</div>
+                  <p className="text-xs font-medium">{it.title}</p>
+                  <p className="osq-muted text-[10px] mt-0.5">{it.category} · {titleCase(it.impact)} impact · {titleCase(it.effort)} effort</p>
+                </div>
+              ))}
+              {!byId(s.roadmap?.[key]).length && <p className="osq-muted text-xs">Nothing scheduled here.</p>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+const ChecklistTable = ({ rows }) => (
+  <div className="space-y-2">
+    {rows.map((c) => (
+      <details key={c.check_id} className="rounded-xl border border-white/8 bg-white/[0.02]" data-testid="checklist-row">
+        <summary className="cursor-pointer p-3 flex items-center gap-2 flex-wrap list-none">
+          <Pill cls={STATUS_CLS[c.status] || STATUS_CLS.NOT_APPLICABLE}>{titleCase(c.status)}</Pill>
+          {c.priority && c.priority !== "NONE" && <Pill cls={PRIORITY_CLS[c.priority]}>{c.priority}</Pill>}
+          <span className="font-medium text-sm flex-1 min-w-[160px]">{c.check}</span>
+          <span className="osq-muted text-[11px]">{c.subcategory}</span>
+          <ChevronRight className="h-4 w-4 osq-muted" />
+        </summary>
+        <div className="px-3 pb-3 text-xs osq-muted space-y-1">
+          {c.what_we_found && <p><b className="text-slate-300">What we found:</b> {c.what_we_found}</p>}
+          {c.evidence && <p><b className="text-slate-300">Evidence:</b> {c.evidence}</p>}
+          {c.why_it_matters && <p><b className="text-slate-300">Why it matters:</b> {c.why_it_matters}</p>}
+          {c.recommended_action && <p><b className="text-slate-300">Action:</b> {c.recommended_action}</p>}
+          {c.first_step && <p><b className="text-[#34E3A6]">First step:</b> {c.first_step}</p>}
+          {c.affected_pages?.length > 0 && <p><b className="text-slate-300">Affected:</b> {c.affected_pages.slice(0, 4).map(short).join(", ")}</p>}
+          <p className="pt-0.5"><Pill>Impact {titleCase(c.impact)}</Pill> <Pill>Effort {titleCase(c.effort)}</Pill> <Pill>Verify: {c.verification}</Pill></p>
+        </div>
+      </details>
+    ))}
+  </div>
+);
+
+const FILTERS = ["All", "Critical", "High", "Quick Wins", "Needs Attention", "Passed", "External Data Required", "Technical", "On-Page", "Content", "Off-Page", "AEO", "GEO"];
+const ChecklistTab = ({ s }) => {
+  const [f, setF] = useState("All");
+  const [q, setQ] = useState("");
+  const rows = (s.checklist || []).filter((c) => {
+    if (q && !`${c.check} ${c.subcategory} ${c.recommended_action}`.toLowerCase().includes(q.toLowerCase())) return false;
+    if (f === "All") return true;
+    if (f === "Critical") return c.priority === "CRITICAL";
+    if (f === "High") return c.priority === "HIGH";
+    if (f === "Quick Wins") return c.effort === "LOW" && ["HIGH", "CRITICAL"].includes(c.priority);
+    if (f === "Needs Attention") return c.status === "NEEDS_ATTENTION" || c.status === "HIGH_PRIORITY";
+    if (f === "Passed") return c.status === "PASSED";
+    if (f === "External Data Required") return c.status === "EXTERNAL_DATA_REQUIRED";
+    return c.category === f;
+  });
+  return (
+    <div data-testid="checklist-tab">
+      <div className="flex items-center gap-2 mb-3 flex-wrap">
+        <div className="relative flex-1 min-w-[180px]"><Search className="h-4 w-4 osq-muted absolute left-2.5 top-2.5" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search checks..." className="w-full bg-white/[0.03] border border-white/10 rounded-lg pl-8 pr-3 py-2 text-sm" data-testid="checklist-search" /></div>
+      </div>
+      <div className="flex gap-1.5 mb-4 flex-wrap">
+        {FILTERS.map((x) => <button key={x} onClick={() => setF(x)} className={cx("text-[11px] px-2.5 py-1 rounded-full border", f === x ? "border-[#34E3A6] text-[#34E3A6] bg-[#34E3A6]/10" : "border-white/10 osq-muted hover:text-white")} data-testid={`filter-${x.replace(/\s+/g, "-").toLowerCase()}`}>{x}</button>)}
+      </div>
+      <p className="osq-muted text-xs mb-3">{rows.length} of {(s.checklist || []).length} checks</p>
+      <ChecklistTable rows={rows} />
+    </div>
+  );
+};

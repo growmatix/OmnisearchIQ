@@ -27,6 +27,7 @@ import {
 } from "./omnisearchiq/pages/Features";
 import ContentStrategyPage from "./omnisearchiq/pages/ContentStrategyPage";
 import ContentStrategyV2 from "./omnisearchiq/pages/ContentStrategyV2";
+import SEOStrategyV2 from "./omnisearchiq/pages/SEOStrategyV2";
 import CompetitorResearchV2 from "./omnisearchiq/pages/CompetitorResearchV2";
 import EvidenceInspector from "./omnisearchiq/pages/EvidenceInspector";
 
@@ -92,7 +93,8 @@ function App() {
                 <Route path="content-strategy" element={<ContentStrategyV2 />} />
                 <Route path="content-strategy-legacy" element={<ContentStrategyPage />} />
                 <Route path="competitors" element={<CompetitorResearchV2 />} />
-                <Route path="seo-strategy" element={<SEOStrategy />} />
+                <Route path="seo-strategy" element={<SEOStrategyV2 />} />
+                <Route path="seo-strategy-legacy" element={<SEOStrategy />} />
                 <Route path="progress" element={<ProgressView />} />
                 <Route path="reports" element={<ReportsView />} />
                 <Route path="account" element={<AccountView />} />

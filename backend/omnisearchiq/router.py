@@ -1541,3 +1541,138 @@ async def get_page_scores(audit_id: str, user=Depends(get_current_user), limit: 
         except Exception:  # noqa: BLE001 — skip malformed page docs, never 500 the tab
             continue
     return out
+
+
+
+# ===================== Step 4A — SEO Strategy (Connected Intelligence) =====================
+from .v2 import seo_strategy as _v2seo
+
+
+class SeoStrategyCreate(_CSBase):
+    name: str
+    mode: str = "existing"                    # existing (Phase 1); other modes land in later phases
+    scope: str = "Existing Website"
+    website_id: _Opt[str] = None
+    website_url: _Opt[str] = None
+    business_context: _Dict[str, _Any] = {}
+
+
+async def _owned_seo_strategy(sid, user):
+    db = get_db()
+    d = await db[_v2seo.COL].find_one({"id": sid})
+    if not d:
+        raise HTTPException(status_code=404, detail="Strategy not found.")
+    if d["owner_id"] != user["id"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="No access to this strategy.")
+    d.pop("_id", None)
+    return d
+
+
+@router.get("/v2/seo-strategies")
+async def seo_list_strategies(user=Depends(get_current_user)):
+    db = get_db()
+    docs = await db[_v2seo.COL].find({"owner_id": user["id"]}).sort("updated_at", -1).to_list(100)
+    return [{"id": d["id"], "name": d["name"], "mode": d.get("mode"), "scope": d.get("scope"),
+             "website_domain": d.get("website_domain"), "status": d.get("status", "draft"),
+             "updated_at": d.get("updated_at"), "generated": bool(d.get("strategy"))} for d in docs]
+
+
+@router.get("/v2/seo-strategy/sources")
+async def seo_strategy_sources(website_id: str = None, url: str = None, user=Depends(get_current_user)):
+    """Preview which persisted analyses are available for a website (no reruns)."""
+    db = get_db()
+    w, st = await _cs_resolve_website(db, user, website_id, url)
+    if not w or not st.get("has_intelligence"):
+        return {"found": bool(w), "domain": st.get("domain"), "state": st["state"],
+                "has_intelligence": st.get("has_intelligence", False), "sources": None}
+    sources = await _v2seo.resolve_sources(st["audit_id"], w["id"])
+    return {"found": True, "website_id": w["id"], "domain": st["domain"], "url": st.get("url"),
+            "state": st["state"], "has_intelligence": True,
+            "sources": _v2seo.source_availability(sources, None)}
+
+
+@router.post("/v2/seo-strategies")
+async def seo_create_strategy(body: SeoStrategyCreate, user=Depends(get_current_user)):
+    db = get_db()
+    if body.mode != "existing":
+        raise HTTPException(status_code=400, detail="This strategy mode is not available yet.")
+    w, st = await _cs_resolve_website(db, user, body.website_id, body.website_url)
+    if not w:
+        raise HTTPException(status_code=404, detail="WEBSITE_NOT_FOUND")
+    if not st["has_intelligence"]:
+        raise HTTPException(status_code=409, detail="WEBSITE_ANALYSIS_REQUIRED")
+    doc = {"id": new_id(), "owner_id": user["id"], "name": (body.name or "").strip() or "SEO Strategy",
+           "mode": "existing", "scope": body.scope, "website_id": w["id"], "website_domain": st["domain"],
+           "audit_id": st["audit_id"], "business_context": body.business_context,
+           "status": "draft", "strategy": None, "context_hash": None,
+           "seo_version": _v2seo.SEO_VERSION, "created_at": now_iso(), "updated_at": now_iso()}
+    await db[_v2seo.COL].insert_one(doc)
+    return {k: v for k, v in doc.items() if k != "_id"}
+
+
+async def _run_seo_generation(sid, force):
+    db = get_db()
+    await db[_v2seo.COL].update_one({"id": sid}, {"$set": {"status": "GENERATING", "error": None, "updated_at": now_iso()}})
+
+    async def _bg():
+        try:
+            fresh = await db[_v2seo.COL].find_one({"id": sid})
+            await _v2seo.generate(fresh, force=force)
+        except Exception as e:  # noqa: BLE001
+            logging.getLogger("osq.v2.seo").error("seo strategy generation failed: %s", e)
+            await db[_v2seo.COL].update_one({"id": sid},
+                {"$set": {"status": "FAILED", "error": str(e)[:300], "updated_at": now_iso()}})
+
+    asyncio.create_task(_bg())
+
+
+@router.post("/v2/seo-strategies/{sid}/generate")
+async def seo_generate_strategy(sid: str, force: bool = False, user=Depends(get_current_user)):
+    await _owned_seo_strategy(sid, user)
+    await _run_seo_generation(sid, force)
+    return {"id": sid, "status": "GENERATING", "message": "Building your SEO strategy in the background."}
+
+
+@router.get("/v2/seo-strategies/{sid}/status")
+async def seo_strategy_status(sid: str, user=Depends(get_current_user)):
+    d = await _owned_seo_strategy(sid, user)
+    return {"id": sid, "status": d.get("status", "draft"), "generated": bool(d.get("strategy")),
+            "error": d.get("error")}
+
+
+@router.get("/v2/seo-strategies/{sid}")
+async def seo_get_strategy(sid: str, user=Depends(get_current_user)):
+    d = await _owned_seo_strategy(sid, user)
+    out = _clean(d)
+    if user.get("role") != "admin":
+        out.pop("_ai_meta", None)
+    return out
+
+
+@router.delete("/v2/seo-strategies/{sid}")
+async def seo_delete_strategy(sid: str, user=Depends(get_current_user)):
+    db = get_db()
+    await _owned_seo_strategy(sid, user)
+    await db[_v2seo.COL].delete_one({"id": sid})
+    return {"status": "deleted", "id": sid}
+
+
+@router.get("/v2/seo-strategies/{sid}/export.{fmt}")
+async def seo_export_strategy(sid: str, fmt: str, user=Depends(get_current_user)):
+    from fastapi.responses import Response
+    from .v2 import seo_strategy_export as _exp
+    d = await _owned_seo_strategy(sid, user)
+    if not d.get("strategy"):
+        raise HTTPException(status_code=409, detail="Generate the strategy first.")
+    safe = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in (d.get("name") or "seo-strategy"))[:60]
+    if fmt == "pdf":
+        return Response(content=_exp.build_pdf(d), media_type="application/pdf",
+                        headers={"Content-Disposition": f'attachment; filename="{safe}.pdf"'})
+    if fmt == "csv":
+        return Response(content=_exp.build_csv(d), media_type="text/csv",
+                        headers={"Content-Disposition": f'attachment; filename="{safe}.csv"'})
+    if fmt == "xlsx":
+        return Response(content=_exp.build_xlsx(d),
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": f'attachment; filename="{safe}.xlsx"'})
+    raise HTTPException(status_code=400, detail="Unsupported export format.")
