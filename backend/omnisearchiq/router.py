@@ -1622,7 +1622,8 @@ async def seo_create_strategy(body: SeoStrategyCreate, user=Depends(get_current_
 
 async def _run_seo_generation(sid, force):
     db = get_db()
-    await db[_v2seo.COL].update_one({"id": sid}, {"$set": {"status": "GENERATING", "error": None, "updated_at": now_iso()}})
+    await db[_v2seo.COL].update_one({"id": sid}, {"$set": {"status": "GENERATING", "error": None,
+        "progress_percent": 3, "progress_message": "Preparing your strategy", "updated_at": now_iso()}})
 
     async def _bg():
         try:
@@ -1647,7 +1648,8 @@ async def seo_generate_strategy(sid: str, force: bool = False, user=Depends(get_
 async def seo_strategy_status(sid: str, user=Depends(get_current_user)):
     d = await _owned_seo_strategy(sid, user)
     return {"id": sid, "status": d.get("status", "draft"), "generated": bool(d.get("strategy")),
-            "error": d.get("error")}
+            "progress_percent": d.get("progress_percent", 0),
+            "progress_message": d.get("progress_message"), "error": d.get("error")}
 
 
 @router.get("/v2/seo-strategies/{sid}")

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Loader2, Plus, Globe, ArrowLeft, Trash2, Target, Download, Zap, ChevronRight, Search,
@@ -17,9 +17,29 @@ const covLabel = (d) => {
   return titleCase(d?.rating);
 };
 
-const STAGES = ["Analyzing your intelligence", "Evaluating search readiness", "Evaluating content",
-  "Evaluating AEO readiness", "Evaluating GEO readiness", "Building strategic priorities",
-  "Creating your SEO checklist", "Building your 90-day roadmap", "Finalizing strategy"];
+const STAGE_SETS = {
+  existing: [[10, "Preparing your strategy"], [25, "Analyzing your website"], [40, "Understanding search structure"],
+    [55, "Evaluating technical, on-page & content"], [68, "Evaluating AEO & GEO readiness"],
+    [80, "Identifying priorities & quick wins"], [90, "Building your 90-day roadmap"],
+    [97, "Preparing checklist & details"], [100, "Finalizing strategy"]],
+  new_website: [[15, "Understanding business & offering"], [30, "Planning website architecture"],
+    [45, "Building search & content framework"], [60, "Planning AEO & GEO"], [75, "Building priorities"],
+    [90, "Creating your 90-day roadmap"], [100, "Finalizing strategy"]],
+  new_product: [[15, "Understanding your offering"], [30, "Planning destination & content"],
+    [45, "Building search & content framework"], [60, "Planning AEO & GEO"], [75, "Building priorities"],
+    [90, "Creating your 90-day roadmap"], [100, "Finalizing strategy"]],
+  single_page: [[20, "Analyzing the page & context"], [40, "Evaluating on-page & content"],
+    [60, "Evaluating AEO & GEO"], [75, "Identifying improvements"], [90, "Building the page checklist"],
+    [100, "Finalizing page strategy"]],
+  one_step: [[10, "Crawling website"], [25, "Understanding website"], [40, "Analyzing search readiness"],
+    [55, "Evaluating content"], [68, "Evaluating AEO & GEO"], [82, "Building strategy"],
+    [95, "Finalizing roadmap"], [100, "Finalizing strategy"]],
+};
+const labelFor = (m, pct) => {
+  const set = STAGE_SETS[m] || STAGE_SETS.existing;
+  for (const [u, l] of set) if (pct <= u) return l;
+  return set[set.length - 1][1];
+};
 
 const PRIORITY_CLS = {
   CRITICAL: "text-rose-300 bg-rose-500/12 border-rose-500/30",
@@ -121,7 +141,30 @@ const Setup = ({ onCancel, onReady }) => {
   const [name, setName] = useState("");
   const [ctx, setCtx] = useState({ primary_goal: "", target_audience: "", target_geography: "", primary_conversion_goal: "", primary_cta: "", priority_topics: "" });
   const [phase, setPhase] = useState("form");
-  const [stage, setStage] = useState(0);
+  const [progress, setProgress] = useState({ pct: 1, delayed: false });
+  const backendPctRef = useRef(1);
+
+  const pollUntilReady = async (id) => {
+    backendPctRef.current = 3;
+    setProgress({ pct: 3, delayed: false });
+    const started = Date.now();
+    const tick = setInterval(() => {
+      setProgress((p) => {
+        const cap = Math.min(backendPctRef.current + 6, 97);
+        return { pct: Math.max(p.pct, Math.min(cap, p.pct + 1)), delayed: Date.now() - started > 210000 };
+      });
+    }, 700);
+    try {
+      // eslint-disable-next-line no-constant-condition
+      while (true) {
+        await new Promise((r) => setTimeout(r, 4000));
+        const st = await api.seoStrategyStatus(id);
+        if (typeof st.progress_percent === "number") backendPctRef.current = Math.max(backendPctRef.current, st.progress_percent);
+        if (st.status === "FAILED") { clearInterval(tick); return "FAILED"; }
+        if (st.status !== "GENERATING" && st.status !== "draft") { clearInterval(tick); setProgress({ pct: 100, delayed: false }); return "done"; }
+      }
+    } catch (e) { clearInterval(tick); throw e; }
+  };
   const [err, setErr] = useState("");
   const { data: websites = [] } = useQuery({ queryKey: ["osq", "cs-websites"], queryFn: api.csWebsites });
 
@@ -138,24 +181,16 @@ const Setup = ({ onCancel, onReady }) => {
   const create = async () => {
     setErr("");
     if (!sources?.has_intelligence) { setErr("Analyze this website first (Website Audit) before building a strategy."); return; }
-    setPhase("generating"); setStage(0);
-    const stageTimer = setInterval(() => setStage((s) => Math.min(s + 1, STAGES.length - 1)), 12000);
+    setPhase("generating"); setProgress({ pct: 1, delayed: false });
     try {
       const created = await api.createSeoStrategy({ name: name.trim() || "SEO Strategy", mode: "existing",
         scope: "Existing Website", website_id: websiteId || undefined, website_url: websiteId ? undefined : url,
         business_context: { strategy_name: name, ...ctx, priority_topics: (ctx.priority_topics || "").split(",").map((s) => s.trim()).filter(Boolean) } });
       await api.generateSeoStrategyV2(created.id);
-      let status = "GENERATING";
-      while (status === "GENERATING" || status === "draft") {
-        await new Promise((r) => setTimeout(r, 5000));
-        const st = await api.seoStrategyStatus(created.id);
-        status = st.status;
-        if (status === "FAILED") { clearInterval(stageTimer); setErr("We could not build the strategy. Please try again."); setPhase("form"); return; }
-      }
-      clearInterval(stageTimer);
+      const res = await pollUntilReady(created.id);
+      if (res === "FAILED") { setErr("We could not build the strategy. Please try again."); setPhase("form"); return; }
       onReady(created.id);
     } catch (e) {
-      clearInterval(stageTimer);
       const d = e?.response?.data?.detail;
       setErr(d === "WEBSITE_ANALYSIS_REQUIRED" ? "This website needs a Website Audit first." : "Something went wrong. Please try again.");
       setPhase("form");
@@ -168,8 +203,7 @@ const Setup = ({ onCancel, onReady }) => {
   const createPlanning = async () => {
     setErr("");
     if (!name.trim() && !planCtx.brand_name && !planCtx.offering_name) { setErr("Please enter a name."); return; }
-    setPhase("generating"); setStage(0);
-    const stageTimer = setInterval(() => setStage((s) => Math.min(s + 1, STAGES.length - 1)), 12000);
+    setPhase("generating"); setProgress({ pct: 1, delayed: false });
     try {
       const bc = { strategy_name: name, ...planCtx };
       const created = await api.createSeoStrategy({
@@ -177,23 +211,25 @@ const Setup = ({ onCancel, onReady }) => {
         mode, business_context: bc,
         website_id: mode === "new_product" && websiteId ? websiteId : undefined });
       await api.generateSeoStrategyV2(created.id);
-      let status = "GENERATING";
-      while (status === "GENERATING" || status === "draft") {
-        await new Promise((r) => setTimeout(r, 5000));
-        const st = await api.seoStrategyStatus(created.id);
-        status = st.status;
-        if (status === "FAILED") { clearInterval(stageTimer); setErr("We could not build the strategy. Please try again."); setPhase("form"); return; }
-      }
-      clearInterval(stageTimer);
+      const res = await pollUntilReady(created.id);
+      if (res === "FAILED") { setErr("We could not build the strategy. Please try again."); setPhase("form"); return; }
       onReady(created.id);
-    } catch { clearInterval(stageTimer); setErr("Something went wrong. Please try again."); setPhase("form"); }
+    } catch { setErr("Something went wrong. Please try again."); setPhase("form"); }
   };
 
   if (phase === "generating") return (
     <div className="osq-card rounded-2xl p-12 text-center" data-testid="strategy-generating">
-      <Loader2 className="h-9 w-9 animate-spin text-[#34E3A6] mx-auto mb-4" />
-      <p className="font-display font-bold text-lg">{STAGES[stage]}...</p>
-      <p className="osq-muted text-sm mt-1">Building your connected strategy from persisted intelligence. This runs in the background.</p>
+      <div className="max-w-md mx-auto">
+        <Loader2 className="h-8 w-8 animate-spin text-[#34E3A6] mx-auto mb-4" />
+        <div className="flex items-center justify-between mb-2 gap-3">
+          <p className="font-display font-bold text-base text-left">{labelFor(mode, progress.pct)}</p>
+          <span className="text-[#34E3A6] font-bold tabular-nums" data-testid="progress-pct">{Math.round(progress.pct)}%</span>
+        </div>
+        <div className="h-2.5 w-full rounded-full bg-white/10 overflow-hidden">
+          <div className="h-full rounded-full bg-[#34E3A6] transition-all duration-500" style={{ width: `${progress.pct}%` }} data-testid="progress-bar" />
+        </div>
+        <p className="osq-muted text-xs mt-3">{progress.delayed ? "Analysis is taking longer than expected. Hang tight, we are still working." : "This runs in the background and usually takes a couple of minutes."}</p>
+      </div>
     </div>
   );
 
@@ -358,9 +394,26 @@ const Result = ({ id, onBack }) => {
         {s && <ExportMenu onExport={doExport} dl={dl} />}
       </div>
       {data?.status === "GENERATING" && !s ? (
-        <div className="osq-card rounded-2xl p-12 text-center" data-testid="seo-generating"><Loader2 className="h-8 w-8 animate-spin text-[#34E3A6] mx-auto mb-3" /><p className="font-semibold">Building your strategy...</p></div>
+        <div className="osq-card rounded-2xl p-12 text-center" data-testid="seo-generating">
+          <Loader2 className="h-8 w-8 animate-spin text-[#34E3A6] mx-auto mb-4" />
+          <div className="max-w-md mx-auto">
+            <div className="flex items-center justify-between mb-2 gap-3">
+              <p className="font-semibold text-left">{labelFor(data?.mode, data?.progress_percent || 3)}</p>
+              <span className="text-[#34E3A6] font-bold tabular-nums">{Math.round(data?.progress_percent || 3)}%</span>
+            </div>
+            <div className="h-2.5 w-full rounded-full bg-white/10 overflow-hidden"><div className="h-full rounded-full bg-[#34E3A6] transition-all duration-500" style={{ width: `${data?.progress_percent || 3}%` }} /></div>
+          </div>
+        </div>
       ) : !s ? <div className="osq-card rounded-2xl p-8 text-center osq-muted text-sm">This strategy has not been generated yet.</div> : (
         <>
+          {data?.status === "GENERATING" && (
+            <div className="rounded-xl border border-[#34E3A6]/30 bg-[#34E3A6]/[0.06] px-4 py-3 mb-4 flex items-center gap-3" data-testid="seo-regen-banner">
+              <Loader2 className="h-4 w-4 animate-spin text-[#34E3A6]" />
+              <span className="text-sm font-medium">Updating strategy</span>
+              <span className="text-sm osq-muted">{labelFor(data?.mode, data?.progress_percent || 3)}</span>
+              <span className="ml-auto text-[#34E3A6] font-bold text-sm tabular-nums">{Math.round(data?.progress_percent || 3)}%</span>
+            </div>
+          )}
           <div className="flex gap-1 overflow-x-auto border-b border-white/10 mb-5 -mx-1 px-1">
             {TABS.map((t) => (
               <button key={t.id} onClick={() => goTo(t.id)} className={cx("px-3 py-2 text-sm whitespace-nowrap border-b-2 -mb-px", tab === t.id ? "border-[#34E3A6] text-[#34E3A6]" : "border-transparent osq-muted hover:text-white")} data-testid={`tab-${t.id}`}>{t.label}</button>

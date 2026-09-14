@@ -584,6 +584,14 @@ def _context_hash(payload):
     return hashlib.md5((str(payload) + SEO_VERSION + _ai.PROMPT_VERSION).encode()).hexdigest()
 
 
+async def _set_progress(sid, pct, msg):
+    try:
+        await get_db()[COL].update_one({"id": sid}, {"$set": {"progress_percent": pct,
+            "progress_message": msg, "updated_at": _now()}})
+    except Exception:  # noqa: BLE001
+        pass
+
+
 # --------------------------------------------------------------------------- generate
 async def generate(strategy_doc, force=False):
     if strategy_doc.get("mode") in ("new_website", "new_product"):
@@ -596,6 +604,7 @@ async def generate(strategy_doc, force=False):
     sources = await resolve_sources(audit_id, website_id)
     availability = source_availability(sources, ctx)
     signals = build_signals(sources, ctx)
+    await _set_progress(strategy_doc["id"], 22, "Understanding your search structure")
     signals["category_scores_full"] = sources["scores"].get("categories", [])
     # Phase 1.2: consume persisted per-page deep intelligence -> recalculated coverage + scores
     try:
@@ -630,6 +639,7 @@ async def generate(strategy_doc, force=False):
     user_a = base + ("Produce the DIAGNOSIS layer: executive_summary (6 fields), a rating+reasoning for EACH of the "
                      "12 dimensions, 3-6 strategic pillars, the off_page readiness + business-fit opportunities, and "
                      "0-5 deprioritize items. Qualitative only - no numbers.")
+    await _set_progress(strategy_doc["id"], 34, "Evaluating technical, on-page and content signals")
     res_a = await _ai.chat_json(_SYS_A, user_a, SCHEMA_A, schema_name="seo_strategy_diagnosis", max_tokens=14000)
     meta_a = res_a.pop("_meta", {})
 
@@ -641,8 +651,10 @@ async def generate(strategy_doc, force=False):
                      "comprehensive master checklist of 18-28 specific checks spanning Technical, On-Page, Content, "
                      "Off-Page, AEO and GEO (at least 2 per category, and mark healthy checks PASSED). One initiative "
                      "per underlying problem; list every supporting source; everything must cite a specific page/topic.")
+    await _set_progress(strategy_doc["id"], 60, "Identifying priorities and quick wins")
     res_b = await _ai.chat_json(_SYS_B, user_b, SCHEMA_B, schema_name="seo_strategy_execution", max_tokens=22000)
     meta_b = res_b.pop("_meta", {})
+    await _set_progress(strategy_doc["id"], 88, "Building your 90-day roadmap and checklist")
 
     strategy = _finalize(res_a, res_b, signals)
     strategy["scope"] = strategy_doc.get("scope", "Existing Website")
@@ -666,7 +678,7 @@ async def generate(strategy_doc, force=False):
 
     await db[COL].update_one({"id": strategy_doc["id"]},
         {"$set": {"strategy": strategy, "context_hash": chash, "generated_at": _now(),
-                  "seo_version": SEO_VERSION, "status": "generated",
+                  "seo_version": SEO_VERSION, "status": "generated", "progress_percent": 100, "progress_message": "Strategy complete",
                   "_ai_meta": {"diagnosis": meta_a, "execution": meta_b}, "updated_at": _now()}})
     return strategy, False, 2
 
@@ -719,6 +731,7 @@ async def _generate_planning(strategy_doc, force=False):
                      "90-day outcome), a PLANNING rating+reasoning for EACH of the 12 dimensions (use PLANNED/"
                      "RECOMMENDED/REQUIRED_BEFORE_LAUNCH states, NOT audit scores), 3-6 strategic pillars, the "
                      "off_page LAUNCH readiness + business-fit opportunities, and 0-5 deprioritize items.")
+    await _set_progress(strategy_doc["id"], 30, "Planning website architecture and content framework")
     res_a = await _ai.chat_json(_SYS_PLAN, user_a, SCHEMA_A, schema_name="seo_strategy_plan_diag", max_tokens=13000)
     meta_a = res_a.pop("_meta", {})
 
@@ -729,6 +742,7 @@ async def _generate_planning(strategy_doc, force=False):
              "3-7 advanced opportunities; and a master checklist of 18-28 checks across Technical, On-Page, Content, "
              "Off-Page, AEO, GEO using PLANNED/RECOMMENDED statuses (this is pre-launch, so use PLANNED not PASSED). "
              "Everything specific to the offering; one initiative per underlying need.")
+    await _set_progress(strategy_doc["id"], 62, "Building priorities and 90-day roadmap")
     res_b = await _ai.chat_json(_SYS_PLAN, user_b, SCHEMA_B, schema_name="seo_strategy_plan_exec", max_tokens=22000)
     meta_b = res_b.pop("_meta", {})
 
@@ -746,6 +760,6 @@ async def _generate_planning(strategy_doc, force=False):
     strategy["source_versions"] = {"seo_version": SEO_VERSION, "prompt_version": _ai.PROMPT_VERSION}
     await db[COL].update_one({"id": strategy_doc["id"]},
         {"$set": {"strategy": strategy, "context_hash": chash, "generated_at": _now(),
-                  "seo_version": SEO_VERSION, "status": "generated",
+                  "seo_version": SEO_VERSION, "status": "generated", "progress_percent": 100, "progress_message": "Strategy complete",
                   "_ai_meta": {"diagnosis": meta_a, "execution": meta_b}, "updated_at": _now()}})
     return strategy, False, 2
