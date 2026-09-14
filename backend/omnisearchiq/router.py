@@ -2204,3 +2204,63 @@ async def set_primary_website(website_id: str, user=Depends(get_current_user)):
     await db.osq_websites.update_many({"owner_id": user["id"]}, {"$set": {"is_primary": False}})
     await db.osq_websites.update_one({"id": website_id}, {"$set": {"is_primary": True, "updated_at": now_iso()}})
     return {"id": website_id, "is_primary": True}
+
+
+# ===================== Website Audit V2.1 — Foundation (checkpoint registry + deterministic validators) =====================
+from .v2 import foundation as _v2fnd
+
+
+async def _owned_audit_or_403(db, audit_id, user):
+    a = await db.osq_audits.find_one({"id": audit_id})
+    if not a:
+        raise HTTPException(status_code=404, detail="Audit not found.")
+    if a.get("owner_id") != user["id"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Not authorized for this audit.")
+    return a
+
+
+@router.post("/v2/audits/{audit_id}/foundation")
+async def run_foundation_checks(audit_id: str, user=Depends(get_current_user)):
+    """Run deterministic Foundation validators over STORED audit data. No recrawl, no AI."""
+    db = get_db()
+    await _owned_audit_or_403(db, audit_id, user)
+    pages = await db.osq_v2_pages.find({"audit_id": audit_id}).to_list(500)
+    site = await db[_v2score.COL_SITE].find_one({"audit_id": audit_id})
+    findings = _v2fnd.run_deterministic(pages, site)
+    findings += _v2fnd.run_file_validators()  # stored run: file validators = ANALYSIS_PENDING
+    doc = {"audit_id": audit_id, "owner_id": (await db.osq_audits.find_one({"id": audit_id})).get("owner_id"),
+           "foundation_version": _v2fnd.FOUNDATION_VERSION, "findings": findings,
+           "counts": _foundation_counts(findings), "updated_at": now_iso()}
+    await db[_v2fnd.COL_FINDINGS].update_one({"audit_id": audit_id}, {"$set": doc}, upsert=True)
+    return {"audit_id": audit_id, "foundation_version": _v2fnd.FOUNDATION_VERSION,
+            "counts": doc["counts"], "findings": findings}
+
+
+def _foundation_counts(findings):
+    c = {"total": len(findings), "issue": 0, "needs_attention": 0, "opportunity": 0, "passed": 0, "other": 0}
+    for f in findings:
+        s = f["status"]
+        c["issue"] += s == _v2fnd.FAIL
+        c["needs_attention"] += s == _v2fnd.WARNING
+        c["opportunity"] += s == _v2fnd.OPPORTUNITY
+        c["passed"] += s == _v2fnd.PASS
+        c["other"] += s in (_v2fnd.NOT_APPLICABLE, _v2fnd.EXTERNAL_DATA_REQUIRED, _v2fnd.LIMITED_CONTEXT, _v2fnd.ANALYSIS_PENDING)
+    return c
+
+
+@router.get("/v2/audits/{audit_id}/foundation")
+async def get_foundation_checks(audit_id: str, user=Depends(get_current_user)):
+    db = get_db()
+    await _owned_audit_or_403(db, audit_id, user)
+    doc = await db[_v2fnd.COL_FINDINGS].find_one({"audit_id": audit_id})
+    if not doc:
+        return {"audit_id": audit_id, "findings": [], "counts": _foundation_counts([]), "status": "not_run"}
+    return {"audit_id": audit_id, "foundation_version": doc.get("foundation_version"),
+            "counts": doc.get("counts"), "findings": doc.get("findings", [])}
+
+
+@router.get("/v2/foundation/registry")
+async def get_foundation_registry(user=Depends(get_current_user)):
+    """Canonical checkpoint registry (stable IDs). Admin-facing definition source."""
+    return {"foundation_version": _v2fnd.FOUNDATION_VERSION, "count": len(_v2fnd.REGISTRY),
+            "checkpoints": [{"checkpoint_id": k, **v} for k, v in _v2fnd.REGISTRY.items()]}
