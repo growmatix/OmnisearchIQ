@@ -36,8 +36,9 @@ const WebsiteAudit = () => {
           <PageHeader title="Website Audit" subtitle="Analyze → Understand → Prioritize → Fix" />
         </div>
         {analyzed && (
-          <button onClick={() => setTab("Crawl Details")} className="btn-secondary text-sm shrink-0" data-testid="rerun-audit-button">
-            <RefreshCw className="h-4 w-4" /> Re-run audit
+          <button onClick={() => setTab("Crawl Details")} data-testid="rerun-audit-button"
+            className="inline-flex items-center gap-2 shrink-0 rounded-xl border border-[#34E3A6]/40 bg-[#34E3A6]/10 px-4 py-2 text-sm font-semibold text-[#34E3A6] hover:bg-[#34E3A6]/20 focus:outline-none focus:ring-2 focus:ring-[#34E3A6]/50 transition-colors">
+            <RefreshCw className="h-4 w-4" /> Re-run Audit
           </button>
         )}
       </div>

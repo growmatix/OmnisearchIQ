@@ -227,7 +227,12 @@ def compute(results, pages, site):
         tot_weight += weight
         items = cat_items[cat]
         strong = sorted([i for i in items if i[2] >= 0.85], key=lambda i: -i[3])[:3]
-        weak = sorted([i for i in items if i[2] < 0.7], key=lambda i: (i[3] * (1 - i[2])), reverse=True)[:3]
+        # explanation enrichment (does NOT change the score): every sub-90 category must
+        # surface at least one reason if any non-perfect signal exists.
+        weak_pool = [i for i in items if i[2] < 0.85]
+        if not weak_pool and sc < 90:
+            weak_pool = [i for i in items if i[2] < 1.0]
+        weak = sorted(weak_pool, key=lambda i: (i[3] * (1 - i[2])), reverse=True)[:3]
         categories.append({
             "category": cat, "weight": weight, "score": sc, "internal_score": sc,
             "score_status": "ESTABLISHED", "analysis_coverage": 1.0,
