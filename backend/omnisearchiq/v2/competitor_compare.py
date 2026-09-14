@@ -175,6 +175,27 @@ def _score_all(comp):
     return comp
 
 
+def _sanitize_str(s):
+    """Guarantee no raw escape codes / em-dashes ever reach customers."""
+    if not isinstance(s, str):
+        return s
+    if "\\u" in s:
+        try:
+            s = s.encode("utf-8").decode("unicode_escape")
+        except Exception:
+            pass
+    return (s.replace("\u2014", ", ").replace("\u2013", "-")
+             .replace("\u2192", "->").replace("\u00b7", "-").replace("\u2026", "..."))
+
+
+def _sanitize_text(obj):
+    if isinstance(obj, dict):
+        return {k: _sanitize_text(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_text(v) for v in obj]
+    return _sanitize_str(obj)
+
+
 async def analyze(research_doc):
     db = get_db()
     primary = await _primary_profile(db, research_doc["audit_id"])
@@ -196,7 +217,7 @@ async def analyze(research_doc):
     )
     result = await _ai.chat_json(_SYSTEM, user, SCHEMA, schema_name="competitor_comparison", max_tokens=16000)
     meta = result.pop("_meta", {})
-    comparison = _score_all(result)
+    comparison = _sanitize_text(_score_all(result))
     await db[COL_RESEARCH].update_one({"id": research_doc["id"]},
         {"$set": {"comparison": comparison, "status": "ANALYSIS_COMPLETE", "compare_version": COMPARE_VERSION,
                   "_ai_meta": meta, "analyzed_at": _now(), "updated_at": _now()}})
