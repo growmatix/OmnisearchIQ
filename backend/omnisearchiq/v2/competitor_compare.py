@@ -1,182 +1,335 @@
-"""Step 3A — Competitor comparison intelligence (deterministic aggregation + 1 AI synthesis).
+"""Step 3A.1 — Competitor COMPARISON-FIRST intelligence (deterministic + 1 AI synthesis).
 
-Runs against PERSISTED evidence only (no recrawl). Primary website context comes
-from the user's own persisted V2 intelligence; competitor context from stored
-competitor evidence/profiles. Provider details never surface to customers.
+Runs against PERSISTED evidence only (no recrawl). The primary website context comes
+from the user's own persisted V2 pages/evidence; competitor context from stored
+competitor evidence. Provider details never surface to customers.
+
+Design hierarchy (comparison-first):
+    COMPARE -> SHOW EVIDENCE -> EXPLAIN DIFFERENCE -> IDENTIFY STRENGTH/GAP -> RECOMMEND ACTION
+
+The customer's core question is "how does my website compare with these websites?".
+Recommendations are a downstream field, NEVER the headline.
 """
+import hashlib
+import re
 from collections import Counter
 from datetime import datetime, timezone
+from urllib.parse import urlparse
 
 from ..config import get_db
 from . import ai as _ai
 from .content_strategy import _opp_score, _priority_label  # reuse deterministic scoring
-from .competitor import COL_RESEARCH, COL_COMP_PAGES
+from .competitor import COL_RESEARCH, COL_COMP_PAGES, build_profile, _page_type, MEANINGFUL_MIN_WORDS
 from .scoring import COL_SITE, COL_PAGES
 
-COMPARE_VERSION = "cmp3a.1"
+COMPARE_VERSION = "cmp3a.2"
+
+_STOP = {"the", "and", "for", "with", "your", "our", "you", "are", "from", "that", "this",
+         "space", "spaces", "office", "offices", "india", "nukleus", "home", "page", "best",
+         "top", "all", "new", "more", "get", "how", "what", "why", "where", "near"}
 
 
 def _now():
     return datetime.now(timezone.utc).isoformat()
 
 
-async def _primary_profile(db, audit_id):
-    site = await db[COL_SITE].find_one({"audit_id": audit_id}) or {}
-    si = site.get("site_intelligence") or {}
-    pages = await db[COL_PAGES].find({"audit_id": audit_id}).to_list(2000)
-    types = Counter()
+# ----------------------------------------------------------------------------
+# Deterministic evidence normalisation (symmetric primary vs competitor)
+# ----------------------------------------------------------------------------
+def _schema_types(schema):
+    out = []
+    for s in (schema if isinstance(schema, list) else [schema]):
+        if isinstance(s, str):
+            out.append(s)
+        elif isinstance(s, dict):
+            t = s.get("@type") or s.get("type")
+            if isinstance(t, list):
+                out.extend(str(x) for x in t)
+            elif t:
+                out.append(str(t))
+    return out
+
+
+def _primary_pages_as_evidence(pages):
+    """Convert persisted V2 PageKnowledge into the SAME evidence shape competitors use,
+    so profiles / page-matching / synthesis compare apples-to-apples (ZERO AI)."""
+    ev = []
     for p in pages:
-        ai = p.get("ai_analysis") or {}
-        types[ai.get("page_type") or "content"] += 1
-    return {
-        "domain": (site.get("website_domain") or ""),
-        "meaningful_pages": len([p for p in pages if (p.get("main_content") or {}).get("word_count", 0) >= 60]),
-        "page_type_mix": dict(types),
-        "clusters": [c.get("name") for c in si.get("clusters", [])][:12],
-        "topic_gaps": si.get("topic_gaps", [])[:8],
-        "potential_overlaps": si.get("potential_overlaps", [])[:5],
-        "internal_authority_opportunities": si.get("internal_authority_opportunities", [])[:6],
-        "site_strengths": si.get("site_strengths", [])[:6],
-    }
+        ident = p.get("page_identity") or {}
+        url = ident.get("normalized_url") or ident.get("url")
+        if not url:
+            continue
+        md = p.get("metadata") or {}
+        h = p.get("headings") or {}
+        heads = []
+        for lvl in ("h1", "h2", "h3"):
+            heads.extend([x for x in (h.get(lvl) or []) if x])
+        mc = p.get("main_content") or {}
+        wc = mc.get("word_count", 0)
+        schema_types = _schema_types(p.get("schema") or [])
+        path = urlparse(url).path
+        ptype = _page_type(path, heads, schema_types)
+        ev.append({
+            "url": url,
+            "title": md.get("title"),
+            "meta_description": md.get("meta_description"),
+            "h1": (h.get("h1") or [None])[0],
+            "headings": heads[:12],
+            "word_count": wc,
+            "page_type": ptype,
+            "schema_types": schema_types,
+            "internal_link_count": len(p.get("internal_links") or []),
+            "has_author": bool(p.get("authors")),
+            "content_excerpt": (mc.get("text") or "")[:600],
+            "content_hash": hashlib.md5((mc.get("text") or "").encode("utf-8", "ignore")).hexdigest(),
+        })
+    return [e for e in ev if e["word_count"] >= MEANINGFUL_MIN_WORDS]
 
 
-def _competitor_context(profile, pages):
+def _profile_samples(pages, cap=40):
     by_type = {}
     for p in pages:
         by_type.setdefault(p.get("page_type"), []).append(p)
     samples = []
     for t, ps in by_type.items():
-        for p in ps[:3]:
+        for p in ps[:4]:
             samples.append({"url": p["url"], "page_type": t, "title": p.get("title"),
-                            "h1": p.get("h1"), "headings": (p.get("headings") or [])[:6]})
-    return {"domain": profile["domain"], "meaningful_pages": profile["meaningful_pages"],
-            "page_type_mix": profile["page_type_mix"], "primary_themes": profile["primary_themes"][:15],
-            "has_pricing": profile["has_pricing"], "has_comparison": profile["has_comparison"],
-            "has_case_studies": profile["has_case_studies"], "schema_types": list(profile["schema_types"].keys()),
-            "coverage_confidence": profile["coverage_confidence"], "sample_pages": samples[:40]}
+                            "h1": p.get("h1"), "headings": (p.get("headings") or [])[:6],
+                            "schema_types": (p.get("schema_types") or [])[:6]})
+    return samples[:cap]
 
 
-_SYSTEM = (
-    "You are OmniSearchIQ Competitor Intelligence. You compare a PRIMARY website's public content/search "
-    "architecture against user-supplied COMPETITOR websites, using ONLY the crawled public evidence provided. "
-    "GEO = Generative Engine Optimization (never geographic). Rules: NEVER fabricate traffic, rankings, search "
-    "volume, keyword difficulty, backlinks, domain authority, market share, or AI-citation data — you have none. "
-    "Compare only what the evidence supports. Use coverage-aware confidence; if a competitor was lightly crawled, "
-    "say INSUFFICIENT_EVIDENCE rather than 'weak'. Filter by business relevance to the primary site — a competitor "
-    "covering unrelated corporate-news is NOT a gap. Never say 'competitor ranks for X'; say 'competitor covers X "
-    "while the primary site currently does not'. Track competitor consensus ('covered by N of M analyzed competitors') "
-    "but never equate it with search demand. Identify BOTH competitive gaps AND primary-site strengths, and mark "
-    "Catch-Up vs Differentiation opportunities. For each opportunity set qualitative bands + is_blocking + "
-    "strategic_role honestly (CRITICAL must be rare — OmniSearchIQ computes the numeric score). Never output generic "
-    "advice like 'write more blogs' or 'add schema'. Every conclusion must be traceable to the provided evidence. "
-    "Return ONLY JSON matching the schema."
-)
+# ----------------------------------------------------------------------------
+# Deterministic website snapshot (factual counts + qualitative states, NO fake %)
+# ----------------------------------------------------------------------------
+def _crawl_completion(cov):
+    """Configured crawl completion (budget-based), SEPARATE from comparison confidence."""
+    if not cov:
+        return {"state": "COMPLETE", "detail": "Primary site evidence from your Website Audit."}
+    crawled = cov.get("meaningful_pages") or cov.get("pages_crawled") or 0
+    budget = cov.get("crawl_budget") or crawled or 1
+    if cov.get("reused"):
+        return {"state": "COMPLETE", "detail": f"{crawled} analyzed pages (reused persisted evidence)."}
+    pct = round(100 * min(crawled, budget) / max(1, budget))
+    state = "COMPLETE" if crawled >= budget else "PARTIAL"
+    return {"state": state, "budget": budget, "analyzed_pages": crawled,
+            "detail": f"Reached configured budget of {budget} analyzed pages." if state == "COMPLETE"
+                      else f"Analyzed {crawled} of a {budget}-page budget.", "budget_pct": pct}
 
+
+def _snapshot(profiles):
+    """Side-by-side factual snapshot table. Numbers are counts of ANALYZED pages only."""
+    rows = []
+
+    def cell(p, key):
+        return p.get(key)
+
+    rows.append({"metric": "Analyzed pages", "kind": "count",
+                 "values": {p["domain"]: p["meaningful_pages"] for p in profiles},
+                 "note": "Count of meaningful pages analyzed (not total site size)."})
+    # page-type coverage (union of observed types)
+    all_types = sorted({t for p in profiles for t in (p.get("page_type_mix") or {})})
+    for t in all_types:
+        if t in ("utility", "unknown", None):
+            continue
+        rows.append({"metric": f"{t.replace('_', ' ').title()} pages", "kind": "count",
+                     "values": {p["domain"]: (p.get("page_type_mix") or {}).get(t, 0) for p in profiles}})
+    # factual capability flags
+    for label, key in (("Pricing / plans page", "has_pricing"),
+                       ("Comparison (vs) page", "has_comparison"),
+                       ("Case studies", "has_case_studies")):
+        rows.append({"metric": label, "kind": "bool",
+                     "values": {p["domain"]: bool(p.get(key)) for p in profiles},
+                     "note": "Observed within analyzed pages." })
+    rows.append({"metric": "Guides / blog articles", "kind": "count",
+                 "values": {p["domain"]: p.get("has_guides", 0) for p in profiles}})
+    # factual schema presence (NO ranking/AI implication)
+    all_schema = sorted({s for p in profiles for s in (p.get("schema_types") or {})})
+    for s in all_schema:
+        rows.append({"metric": f"{s} schema", "kind": "count", "group": "schema",
+                     "values": {p["domain"]: (p.get("schema_types") or {}).get(s, 0) for p in profiles},
+                     "note": "Structured data observed. Presence is factual only; it does not imply rankings, AI citations or rich results."})
+    return rows
+
+
+# ----------------------------------------------------------------------------
+# Deterministic conceptual page matching (foundation only)
+# ----------------------------------------------------------------------------
+def _tokens(page):
+    text = " ".join([(page.get("title") or ""), (page.get("h1") or "")] + (page.get("headings") or []))
+    toks = set()
+    for w in re.split(r"[^a-z0-9]+", text.lower()):
+        if len(w) > 3 and w not in _STOP and w.isalpha():
+            toks.add(w)
+    return toks
+
+
+def _page_matches(primary_ev, comp_map, cap=12):
+    """Match primary pages to the most conceptually similar competitor page,
+    by page_type + heading/title token overlap. Deterministic, evidence-only."""
+    matches = []
+    prim = [p for p in primary_ev if p.get("page_type") not in ("utility", "unknown", None)]
+    prim.sort(key=lambda p: -len(_tokens(p)))
+    for pp in prim[:60]:
+        pt = _tokens(pp)
+        if len(pt) < 2:
+            continue
+        row = {"concept": (pp.get("h1") or pp.get("title") or pp["url"]),
+               "page_type": pp.get("page_type"),
+               "my_site": {"url": pp["url"], "title": pp.get("title")},
+               "competitors": []}
+        strong = False
+        for dom, pages in comp_map.items():
+            best, best_score = None, 0.0
+            for cp in pages:
+                if cp.get("page_type") != pp.get("page_type"):
+                    continue
+                ct = _tokens(cp)
+                if not ct:
+                    continue
+                overlap = len(pt & ct) / max(1, len(pt | ct))
+                if overlap > best_score:
+                    best, best_score = cp, overlap
+            if best and best_score >= 0.12:
+                strong = True
+                row["competitors"].append({"domain": dom, "url": best["url"],
+                                           "title": best.get("title"), "similarity": round(best_score, 2)})
+            else:
+                row["competitors"].append({"domain": dom, "url": None, "title": None,
+                                           "match": "NO_COMPARABLE_PAGE_OBSERVED"})
+        if strong:
+            matches.append(row)
+        if len(matches) >= cap:
+            break
+    return matches
+
+
+# ----------------------------------------------------------------------------
+# AI synthesis contract (comparison-first)
+# ----------------------------------------------------------------------------
+_STATE = {"type": "string", "enum": ["STRONG", "PRESENT", "PARTIAL", "NOT_OBSERVED",
+                                     "INSUFFICIENT_EVIDENCE", "DIFFERENT", "NOT_APPLICABLE"]}
+_VERDICT = {"type": "string", "enum": ["PRIMARY_STRONGER", "COMPETITOR_STRONGER",
+                                       "COMPARABLE", "MIXED", "INSUFFICIENT_EVIDENCE"]}
 _BAND = {"type": "string", "enum": ["High", "Medium", "Low"]}
-_STATE = {"type": "string", "enum": ["STRONGER", "COMPARABLE", "WEAKER", "DIFFERENT", "INSUFFICIENT_EVIDENCE", "NOT_APPLICABLE"]}
+_REL = {"type": "string", "enum": ["HIGHLY_RELEVANT", "RELEVANT", "ADJACENT", "LOW_RELEVANCE"]}
+_CATEGORY = {"type": "string", "enum": ["SERVICE_PRODUCT", "TOPIC_COVERAGE", "CONTENT_ARCHITECTURE",
+                                        "SEARCH_JOURNEY", "AEO", "GEO", "SCHEMA",
+                                        "COMPETITIVE_STRENGTH", "CONTENT_GAP"]}
+
+_SITE_STATE = {"type": "object", "additionalProperties": False,
+               "required": ["state", "summary", "evidence"],
+               "properties": {"state": _STATE, "summary": {"type": "string"},
+                              "evidence": {"type": "array", "items": {"type": "string"}}}}
+
+_COMP_STATE = {"type": "object", "additionalProperties": False,
+               "required": ["domain", "state", "summary", "evidence"],
+               "properties": {"domain": {"type": "string"}, "state": _STATE,
+                              "summary": {"type": "string"},
+                              "evidence": {"type": "array", "items": {"type": "string"}}}}
 
 SCHEMA = {
     "type": "object", "additionalProperties": False,
-    "required": ["summary", "analysis_confidence", "geo_state", "coverage_matrix", "competitive_strengths",
-                 "content_gaps", "topic_gaps", "question_gaps", "aeo_gaps", "geo_gaps",
-                 "journey_comparison", "architecture_comparison", "internal_authority_comparison",
-                 "competitive_opportunities"],
+    "required": ["overview", "comparison_dimensions", "opportunities", "geo_state", "schema_comparison_note"],
     "properties": {
-        "summary": {"type": "string"},
-        "analysis_confidence": {"type": "string", "enum": ["High", "Moderate", "Low"]},
-        "geo_state": {"type": "string", "enum": ["MATERIAL_COMPETITIVE_GAP", "PRIMARY_SITE_ADVANTAGE", "COMPARABLE", "INSUFFICIENT_EVIDENCE", "NO_MATERIAL_DIFFERENCE"]},
-        "coverage_matrix": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-            "required": ["concept", "primary", "competitors", "opportunity", "relevance", "confidence"],
-            "properties": {"concept": {"type": "string"}, "primary": _STATE,
-                "competitors": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-                    "required": ["domain", "state"], "properties": {"domain": {"type": "string"}, "state": _STATE}}},
-                "opportunity": {"type": "string"}, "relevance": {"type": "string", "enum": ["HIGHLY_RELEVANT", "RELEVANT", "ADJACENT", "LOW_RELEVANCE"]},
-                "confidence": _BAND}}},
-        "competitive_strengths": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-            "required": ["area", "evidence", "why"], "properties": {"area": {"type": "string"}, "evidence": {"type": "string"}, "why": {"type": "string"}}}},
-        "content_gaps": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-            "required": ["gap", "gap_type", "competitors_covering", "primary_status", "competitor_evidence", "why_it_matters",
-                         "intent", "journey_stage", "recommended_action", "relevance", "differentiation",
-                         "business_relevance", "coverage_gap", "journey_importance", "aeo_strength", "geo_strength", "effort", "confidence",
-                         "is_blocking", "strategic_role"],
-            "properties": {"gap": {"type": "string"},
-                "gap_type": {"type": "string", "enum": ["COMPETITOR_ONLY_PAGE_GAP", "SUBTOPIC_GAP", "QUESTION_GAP", "JOURNEY_GAP", "FORMAT_GAP", "ENTITY_GAP", "TRUST_EVIDENCE_GAP", "AEO_GAP", "GEO_GAP", "INTERNAL_AUTHORITY_GAP", "CLUSTER_GAP"]},
-                "competitors_covering": {"type": "integer"}, "primary_status": {"type": "string"},
-                "competitor_evidence": {"type": "string"}, "why_it_matters": {"type": "string"},
-                "intent": {"type": "string"}, "journey_stage": {"type": "string"}, "recommended_action": {"type": "string"},
-                "relevance": {"type": "string", "enum": ["HIGHLY_RELEVANT", "RELEVANT", "ADJACENT", "LOW_RELEVANCE"]},
-                "differentiation": {"type": "string", "enum": ["CATCH_UP", "DIFFERENTIATION"]},
-                "business_relevance": _BAND, "coverage_gap": _BAND, "journey_importance": _BAND,
-                "aeo_strength": _BAND, "geo_strength": _BAND, "effort": _BAND, "confidence": _BAND,
-                "is_blocking": {"type": "boolean"},
-                "strategic_role": {"type": "string", "enum": ["primary_conversion_destination", "core_structure", "severe_duplication", "dependency_for_many", "standard"]}}}},
-        "topic_gaps": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-            "required": ["topic", "primary_coverage", "competitor_coverage", "consensus", "intent", "journey_role", "relevance", "opportunity", "confidence"],
-            "properties": {"topic": {"type": "string"}, "primary_coverage": {"type": "string", "enum": ["MISSING", "WEAK", "SHARED", "PRIMARY_ADVANTAGE"]},
-                "competitor_coverage": {"type": "string"}, "consensus": {"type": "string"}, "intent": {"type": "string"},
-                "journey_role": {"type": "string"}, "relevance": {"type": "string", "enum": ["HIGHLY_RELEVANT", "RELEVANT", "ADJACENT", "LOW_RELEVANCE"]},
-                "opportunity": {"type": "string"}, "confidence": _BAND}}},
-        "question_gaps": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-            "required": ["question", "competitors_answering", "primary_status", "best_target_page", "recommended_placement", "relevance", "confidence"],
-            "properties": {"question": {"type": "string"}, "competitors_answering": {"type": "string"}, "primary_status": {"type": "string"},
-                "best_target_page": {"type": "string"}, "recommended_placement": {"type": "string"},
-                "relevance": {"type": "string", "enum": ["HIGHLY_RELEVANT", "RELEVANT", "ADJACENT", "LOW_RELEVANCE"]}, "confidence": _BAND}}},
-        "aeo_gaps": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-            "required": ["area", "competitor_evidence", "primary_status", "recommended_action", "confidence"],
-            "properties": {"area": {"type": "string"}, "competitor_evidence": {"type": "string"}, "primary_status": {"type": "string"},
-                "recommended_action": {"type": "string"}, "confidence": _BAND}}},
-        "geo_gaps": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-            "required": ["area", "state", "competitor_evidence", "primary_status", "recommended_action", "confidence"],
-            "properties": {"area": {"type": "string"},
-                "state": {"type": "string", "enum": ["MATERIAL_COMPETITIVE_GAP", "PRIMARY_SITE_ADVANTAGE", "COMPARABLE", "INSUFFICIENT_EVIDENCE", "NO_MATERIAL_DIFFERENCE"]},
-                "competitor_evidence": {"type": "string"}, "primary_status": {"type": "string"},
-                "recommended_action": {"type": "string"}, "confidence": _BAND}}},
-        "journey_comparison": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-            "required": ["stage", "primary", "competitors", "gap", "recommended_action"],
-            "properties": {"stage": {"type": "string"}, "primary": {"type": "string"}, "competitors": {"type": "string"},
-                "gap": {"type": "string"}, "recommended_action": {"type": "string"}}}},
-        "architecture_comparison": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-            "required": ["pattern", "primary", "competitors", "meaningful_difference"],
-            "properties": {"pattern": {"type": "string"}, "primary": {"type": "string"}, "competitors": {"type": "string"}, "meaningful_difference": {"type": "string"}}}},
-        "internal_authority_comparison": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-            "required": ["observation", "advantage"], "properties": {"observation": {"type": "string"}, "advantage": {"type": "string", "enum": ["PRIMARY", "COMPETITOR", "COMPARABLE"]}}}},
-        "competitive_opportunities": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-            "required": ["title", "type", "primary_target", "competitor_evidence", "primary_evidence", "topic", "intent",
-                         "journey_stage", "action", "competitor_consensus", "differentiation", "relevance",
-                         "business_relevance", "coverage_gap", "journey_importance", "aeo_strength", "geo_strength", "effort", "confidence",
-                         "is_blocking", "strategic_role"],
-            "properties": {"title": {"type": "string"}, "type": {"type": "string"}, "primary_target": {"type": "string"},
-                "competitor_evidence": {"type": "string"}, "primary_evidence": {"type": "string"}, "topic": {"type": "string"},
-                "intent": {"type": "string"}, "journey_stage": {"type": "string"},
+        "overview": {"type": "object", "additionalProperties": False,
+            "required": ["position_summary", "key_findings", "strengths", "top_gaps", "comparison_confidence"],
+            "properties": {
+                "position_summary": {"type": "string"},
+                "key_findings": {"type": "array", "items": {"type": "string"}},
+                "strengths": {"type": "array", "items": {"type": "string"}},
+                "top_gaps": {"type": "array", "items": {"type": "string"}},
+                "comparison_confidence": {"type": "string", "enum": ["High", "Moderate", "Low"]}}},
+        "comparison_dimensions": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+            "required": ["dimension", "category", "normalized_concept", "my_site", "competitors",
+                         "verdict_state", "verdict", "why", "relevance", "confidence",
+                         "differentiation", "recommended_action"],
+            "properties": {
+                "dimension": {"type": "string"},
+                "category": _CATEGORY,
+                "normalized_concept": {"type": "string"},
+                "my_site": _SITE_STATE,
+                "competitors": {"type": "array", "items": _COMP_STATE},
+                "verdict_state": _VERDICT,
+                "verdict": {"type": "string"},
+                "why": {"type": "string"},
+                "relevance": _REL,
+                "confidence": _BAND,
+                "differentiation": {"type": "string", "enum": ["CATCH_UP", "DIFFERENTIATION", "NOT_APPLICABLE"]},
+                "recommended_action": {"type": "string"}}}},
+        "opportunities": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+            "required": ["title", "category", "target", "action", "differentiation", "competitor_consensus",
+                         "evidence", "business_relevance", "coverage_gap", "journey_importance",
+                         "aeo_strength", "geo_strength", "effort", "confidence", "is_blocking", "strategic_role"],
+            "properties": {
+                "title": {"type": "string"}, "category": _CATEGORY, "target": {"type": "string"},
                 "action": {"type": "string", "enum": ["CREATE", "IMPROVE", "EXPAND", "DIFFERENTIATE", "REVIEW"]},
-                "competitor_consensus": {"type": "string"}, "differentiation": {"type": "string", "enum": ["CATCH_UP", "DIFFERENTIATION"]},
-                "relevance": {"type": "string", "enum": ["HIGHLY_RELEVANT", "RELEVANT", "ADJACENT", "LOW_RELEVANCE"]},
+                "differentiation": {"type": "string", "enum": ["CATCH_UP", "DIFFERENTIATION"]},
+                "competitor_consensus": {"type": "string"}, "evidence": {"type": "string"},
                 "business_relevance": _BAND, "coverage_gap": _BAND, "journey_importance": _BAND,
                 "aeo_strength": _BAND, "geo_strength": _BAND, "effort": _BAND, "confidence": _BAND,
                 "is_blocking": {"type": "boolean"},
-                "strategic_role": {"type": "string", "enum": ["primary_conversion_destination", "core_structure", "severe_duplication", "dependency_for_many", "standard"]}}}},
+                "strategic_role": {"type": "string", "enum": ["primary_conversion_destination", "core_structure",
+                                                              "severe_duplication", "dependency_for_many", "standard"]}}}},
+        "geo_state": {"type": "string", "enum": ["MATERIAL_COMPETITIVE_GAP", "PRIMARY_SITE_ADVANTAGE",
+                                                 "COMPARABLE", "INSUFFICIENT_EVIDENCE", "NO_MATERIAL_DIFFERENCE"]},
+        "schema_comparison_note": {"type": "string"},
     },
 }
 
+_SYSTEM = (
+    "You are OmniSearchIQ Competitor Intelligence. You compare a PRIMARY website against user-supplied "
+    "COMPETITOR websites using ONLY the crawled public evidence provided. Your output is COMPARISON-FIRST: "
+    "for every dimension you must state WHAT THE PRIMARY SITE HAS, WHAT EACH COMPETITOR HAS, HOW THEY DIFFER, "
+    "WHO IS STRONGER/WEAKER/COMPARABLE/DIFFERENT, WHY, the supporting EVIDENCE, and your CONFIDENCE. A recommended "
+    "action is a SMALL downstream field, only when action is genuinely warranted (else empty string). "
+    "\n\nHARD RULES:\n"
+    "- NEVER fabricate traffic, rankings, search volume, keyword difficulty, backlinks, domain authority, market "
+    "share, rich-result eligibility or AI-citation data. You have none.\n"
+    "- Schema is FACTUAL only. Never claim LocalBusiness -> Local Pack, FAQPage -> rankings, or schema -> AI "
+    "visibility / rich results. Only state which structured-data types were observed.\n"
+    "- GEO = Generative Engine Optimization (NEVER geographic / never about cities or locations). Judge GEO ONLY "
+    "from observable evidence of AI-answer readiness: entity clarity, entity relationships, fact/claim structure, "
+    "first-party evidence, expertise, case studies, original data/research, definitions, extractable explanations, "
+    "sourceworthiness. The GEO dimension MUST be titled around 'Generative Engine Optimization' and MUST NOT be "
+    "about geographic/city coverage. Geographic/city coverage belongs under SERVICE_PRODUCT or TOPIC_COVERAGE, "
+    "never GEO. Never say a competitor is 'better optimized for AI' without such evidence.\n"
+    "- COVERAGE-AWARE: crawls are page-capped. NEVER convert limited-crawl absence into confirmed site-wide "
+    "absence. Use 'NOT_OBSERVED' with language like 'No meaningful evidence of X within the analyzed pages' "
+    "(never 'competitor does not have X'). If a competitor was lightly analyzed for a dimension use "
+    "'INSUFFICIENT_EVIDENCE', not 'WEAKER'.\n"
+    "- Page counts are NOT authority. More pages != better. Judge on quality/coverage of relevant intent.\n"
+    "- Business relevance filter: a competitor covering unrelated topics is NOT a gap.\n"
+    "- Every conclusion must trace to the provided evidence (cite page URLs/titles in evidence arrays). No generic "
+    "advice like 'write more blogs' or 'add schema'.\n"
+    "- Produce comparison_dimensions across ALL relevant categories: SERVICE_PRODUCT, TOPIC_COVERAGE, "
+    "CONTENT_ARCHITECTURE, SEARCH_JOURNEY, AEO, GEO, SCHEMA, COMPETITIVE_STRENGTH (where the primary site leads), "
+    "and CONTENT_GAP. Include at least one COMPETITIVE_STRENGTH where the primary genuinely leads.\n"
+    "- For opportunities set qualitative bands + is_blocking + strategic_role honestly (CRITICAL must be rare; "
+    "OmniSearchIQ computes the numeric score). Return ONLY JSON matching the schema. Use plain punctuation, never "
+    "em dashes."
+)
 
-def _score_all(comp):
+
+# ----------------------------------------------------------------------------
+# Deterministic scoring of downstream opportunities
+# ----------------------------------------------------------------------------
+def _score_opportunities(comp):
     order = {"CRITICAL": 3, "HIGH": 2, "MEDIUM": 1, "LOW": 0}
-    for o in comp.get("competitive_opportunities", []):
+    for o in comp.get("opportunities", []):
         s, breakdown = _opp_score(o)
         o["opportunity_score"] = s
         o["score_components"] = breakdown
         o["priority"] = _priority_label(o, s)
-    comp["competitive_opportunities"].sort(key=lambda o: (-order[o["priority"]], -o.get("opportunity_score", 0)))
-    for g in comp.get("content_gaps", []):
-        s, _ = _opp_score(g)
-        g["opportunity_score"] = s
-        g["priority"] = _priority_label(g, s)
-    comp["content_gaps"].sort(key=lambda g: -g.get("opportunity_score", 0))
+    comp.get("opportunities", []).sort(
+        key=lambda o: (-order[o["priority"]], -o.get("opportunity_score", 0)))
     return comp
 
 
+# ----------------------------------------------------------------------------
+# Customer-facing text sanitisation (no raw escapes, no em dashes, clean spacing)
+# ----------------------------------------------------------------------------
 def _sanitize_str(s):
-    """Guarantee no raw escape codes / em-dashes ever reach customers, with clean punctuation."""
     if not isinstance(s, str):
         return s
     if "\\u" in s:
@@ -184,13 +337,18 @@ def _sanitize_str(s):
             s = s.encode("utf-8").decode("unicode_escape")
         except Exception:
             pass
-    import re as _re
-    s = s.replace("\u2013", "-").replace("\u2192", "->").replace("\u00b7", "-").replace("\u2026", "...")
-    # em-dash: collapse optional surrounding spaces into a single ", " (avoids "A ,  B")
-    s = _re.sub(r"\s*\u2014\s*", ", ", s)
-    s = _re.sub(r"[ \t]{2,}", " ", s)          # collapse runs of spaces
-    s = _re.sub(r"\s+([,.;:])", r"\1", s)      # no space before punctuation
-    return s.strip()
+    s = (s.replace("\u2013", "-").replace("\u2192", "->")
+          .replace("\u00b7", "-").replace("\u2026", "...")
+          .replace("\u2010", "-").replace("\u2011", "-")   # (non-breaking) hyphens
+          .replace("\u2018", "'").replace("\u2019", "'")
+          .replace("\u201c", '"').replace("\u201d", '"')
+          .replace("\u00a0", " "))                          # non-breaking space
+    # em dash -> comma clause; collapse any surrounding whitespace to a single ", "
+    s = re.sub(r"\s*\u2014\s*", ", ", s)
+    s = re.sub(r"\s+([,.;:!?])", r"\1", s)    # no space before punctuation
+    s = re.sub(r",\s*,+", ", ", s)            # collapse duplicate commas
+    s = re.sub(r"[ \t]{2,}", " ", s)          # collapse runs of spaces/tabs
+    return s.strip().strip(",").strip()
 
 
 def _sanitize_text(obj):
@@ -201,28 +359,83 @@ def _sanitize_text(obj):
     return _sanitize_str(obj)
 
 
+# ----------------------------------------------------------------------------
+# Orchestration
+# ----------------------------------------------------------------------------
 async def analyze(research_doc):
     db = get_db()
-    primary = await _primary_profile(db, research_doc["audit_id"])
-    primary["domain"] = research_doc.get("website_domain") or primary["domain"]
-    comp_ctx = []
-    for prof in research_doc.get("competitor_profiles", []):
-        pages = await db[COL_COMP_PAGES].find({"research_id": research_doc["id"], "domain": prof["domain"]}).to_list(200)
-        comp_ctx.append(_competitor_context(prof, pages))
+    audit_id = research_doc["audit_id"]
+    primary_domain = research_doc.get("website_domain") or ""
+
+    # --- Deterministic evidence (symmetric primary vs competitor) ---
+    primary_pages = await db[COL_PAGES].find({"audit_id": audit_id}).to_list(2000)
+    primary_ev = _primary_pages_as_evidence(primary_pages)
+    primary_profile = build_profile(primary_domain, primary_ev)
+
+    site = await db[COL_SITE].find_one({"audit_id": audit_id}) or {}
+    si = site.get("site_intelligence") or {}
+    primary_profile["is_primary"] = True
+    primary_profile["clusters"] = [c.get("name") for c in si.get("clusters", [])][:12]
+    primary_profile["site_strengths"] = si.get("site_strengths", [])[:6]
+
+    comp_map, comp_profiles = {}, []
+    coverage = research_doc.get("coverage", {})
+    for dom in research_doc.get("competitors", []):
+        pages = await db[COL_COMP_PAGES].find({"research_id": research_doc["id"], "domain": dom}).to_list(300)
+        comp_map[dom] = pages
+        prof = next((p for p in research_doc.get("competitor_profiles", []) if p["domain"] == dom), None)
+        comp_profiles.append(prof or build_profile(dom, pages))
+
+    all_profiles = [primary_profile] + comp_profiles
+
+    # --- Deterministic derived structures (ZERO AI) ---
+    snapshot = _snapshot(all_profiles)
+    page_matches = _page_matches(primary_ev, comp_map)
+    crawl_completion = {primary_domain: _crawl_completion(None)}
+    for dom in research_doc.get("competitors", []):
+        crawl_completion[dom] = _crawl_completion(coverage.get(dom))
+
+    # --- Compact evidence projection for the single synthesis call ---
+    def proj(profile, ev):
+        return {"domain": profile["domain"], "meaningful_pages": profile["meaningful_pages"],
+                "page_type_mix": profile.get("page_type_mix"), "schema_types": profile.get("schema_types"),
+                "primary_themes": profile.get("primary_themes", [])[:15],
+                "has_pricing": profile.get("has_pricing"), "has_comparison": profile.get("has_comparison"),
+                "has_case_studies": profile.get("has_case_studies"), "has_guides": profile.get("has_guides"),
+                "coverage_confidence": profile.get("coverage_confidence"),
+                "sample_pages": _profile_samples(ev)}
+
+    primary_payload = {**proj(primary_profile, primary_ev),
+                       "clusters": primary_profile["clusters"],
+                       "topic_gaps": si.get("topic_gaps", [])[:6],
+                       "site_strengths": primary_profile["site_strengths"]}
+    comp_payload = [proj(prof, comp_map[prof["domain"]]) for prof in comp_profiles]
+
     user = (
-        f"PRIMARY WEBSITE ({primary['domain']}):\n{primary}\n\n"
-        f"COMPETITORS ({len(comp_ctx)} analyzed):\n{comp_ctx}\n\n"
-        "Compare the primary website against these competitors using only this evidence. Produce the full "
-        "comparison JSON: coverage matrix, competitive strengths, classified content gaps, topic gaps, question "
-        "gaps, AEO gaps, GEO gaps (+geo_state), journey comparison, architecture comparison, internal-authority "
-        "comparison, and competitive opportunities. Filter out low-relevance competitor-only content. For every "
-        "opportunity and content gap give the qualitative bands + is_blocking + strategic_role (OmniSearchIQ "
-        "computes the numeric score). Mark CATCH_UP vs DIFFERENTIATION and state competitor consensus (N of "
-        f"{len(comp_ctx)})."
+        f"PRIMARY WEBSITE ({primary_domain}) analyzed evidence:\n{primary_payload}\n\n"
+        f"COMPETITORS ({len(comp_payload)} analyzed) evidence:\n{comp_payload}\n\n"
+        "Produce a COMPARISON-FIRST analysis. For EACH dimension give my_site + every competitor's state, "
+        "summary and evidence (cite page titles/URLs), then verdict_state + verdict + why + confidence + "
+        "relevance + differentiation, and only a recommended_action when action is genuinely warranted. "
+        "Cover SERVICE_PRODUCT, TOPIC_COVERAGE, CONTENT_ARCHITECTURE, SEARCH_JOURNEY, AEO, GEO, SCHEMA "
+        "(factual), at least one COMPETITIVE_STRENGTH where the primary leads, and the key CONTENT_GAP items. "
+        "Use NOT_OBSERVED / INSUFFICIENT_EVIDENCE coverage-aware language (analyzed pages only, never site-wide "
+        "absence). Then list downstream opportunities with qualitative bands + is_blocking + strategic_role. "
+        f"State competitor consensus as 'N of {len(comp_payload)}'."
     )
+
     result = await _ai.chat_json(_SYSTEM, user, SCHEMA, schema_name="competitor_comparison", max_tokens=16000)
     meta = result.pop("_meta", {})
-    comparison = _sanitize_text(_score_all(result))
+    result = _score_opportunities(result)
+
+    # Attach deterministic structures (kept out of AI to save tokens + stay factual)
+    result["profiles"] = _sanitize_text(all_profiles)
+    result["snapshot"] = snapshot
+    result["page_matches"] = _sanitize_text(page_matches)
+    result["crawl_completion"] = crawl_completion
+    comparison = _sanitize_text(result)
+    comparison["compare_version"] = COMPARE_VERSION
+
     await db[COL_RESEARCH].update_one({"id": research_doc["id"]},
         {"$set": {"comparison": comparison, "status": "ANALYSIS_COMPLETE", "compare_version": COMPARE_VERSION,
                   "_ai_meta": meta, "analyzed_at": _now(), "updated_at": _now()}})

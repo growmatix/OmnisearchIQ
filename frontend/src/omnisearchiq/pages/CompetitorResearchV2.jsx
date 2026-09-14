@@ -1,13 +1,21 @@
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Plus, Globe, ArrowLeft, ChevronRight, Trash2, Shield } from "lucide-react";
+import { Loader2, Plus, Globe, ArrowLeft, ChevronRight, Trash2, Shield, ExternalLink, Info } from "lucide-react";
+import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 
 const cx = (...a) => a.filter(Boolean).join(" ");
-const short = (u) => (u || "").replace(/^https?:\/\//, "").replace(/\/$/, "") || "\u2014";
-const Pill = ({ children, cls }) => <span className={cx("text-[10px] px-2 py-0.5 rounded-full border", cls || "osq-muted bg-white/6 border-white/10")}>{children}</span>;
+const short = (u) => (u || "").replace(/^https?:\/\//, "").replace(/\/$/, "") || "-";
+const label = (s) => (s || "").replace(/_/g, " ");
+const Pill = ({ children, cls }) => <span className={cx("text-[10px] px-2 py-0.5 rounded-full border whitespace-nowrap", cls || "osq-muted bg-white/6 border-white/10")}>{children}</span>;
+
 const PRIORITY = { CRITICAL: "text-rose-400 bg-rose-500/12 border-rose-500/30", HIGH: "text-orange-400 bg-orange-500/12 border-orange-500/30", MEDIUM: "text-amber-400 bg-amber-500/12 border-amber-500/30", LOW: "text-sky-400 bg-sky-500/12 border-sky-500/30" };
-const STATE_CLR = { STRONGER: "text-[#34E3A6]", WEAKER: "text-rose-400", COMPARABLE: "osq-muted", DIFFERENT: "text-[#8B7DFF]", INSUFFICIENT_EVIDENCE: "text-slate-500", NOT_APPLICABLE: "text-slate-600", STRONG: "text-[#34E3A6]", PRESENT: "text-sky-400", WEAK: "text-amber-400", MISSING: "text-rose-400" };
+// per-site state (what THAT site has)
+const STATE_CLR = { STRONG: "text-[#34E3A6] bg-[#34E3A6]/10 border-[#34E3A6]/30", PRESENT: "text-sky-400 bg-sky-500/10 border-sky-500/30", PARTIAL: "text-amber-400 bg-amber-500/10 border-amber-500/30", NOT_OBSERVED: "text-slate-400 bg-white/5 border-white/10", INSUFFICIENT_EVIDENCE: "text-slate-500 bg-white/5 border-white/10", DIFFERENT: "text-[#8B7DFF] bg-[#8B7DFF]/10 border-[#8B7DFF]/30", NOT_APPLICABLE: "text-slate-600 bg-white/5 border-white/10" };
+// comparison verdict
+const VERDICT_CLR = { PRIMARY_STRONGER: "text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30", COMPETITOR_STRONGER: "text-rose-400 bg-rose-500/12 border-rose-500/30", COMPARABLE: "text-slate-300 bg-white/6 border-white/12", MIXED: "text-amber-400 bg-amber-500/12 border-amber-500/30", INSUFFICIENT_EVIDENCE: "text-slate-500 bg-white/5 border-white/10" };
+const VERDICT_TXT = { PRIMARY_STRONGER: "Your site stronger", COMPETITOR_STRONGER: "Competitor stronger", COMPARABLE: "Comparable", MIXED: "Mixed", INSUFFICIENT_EVIDENCE: "Insufficient evidence" };
+const CAT_LABEL = { SERVICE_PRODUCT: "Service / Product", TOPIC_COVERAGE: "Topic Coverage", CONTENT_ARCHITECTURE: "Content Architecture", SEARCH_JOURNEY: "Search Journey", AEO: "AEO", GEO: "GEO", SCHEMA: "Schema", COMPETITIVE_STRENGTH: "Your Strength", CONTENT_GAP: "Content Gap" };
 
 export default function CompetitorResearchV2() {
   const [view, setView] = useState({ name: "list" });
@@ -20,6 +28,7 @@ export default function CompetitorResearchV2() {
   );
 }
 
+/* ------------------------------------------------------------------ Landing */
 const Landing = ({ onNew, onOpen }) => {
   const qc = useQueryClient();
   const { data: items = [], isLoading } = useQuery({ queryKey: ["osq", "competitor-research"], queryFn: () => api.listCompetitorResearch() });
@@ -29,16 +38,16 @@ const Landing = ({ onNew, onOpen }) => {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl md:text-3xl font-display font-extrabold">Competitor Research</h1>
-          <p className="osq-muted text-sm mt-1">Compare your website's public content, topic coverage, search journey, AEO/GEO readiness and site architecture with selected competitors.</p>
+          <p className="osq-muted text-sm mt-1">See exactly how your website compares with competitors, side by side, backed by evidence from their public pages.</p>
         </div>
         <button onClick={onNew} className="btn-primary" data-testid="new-research-btn"><Plus className="h-4 w-4" /> Analyze Competitors</button>
       </div>
-      <p className="text-[11px] osq-muted mb-4 flex items-center gap-1"><Shield className="h-3 w-3" /> Based on public website content &amp; structure. External ranking/traffic metrics are not included yet.</p>
+      <p className="text-[11px] osq-muted mb-4 flex items-center gap-1"><Shield className="h-3 w-3" /> Based on public website content and structure only. No traffic, ranking or search-volume estimates are used or invented.</p>
       {isLoading ? <Loader2 className="h-5 w-5 animate-spin text-[#34E3A6]" /> : !items.length ? (
         <div className="osq-card rounded-2xl p-10 text-center" data-testid="competitor-empty">
           <Globe className="h-8 w-8 text-[#34E3A6] mx-auto mb-3" />
           <p className="font-semibold">No competitor research yet</p>
-          <p className="osq-muted text-sm mt-1">Select a website and add up to 3 competitors to compare.</p>
+          <p className="osq-muted text-sm mt-1">Pick your website and add up to 3 competitors to compare.</p>
           <button onClick={onNew} className="btn-primary mx-auto mt-4" data-testid="empty-new-btn">Analyze Competitors</button>
         </div>
       ) : (
@@ -50,7 +59,7 @@ const Landing = ({ onNew, onOpen }) => {
                 <div className="flex gap-2 mt-1.5 flex-wrap items-center">
                   <span className="text-xs osq-muted flex items-center gap-1"><Globe className="h-3 w-3" />{r.website_domain}</span>
                   <Pill>{(r.competitors || []).length} competitors</Pill>
-                  <Pill cls={r.status === "ANALYSIS_COMPLETE" ? "text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30" : ""}>{(r.status || "").replace(/_/g, " ")}</Pill>
+                  <Pill cls={r.status === "ANALYSIS_COMPLETE" ? "text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30" : ""}>{label(r.status)}</Pill>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -65,31 +74,48 @@ const Landing = ({ onNew, onOpen }) => {
   );
 };
 
+/* -------------------------------------------------------------------- Setup */
 const Setup = ({ onCancel, onReady }) => {
   const { data: sites = [] } = useQuery({ queryKey: ["osq", "cs-websites"], queryFn: () => api.csWebsites() });
   const [name, setName] = useState("");
+  const [mode, setMode] = useState("select"); // select | url
   const [websiteId, setWebsiteId] = useState("");
+  const [urlInput, setUrlInput] = useState("");
+  const [resolved, setResolved] = useState(null); // {found, website_id, domain, state, has_intelligence}
+  const [resolving, setResolving] = useState(false);
   const [comps, setComps] = useState(["", "", ""]);
   const [phase, setPhase] = useState("form"); // form | crawling | analyzing
   const [err, setErr] = useState("");
   const inputCls = "w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#34E3A6]/50";
 
+  const resolveUrl = async () => {
+    const url = urlInput.trim();
+    if (!url) { setResolved(null); return; }
+    setResolving(true); setErr("");
+    try {
+      const r = await api.resolveWebsite({ url });
+      setResolved(r);
+    } catch { setResolved({ found: false }); }
+    setResolving(false);
+  };
+
+  const readyWebsiteId = mode === "select" ? websiteId : (resolved?.has_intelligence ? resolved.website_id : "");
+
   const run = async () => {
     setErr("");
     const competitors = comps.map((c) => c.trim()).filter(Boolean);
-    if (!websiteId) { setErr("Select a website."); return; }
+    if (!readyWebsiteId) { setErr("Choose an analyzed website (or enter a URL that has been analyzed)."); return; }
     if (!competitors.length) { setErr("Add at least one competitor domain."); return; }
     try {
-      const created = await api.createCompetitorResearch({ name: name || "Competitor research", website_id: websiteId, competitors });
+      const created = await api.createCompetitorResearch({ name: name || "Competitor research", website_id: readyWebsiteId, competitors });
       setPhase("crawling");
       await api.crawlCompetitorResearch(created.id, 60);
-      // poll crawl
       let status = "CRAWLING_COMPETITORS";
       while (status === "CRAWLING_COMPETITORS" || status === "NOT_STARTED") {
         await new Promise((r) => setTimeout(r, 5000));
         const s = await api.competitorResearchStatus(created.id);
         status = s.status;
-        if (status === "ANALYSIS_FAILED") { setErr("Competitor crawl failed. Please try different domains."); setPhase("form"); return; }
+        if (status === "ANALYSIS_FAILED") { setErr("Competitor analysis failed. Please try different domains."); setPhase("form"); return; }
       }
       setPhase("analyzing");
       await api.analyzeCompetitorResearch(created.id);
@@ -104,26 +130,67 @@ const Setup = ({ onCancel, onReady }) => {
     return (
       <div className="osq-card rounded-2xl p-10 text-center" data-testid="research-progress">
         <Loader2 className="h-8 w-8 animate-spin text-[#34E3A6] mx-auto mb-3" />
-        <p className="font-semibold">{phase === "crawling" ? "Analyzing competitor websites\u2026" : "Building your competitive comparison\u2026"}</p>
-        <p className="osq-muted text-sm mt-1">This can take a couple of minutes \u2014 OmniSearchIQ is reading public pages and comparing coverage.</p>
+        <p className="font-semibold">{phase === "crawling" ? "Reading competitor websites..." : "Building your side-by-side comparison..."}</p>
+        <p className="osq-muted text-sm mt-1">This can take a couple of minutes. OmniSearchIQ is reading public pages and comparing coverage.</p>
       </div>
     );
   }
+
   const usable = sites.filter((s) => s.has_intelligence);
   return (
     <div className="max-w-2xl" data-testid="research-setup">
       <button onClick={onCancel} className="text-sm osq-muted hover:text-white flex items-center gap-1 mb-4"><ArrowLeft className="h-4 w-4" /> Back</button>
       <h1 className="text-2xl font-display font-extrabold mb-4">Analyze Competitors</h1>
-      <div className="space-y-4 osq-card rounded-2xl p-6">
+      <div className="space-y-5 osq-card rounded-2xl p-6">
         <label className="block"><span className="text-xs font-medium osq-muted">Research Name</span>
           <input className={cx(inputCls, "mt-1")} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Competitive Landscape" data-testid="research-name" /></label>
-        <label className="block"><span className="text-xs font-medium osq-muted">Website (your primary site)</span>
-          <select className={cx(inputCls, "mt-1")} value={websiteId} onChange={(e) => setWebsiteId(e.target.value)} data-testid="research-website">
-            <option value="" className="bg-[#0B1120]">Select a website\u2026</option>
-            {usable.map((s) => <option key={s.website_id} value={s.website_id} className="bg-[#0B1120]">{s.domain}</option>)}
-          </select>
-          {!usable.length && <span className="text-[11px] text-amber-400">No analyzed websites yet \u2014 run a Website Audit first.</span>}
-        </label>
+
+        {/* Your website: URL entry OR analyzed-site selector */}
+        <div>
+          <span className="text-xs font-medium osq-muted">Your Website</span>
+          <div className="flex gap-2 mt-2 mb-3">
+            <button type="button" onClick={() => setMode("select")} data-testid="mode-select"
+              className={cx("text-xs px-3 py-1.5 rounded-lg border", mode === "select" ? "border-[#34E3A6]/50 text-[#34E3A6] bg-[#34E3A6]/10" : "border-white/10 osq-muted")}>Choose an analyzed website</button>
+            <button type="button" onClick={() => setMode("url")} data-testid="mode-url"
+              className={cx("text-xs px-3 py-1.5 rounded-lg border", mode === "url" ? "border-[#34E3A6]/50 text-[#34E3A6] bg-[#34E3A6]/10" : "border-white/10 osq-muted")}>Enter website URL</button>
+          </div>
+
+          {mode === "select" ? (
+            <>
+              <select className={inputCls} value={websiteId} onChange={(e) => setWebsiteId(e.target.value)} data-testid="research-website">
+                <option value="" className="bg-[#0B1120]">Select an analyzed website...</option>
+                {usable.map((s) => <option key={s.website_id} value={s.website_id} className="bg-[#0B1120]">{s.domain}</option>)}
+              </select>
+              {!usable.length && <span className="text-[11px] text-amber-400 mt-1 block">No analyzed websites yet. Run a Website Audit first, then compare.</span>}
+            </>
+          ) : (
+            <>
+              <div className="flex gap-2">
+                <input className={inputCls} value={urlInput} data-testid="research-url-input"
+                  onChange={(e) => { setUrlInput(e.target.value); setResolved(null); }} onBlur={resolveUrl}
+                  placeholder="yourwebsite.com" />
+                <button type="button" onClick={resolveUrl} className="text-xs px-3 rounded-lg border border-white/10 osq-muted hover:text-white whitespace-nowrap" data-testid="resolve-url-btn">Check</button>
+              </div>
+              {resolving && <span className="text-[11px] osq-muted mt-1 flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" /> Checking...</span>}
+              {resolved && !resolving && (
+                <div className="mt-2 text-[11px]" data-testid="resolve-state">
+                  {resolved.has_intelligence ? (
+                    <span className="text-[#34E3A6] flex items-center gap-1"><Shield className="h-3 w-3" /> {resolved.domain} is analyzed and ready to compare.</span>
+                  ) : resolved.found ? (
+                    <span className="text-amber-400">
+                      {resolved.domain}: analysis is {label(resolved.state).toLowerCase()}. <Link to="/app/audit" className="underline inline-flex items-center gap-0.5">View Website Audit <ExternalLink className="h-3 w-3" /></Link>
+                    </span>
+                  ) : (
+                    <span className="text-amber-400">
+                      Website analysis required. <Link to="/app/audit" className="underline inline-flex items-center gap-0.5">Analyze Website <ExternalLink className="h-3 w-3" /></Link> first, then come back to compare.
+                    </span>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
         <div>
           <span className="text-xs font-medium osq-muted">Competitor Websites (up to 3)</span>
           {comps.map((c, i) => (
@@ -132,133 +199,248 @@ const Setup = ({ onCancel, onReady }) => {
           ))}
         </div>
         {err && <p className="text-sm text-rose-400" data-testid="setup-error">{String(err)}</p>}
-        <button onClick={run} className="btn-primary w-full justify-center" data-testid="analyze-btn">Analyze Competitors</button>
+        <button onClick={run} disabled={!readyWebsiteId} className={cx("btn-primary w-full justify-center", !readyWebsiteId && "opacity-50 cursor-not-allowed")} data-testid="analyze-btn">Analyze Competitors</button>
       </div>
     </div>
   );
 };
 
-const TABS = ["Overview", "Competitor Comparison", "Content Gaps", "Topic Gaps", "AEO/GEO Gaps"];
+/* ------------------------------------------------------------------- Result */
+const TABS = ["Overview", "Competitor Comparison", "Content Gaps", "Topic Gaps", "AEO/GEO"];
 const Result = ({ id, onBack }) => {
   const [tab, setTab] = useState("Overview");
   const { data, isLoading } = useQuery({ queryKey: ["osq", "competitor-research", id], queryFn: () => api.getCompetitorResearch(id) });
   if (isLoading) return <Loader2 className="h-6 w-6 animate-spin text-[#34E3A6]" />;
   const c = data?.comparison;
   const domains = (data?.competitor_profiles || []).map((p) => p.domain);
+  const dims = c?.comparison_dimensions || [];
+  const byCat = (cats) => dims.filter((d) => cats.includes(d.category));
   return (
     <div data-testid="competitor-result">
       <button onClick={onBack} className="text-sm osq-muted hover:text-white flex items-center gap-1 mb-3"><ArrowLeft className="h-4 w-4" /> All research</button>
       <div className="flex items-center gap-2 flex-wrap mb-4">
         <h1 className="text-2xl font-display font-extrabold">{data?.name}</h1>
         <span className="text-xs osq-muted flex items-center gap-1"><Globe className="h-3 w-3" />{data?.website_domain}</span>
-        {c && <Pill cls="text-[#34E3A6] bg-[#34E3A6]/10 border-[#34E3A6]/30">Analysis confidence: {c.analysis_confidence}</Pill>}
+        {c && <Pill cls="text-[#34E3A6] bg-[#34E3A6]/10 border-[#34E3A6]/30">Comparison confidence: {c.overview?.comparison_confidence}</Pill>}
       </div>
-      {!c ? <div className="osq-card rounded-2xl p-8 text-center osq-muted text-sm">This research hasn't been analyzed yet.</div> : (
+      {!c ? <div className="osq-card rounded-2xl p-8 text-center osq-muted text-sm">This research has not been analyzed yet.</div> : (
         <>
           <div className="flex gap-1.5 overflow-x-auto border-b border-white/10 mb-5">
             {TABS.map((t) => <button key={t} onClick={() => setTab(t)} data-testid={`tab-${t.replace(/[^a-z]/gi, "-").toLowerCase()}`}
               className={cx("px-3 py-2 text-sm whitespace-nowrap border-b-2 -mb-px", tab === t ? "border-[#34E3A6] text-white" : "border-transparent osq-muted")}>{t}</button>)}
           </div>
           {tab === "Overview" && <Overview data={data} c={c} domains={domains} />}
-          {tab === "Competitor Comparison" && <Comparison c={c} domains={domains} />}
-          {tab === "Content Gaps" && <Gaps rows={c.content_gaps} kind="content" />}
-          {tab === "Topic Gaps" && <TopicGaps rows={c.topic_gaps} />}
-          {tab === "AEO/GEO Gaps" && <AeoGeo c={c} />}
+          {tab === "Competitor Comparison" && <Comparison c={c} domains={domains} dims={dims} />}
+          {tab === "Content Gaps" && <DimensionList rows={byCat(["CONTENT_GAP", "SERVICE_PRODUCT"])} domains={domains} testid="cr-content-gaps" empty="No material content gaps detected within analyzed pages." opps={(c.opportunities || [])} />}
+          {tab === "Topic Gaps" && <DimensionList rows={byCat(["TOPIC_COVERAGE", "CONTENT_ARCHITECTURE"])} domains={domains} testid="cr-topic-gaps" empty="No material topic gaps detected within analyzed pages." />}
+          {tab === "AEO/GEO" && <AeoGeo c={c} domains={domains} dims={byCat(["AEO", "GEO", "SCHEMA"])} />}
         </>
       )}
     </div>
   );
 };
 
-const Card = ({ title, children }) => <div className="osq-card rounded-2xl p-5"><p className="text-xs font-semibold osq-muted uppercase tracking-wide mb-3">{title}</p>{children}</div>;
+const Card = ({ title, children, testid }) => <div className="osq-card rounded-2xl p-5" data-testid={testid}><p className="text-xs font-semibold osq-muted uppercase tracking-wide mb-3">{title}</p>{children}</div>;
+const StateBadge = ({ state }) => <span className={cx("text-[10px] px-2 py-0.5 rounded-full border font-medium", STATE_CLR[state] || STATE_CLR.NOT_OBSERVED)}>{label(state)}</span>;
 
-const Overview = ({ data, c, domains }) => (
-  <div className="space-y-5" data-testid="cr-overview">
-    <div className="grid md:grid-cols-4 gap-3">
-      {[["Primary website", data.website_domain], ["Competitors", domains.join(", ")], ["Coverage", Object.values(data.coverage || {}).map((x) => `${x.meaningful_pages}p`).join(" / ")], ["Confidence", c.analysis_confidence]].map(([k, v]) => (
-        <div key={k} className="osq-card rounded-xl p-4"><p className="text-[11px] osq-muted">{k}</p><p className="font-semibold text-sm mt-1 break-words">{v || "\u2014"}</p></div>
-      ))}
+/* Core comparison-first card: My site vs each competitor + verdict + why + confidence + action */
+const ComparisonCard = ({ d, domains }) => (
+  <details className="osq-card rounded-xl overflow-hidden" data-testid="comparison-dimension">
+    <summary className="cursor-pointer p-4 flex items-center gap-2 flex-wrap list-none">
+      <Pill cls="bg-white/6 border-white/10 osq-muted">{CAT_LABEL[d.category] || label(d.category)}</Pill>
+      <span className="font-semibold text-sm flex-1 min-w-[180px]">{d.dimension}</span>
+      <span className={cx("text-[10px] px-2 py-0.5 rounded-full border font-medium", VERDICT_CLR[d.verdict_state])}>{VERDICT_TXT[d.verdict_state] || label(d.verdict_state)}</span>
+      <Pill>Confidence: {d.confidence}</Pill>
+      <ChevronRight className="h-4 w-4 osq-muted" />
+    </summary>
+    <div className="px-4 pb-4 space-y-3">
+      <div className="grid md:grid-cols-3 gap-3">
+        <SiteBlock heading="Your website" domain="" site={d.my_site} primary />
+        {d.competitors.map((cmp) => <SiteBlock key={cmp.domain} heading={cmp.domain} site={cmp} />)}
+      </div>
+      <div className="rounded-lg bg-white/[0.03] border border-white/8 p-3 space-y-1.5">
+        <p className="text-sm"><span className={cx("text-[10px] px-2 py-0.5 rounded-full border font-medium mr-2", VERDICT_CLR[d.verdict_state])}>{VERDICT_TXT[d.verdict_state] || label(d.verdict_state)}</span><b className="text-slate-200">Verdict:</b> {d.verdict}</p>
+        {d.why && <p className="text-xs osq-muted"><b className="text-slate-300">Why:</b> {d.why}</p>}
+        <p className="text-[11px] osq-muted">Relevance: {label(d.relevance)}
+          {d.differentiation && d.differentiation !== "NOT_APPLICABLE" && <> {" "}| {d.differentiation === "DIFFERENTIATION" ? "Differentiation" : "Catch-up"}</>}
+        </p>
+        {d.recommended_action && <p className="text-xs text-[#34E3A6]"><b>Recommended action:</b> {d.recommended_action}</p>}
+      </div>
     </div>
-    <p className="text-sm text-slate-300 leading-relaxed osq-card rounded-2xl p-5" data-testid="cr-summary">{c.summary}</p>
-    <div className="grid md:grid-cols-2 gap-4">
-      <Card title="Your competitive strengths">
-        <div className="space-y-2">{c.competitive_strengths.map((s, i) => <div key={i} className="text-sm"><p className="font-medium text-[#34E3A6]">{s.area}</p><p className="osq-muted text-xs">{s.why}</p></div>)}</div>
-      </Card>
-      <Card title="Top competitive opportunities">
-        <div className="space-y-2" data-testid="cr-top-opps">{c.competitive_opportunities.slice(0, 5).map((o, i) => (
-          <div key={i} className="text-sm flex items-start gap-2"><Pill cls={PRIORITY[o.priority]}>{o.priority}</Pill><div><p className="font-medium">{o.title} <span className="osq-muted text-[11px]">\u00b7 {o.opportunity_score}</span></p><p className="osq-muted text-xs">{o.differentiation === "DIFFERENTIATION" ? "Differentiation" : "Catch-up"} \u00b7 {o.competitor_consensus}</p></div></div>
+  </details>
+);
+
+const SiteBlock = ({ heading, site, primary }) => (
+  <div className={cx("rounded-lg border p-3", primary ? "border-[#34E3A6]/25 bg-[#34E3A6]/[0.04]" : "border-white/8 bg-white/[0.02]")}>
+    <div className="flex items-center justify-between gap-2 mb-1.5">
+      <p className={cx("text-xs font-semibold truncate", primary ? "text-[#34E3A6]" : "text-slate-200")}>{heading}</p>
+      <StateBadge state={site.state} />
+    </div>
+    <p className="text-xs text-slate-300 leading-relaxed">{site.summary}</p>
+    {(site.evidence || []).length > 0 && (
+      <ul className="mt-2 space-y-1">
+        {site.evidence.slice(0, 4).map((e, i) => <li key={i} className="text-[11px] osq-muted flex gap-1.5"><span className="text-slate-600 mt-0.5">-</span><span className="break-words">{e}</span></li>)}
+      </ul>
+    )}
+  </div>
+);
+
+/* --------------------------------------------------------------- Overview */
+const Overview = ({ data, c, domains }) => {
+  const ov = c.overview || {};
+  return (
+    <div className="space-y-5" data-testid="cr-overview">
+      <div className="grid md:grid-cols-4 gap-3">
+        {[["Your website", data.website_domain], ["Competitors", domains.join(", ")],
+          ["Comparison dimensions", (c.comparison_dimensions || []).length], ["Confidence", ov.comparison_confidence]].map(([k, v]) => (
+          <div key={k} className="osq-card rounded-xl p-4"><p className="text-[11px] osq-muted">{k}</p><p className="font-semibold text-sm mt-1 break-words">{v || "-"}</p></div>
+        ))}
+      </div>
+
+      <div className="osq-card rounded-2xl p-5" data-testid="cr-summary"><p className="text-xs font-semibold osq-muted uppercase tracking-wide mb-2">How you compare</p><p className="text-sm text-slate-300 leading-relaxed">{ov.position_summary}</p></div>
+
+      <CrawlConfidence c={c} domains={domains} website={data.website_domain} />
+
+      <div className="grid md:grid-cols-2 gap-4">
+        <Card title="Key findings" testid="cr-key-findings"><ul className="space-y-1.5">{(ov.key_findings || []).map((f, i) => <li key={i} className="text-sm text-slate-300 flex gap-2"><span className="text-[#34E3A6] mt-0.5">-</span>{f}</li>)}</ul></Card>
+        <Card title="Your competitive strengths" testid="cr-strengths"><ul className="space-y-1.5">{(ov.strengths || []).map((s, i) => <li key={i} className="text-sm text-[#34E3A6] flex gap-2"><span className="mt-0.5">+</span>{s}</li>)}</ul></Card>
+      </div>
+
+      <Card title="Top gaps to close" testid="cr-top-gaps"><ul className="grid md:grid-cols-2 gap-x-6 gap-y-1.5">{(ov.top_gaps || []).map((g, i) => <li key={i} className="text-sm text-slate-300 flex gap-2"><span className="text-amber-400 mt-0.5">!</span>{g}</li>)}</ul></Card>
+
+      <Snapshot c={c} domains={domains} website={data.website_domain} />
+
+      {(c.opportunities || []).length > 0 && (
+        <Card title="Recommended actions (if warranted)" testid="cr-top-opps">
+          <div className="space-y-2">{c.opportunities.slice(0, 5).map((o, i) => (
+            <div key={i} className="text-sm flex items-start gap-2"><Pill cls={PRIORITY[o.priority]}>{o.priority}</Pill><div><p className="font-medium">{o.title} <span className="osq-muted text-[11px]">score {o.opportunity_score}</span></p><p className="osq-muted text-xs">{o.differentiation === "DIFFERENTIATION" ? "Differentiation" : "Catch-up"} | {o.competitor_consensus}</p></div></div>
+          ))}</div>
+        </Card>
+      )}
+    </div>
+  );
+};
+
+const CrawlConfidence = ({ c, domains, website }) => {
+  const cc = c.crawl_completion || {};
+  return (
+    <div className="osq-card rounded-2xl p-4" data-testid="cr-crawl-confidence">
+      <p className="text-xs font-semibold osq-muted uppercase tracking-wide mb-2 flex items-center gap-1"><Info className="h-3 w-3" /> Coverage and confidence</p>
+      <p className="text-[11px] osq-muted mb-3">Crawl completion is how much of the configured page budget was analyzed. It is separate from comparison confidence. All findings describe the analyzed pages only, not the entire competitor site.</p>
+      <div className="grid sm:grid-cols-3 gap-2">
+        {[website, ...domains].map((dom) => { const v = cc[dom] || {}; return (
+          <div key={dom} className="rounded-lg bg-white/[0.03] border border-white/8 p-3">
+            <p className="text-xs font-semibold truncate">{dom}</p>
+            <p className="text-[11px] mt-1"><Pill cls={v.state === "COMPLETE" ? "text-[#34E3A6] bg-[#34E3A6]/10 border-[#34E3A6]/30" : "text-amber-400 bg-amber-500/10 border-amber-500/30"}>{v.state === "COMPLETE" ? "Crawl complete" : "Partial crawl"}</Pill></p>
+            <p className="text-[11px] osq-muted mt-1.5">{v.detail}</p>
+          </div>
+        ); })}
+      </div>
+    </div>
+  );
+};
+
+/* --------------------------------------------------------------- Comparison */
+const Comparison = ({ c, domains, dims }) => (
+  <div className="space-y-5" data-testid="cr-comparison">
+    <Snapshot c={c} domains={domains} website={null} embedded />
+    <div className="space-y-2">
+      <p className="text-xs font-semibold osq-muted uppercase tracking-wide">Side-by-side dimensions</p>
+      {dims.map((d, i) => <ComparisonCard key={i} d={d} domains={domains} />)}
+    </div>
+    <PageMatches c={c} domains={domains} />
+  </div>
+);
+
+/* Deterministic factual snapshot table (counts of analyzed pages + schema, no fake %) */
+const Snapshot = ({ c, domains, website, embedded }) => {
+  const rows = c.snapshot || [];
+  const cols = website ? [website, ...domains] : (rows[0] ? Object.keys(rows[0].values || {}) : [website, ...domains]);
+  const [showSchema, setShowSchema] = useState(false);
+  const visible = rows.filter((r) => r.group === "schema" ? showSchema : true);
+  return (
+    <div className="osq-card rounded-2xl p-2 overflow-x-auto" data-testid="cr-snapshot">
+      <div className="flex items-center justify-between px-3 py-2">
+        <p className="text-xs font-semibold osq-muted uppercase tracking-wide">Website snapshot (analyzed pages)</p>
+        <button onClick={() => setShowSchema((s) => !s)} className="text-[11px] osq-muted hover:text-white" data-testid="toggle-schema-rows">{showSchema ? "Hide" : "Show"} schema rows</button>
+      </div>
+      <table className="w-full text-sm min-w-[560px]">
+        <thead><tr className="text-left osq-muted text-xs border-b border-white/10">
+          <th className="py-2 px-3">Metric</th>{cols.map((d) => <th key={d} className="px-3">{d}</th>)}</tr></thead>
+        <tbody>{visible.map((r, i) => (
+          <tr key={i} className="border-b border-white/5" data-testid="snapshot-row">
+            <td className="py-2 px-3 text-slate-300">{r.metric}{r.note && <span className="block text-[10px] osq-muted">{r.note}</span>}</td>
+            {cols.map((d) => { const v = r.values?.[d]; return <td key={d} className="px-3">{r.kind === "bool" ? (v ? <span className="text-[#34E3A6]">Yes</span> : <span className="text-slate-500">Not observed</span>) : <span className="text-slate-200">{v ?? 0}</span>}</td>; })}
+          </tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
+};
+
+/* Generic list of comparison dimensions (used for Content Gaps + Topic Gaps tabs) */
+const DimensionList = ({ rows, domains, testid, empty, opps }) => (
+  <div className="space-y-2" data-testid={testid}>
+    {(!rows || !rows.length) ? <div className="osq-card rounded-2xl p-8 text-center osq-muted text-sm">{empty}</div>
+      : rows.map((d, i) => <ComparisonCard key={i} d={d} domains={domains} />)}
+    {opps && opps.length > 0 && (
+      <div className="osq-card rounded-2xl p-5 mt-2" data-testid="cr-gap-actions">
+        <p className="text-xs font-semibold osq-muted uppercase tracking-wide mb-3">Recommended actions</p>
+        <div className="space-y-2">{opps.map((o, i) => (
+          <details key={i} className="text-sm border-b border-white/5 pb-2" data-testid="opp-row">
+            <summary className="cursor-pointer flex items-center gap-2 flex-wrap list-none">
+              <Pill cls={PRIORITY[o.priority]}>{o.priority}</Pill><span className="font-medium">{o.title}</span>
+              <span className="osq-muted text-[11px] ml-auto">{o.action} | score {o.opportunity_score}</span>
+            </summary>
+            <div className="mt-2 text-xs osq-muted space-y-1">
+              <p><b className="text-slate-300">Evidence:</b> {o.evidence}</p>
+              <p><b className="text-slate-300">Target:</b> {o.target} <Pill>{o.differentiation === "DIFFERENTIATION" ? "Differentiation" : "Catch-up"}</Pill> <span className="ml-1">{o.competitor_consensus}</span></p>
+            </div>
+          </details>
         ))}</div>
-      </Card>
+      </div>
+    )}
+  </div>
+);
+
+/* --------------------------------------------------------------- AEO / GEO */
+const AeoGeo = ({ c, domains, dims }) => (
+  <div className="space-y-4" data-testid="cr-aeo-geo">
+    <div className="osq-card rounded-2xl p-4">
+      <p className="text-xs font-semibold osq-muted uppercase tracking-wide mb-1">Generative Engine Optimization (GEO)</p>
+      <p className="text-[11px] osq-muted">GEO is about how AI answer engines can understand and cite your content: entity clarity, factual structure, first-party evidence and extractable explanations. It is not about geography. Overall state: <b className="text-slate-300">{label(c.geo_state)}</b>.</p>
     </div>
-  </div>
-);
-
-const Comparison = ({ c, domains }) => (
-  <div className="osq-card rounded-2xl p-2 overflow-x-auto" data-testid="cr-comparison">
-    <table className="w-full text-sm min-w-[640px]">
-      <thead><tr className="text-left osq-muted text-xs border-b border-white/10">
-        <th className="py-2 px-3">Topic / Concept</th><th className="px-3">My site</th>{domains.map((d) => <th key={d} className="px-3">{d}</th>)}<th className="px-3">Relevance</th></tr></thead>
-      <tbody>{c.coverage_matrix.map((r, i) => (
-        <tr key={i} className="border-b border-white/5" data-testid="matrix-row">
-          <td className="py-2 px-3 font-medium">{r.concept}</td>
-          <td className={cx("px-3 font-semibold", STATE_CLR[r.primary])}>{r.primary}</td>
-          {domains.map((d) => { const m = (r.competitors || []).find((x) => x.domain === d); return <td key={d} className={cx("px-3", STATE_CLR[m?.state])}>{m?.state || "\u2014"}</td>; })}
-          <td className="px-3 text-xs osq-muted">{(r.relevance || "").replace(/_/g, " ")}</td>
-        </tr>
-      ))}</tbody>
-    </table>
-  </div>
-);
-
-const Gaps = ({ rows, kind }) => (
-  <div className="space-y-2" data-testid="cr-content-gaps">
-    {rows.map((g, i) => (
-      <details key={i} className="osq-card rounded-xl p-4" data-testid="gap-row">
-        <summary className="cursor-pointer flex items-center gap-2 flex-wrap">
-          <Pill cls={PRIORITY[g.priority]}>{g.priority}</Pill>
-          <Pill>{(g.gap_type || "").replace(/_/g, " ")}</Pill>
-          <span className="font-medium text-sm">{g.gap}</span>
-          <span className="osq-muted text-[11px] ml-auto">Covered by {g.competitors_covering} \u00b7 {(g.relevance || "").replace(/_/g, " ")}</span>
-        </summary>
-        <div className="mt-3 text-xs space-y-1.5 osq-muted">
-          <p><b className="text-slate-300">Competitor evidence:</b> {g.competitor_evidence}</p>
-          <p><b className="text-slate-300">Your site:</b> {g.primary_status}</p>
-          <p><b className="text-slate-300">Why it matters:</b> {g.why_it_matters}</p>
-          <p><b className="text-slate-300">Recommended action:</b> {g.recommended_action} <Pill>{g.differentiation === "DIFFERENTIATION" ? "Differentiation" : "Catch-up"}</Pill></p>
-          <p className="text-[11px]">Intent: {g.intent} \u00b7 Journey: {g.journey_stage} \u00b7 Score {g.opportunity_score} \u00b7 Confidence {g.confidence}</p>
-        </div>
-      </details>
-    ))}
-  </div>
-);
-
-const TopicGaps = ({ rows }) => (
-  <div className="space-y-2" data-testid="cr-topic-gaps">
-    {rows.map((t, i) => (
-      <div key={i} className="osq-card rounded-xl p-4 text-sm" data-testid="topic-row">
-        <div className="flex items-center gap-2 flex-wrap"><span className={cx("font-semibold", STATE_CLR[t.primary_coverage])}>{(t.primary_coverage || "").replace(/_/g, " ")}</span><span className="font-medium">{t.topic}</span><span className="osq-muted text-[11px] ml-auto">{t.consensus}</span></div>
-        <p className="osq-muted text-xs mt-1.5">{t.opportunity}</p>
-        <p className="osq-muted text-[11px] mt-1">Competitor coverage: {t.competitor_coverage} \u00b7 Intent: {t.intent} \u00b7 {(t.relevance || "").replace(/_/g, " ")}</p>
+    {dims.map((d, i) => <ComparisonCard key={i} d={d} domains={domains} />)}
+    {c.schema_comparison_note && (
+      <div className="osq-card rounded-2xl p-4" data-testid="cr-schema-note">
+        <p className="text-xs font-semibold osq-muted uppercase tracking-wide mb-1">Schema (factual)</p>
+        <p className="text-xs text-slate-300 leading-relaxed">{c.schema_comparison_note}</p>
+        <p className="text-[10px] osq-muted mt-1.5">Structured-data presence is factual only. It does not guarantee rankings, rich results or AI citations.</p>
       </div>
-    ))}
+    )}
   </div>
 );
 
-const AeoGeo = ({ c }) => (
-  <div className="grid md:grid-cols-2 gap-4" data-testid="cr-aeo-geo">
-    <Card title="AEO \u2014 answer-engine gaps">
-      <div className="space-y-3">
-        {c.question_gaps.map((q, i) => <div key={i} className="text-sm"><p className="font-medium">{q.question}</p><p className="osq-muted text-xs">Competitors: {q.competitors_answering} \u00b7 You: {q.primary_status} \u2192 {q.recommended_placement}</p></div>)}
-        {c.aeo_gaps.map((a, i) => <div key={i} className="text-sm border-t border-white/5 pt-2"><p className="font-medium">{a.area}</p><p className="osq-muted text-xs">{a.recommended_action}</p></div>)}
-        {!c.question_gaps.length && !c.aeo_gaps.length && <p className="osq-muted text-xs">No material AEO gaps detected.</p>}
-      </div>
-    </Card>
-    <Card title="GEO \u2014 generative-engine gaps">
-      <p className="text-[11px] osq-muted mb-2">State: {(c.geo_state || "").replace(/_/g, " ")}</p>
-      <div className="space-y-3">
-        {c.geo_gaps.map((g, i) => <div key={i} className="text-sm"><p className="font-medium">{g.area} <Pill>{(g.state || "").replace(/_/g, " ")}</Pill></p><p className="osq-muted text-xs">{g.competitor_evidence}</p><p className="osq-muted text-xs">{g.recommended_action}</p></div>)}
-        {!c.geo_gaps.length && <p className="osq-muted text-xs">{c.geo_state === "INSUFFICIENT_EVIDENCE" ? "Insufficient evidence to assess GEO." : "No material GEO difference detected."}</p>}
-      </div>
-    </Card>
-  </div>
-);
+/* --------------------------------------------------------------- Page matches */
+const PageMatches = ({ c, domains }) => {
+  const rows = c.page_matches || [];
+  if (!rows.length) return null;
+  return (
+    <div className="osq-card rounded-2xl p-2 overflow-x-auto" data-testid="cr-page-matches">
+      <p className="text-xs font-semibold osq-muted uppercase tracking-wide px-3 py-2">Conceptual page matches</p>
+      <p className="text-[11px] osq-muted px-3 pb-2">The most similar competitor page to key pages on your site (by page type and topic). A foundation for deeper page-level comparison.</p>
+      <table className="w-full text-sm min-w-[640px]">
+        <thead><tr className="text-left osq-muted text-xs border-b border-white/10">
+          <th className="py-2 px-3">Your page</th>{domains.map((d) => <th key={d} className="px-3">{d}</th>)}</tr></thead>
+        <tbody>{rows.map((m, i) => (
+          <tr key={i} className="border-b border-white/5" data-testid="page-match-row">
+            <td className="py-2 px-3"><p className="font-medium text-xs">{m.concept}</p><Pill>{label(m.page_type)}</Pill></td>
+            {domains.map((d) => { const cm = (m.competitors || []).find((x) => x.domain === d); return (
+              <td key={d} className="px-3 text-xs">{cm?.url ? <a href={cm.url} target="_blank" rel="noreferrer" className="text-sky-400 hover:underline break-all">{short(cm.url)}</a> : <span className="text-slate-500">No comparable page observed</span>}</td>
+            ); })}
+          </tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
+};
