@@ -1676,3 +1676,40 @@ async def seo_export_strategy(sid: str, fmt: str, user=Depends(get_current_user)
                         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         headers={"Content-Disposition": f'attachment; filename="{safe}.xlsx"'})
     raise HTTPException(status_code=400, detail="Unsupported export format.")
+
+
+# ---- Phase 1.2: Per-Page Deep Search Intelligence ----
+from .v2 import page_intelligence as _v2pi
+
+
+@router.post("/v2/seo-strategies/{sid}/page-intel/run")
+async def seo_run_page_intel(sid: str, force: bool = False, user=Depends(get_current_user)):
+    d = await _owned_seo_strategy(sid, user)
+    db = get_db()
+    await db[_v2seo.COL].update_one({"id": sid}, {"$set": {"page_intel_status": "RUNNING", "updated_at": now_iso()}})
+
+    async def _bg():
+        try:
+            stats = await _v2pi.run(d["audit_id"], d["website_id"], user["id"], force=force)
+            await db[_v2seo.COL].update_one({"id": sid},
+                {"$set": {"page_intel_status": "DONE", "page_intel_stats": stats, "updated_at": now_iso()}})
+        except Exception as e:  # noqa: BLE001
+            logging.getLogger("osq.v2.pageintel").error("page intel failed: %s", e)
+            await db[_v2seo.COL].update_one({"id": sid},
+                {"$set": {"page_intel_status": "FAILED", "error": str(e)[:300], "updated_at": now_iso()}})
+
+    asyncio.create_task(_bg())
+    return {"id": sid, "status": "RUNNING", "message": "Analyzing your pages in the background."}
+
+
+@router.get("/v2/page-intel")
+async def seo_page_intel_list(audit_id: str, user=Depends(get_current_user)):
+    from .v2.seo_strategy import _scrub
+    db = get_db()
+    docs = await db[_v2pi.COL].find({"audit_id": audit_id, "owner_id": user["id"]}).to_list(1000)
+    out = []
+    for d in docs:
+        d.pop("_id", None)
+        d.pop("source_hash", None)
+        out.append(_scrub(d))
+    return {"audit_id": audit_id, "pages": out, "summary": await _v2pi.aggregate(audit_id)}

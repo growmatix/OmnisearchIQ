@@ -540,10 +540,16 @@ def _finalize(a, b, signals):
     for d in a.get("dimensions", []):
         sc = score_by_dim.get(d["dimension"], {})
         st = sc.get("score_status")
+        rating = d.get("rating")
+        # keep rating consistent with a recalculated/established numeric score
+        if sc.get("score") is not None and (rating in ("INSUFFICIENT_EVIDENCE", "LIMITED_ANALYSIS") or st == "ESTABLISHED"):
+            n = sc["score"]
+            rating = ("EXCELLENT" if n >= 90 else "STRONG" if n >= 80 else "ADEQUATE" if n >= 68
+                      else "WEAK" if n >= 50 else "POOR")
         cc = dict(per_cat.get(_DIM_CHK.get(d["dimension"], ""), {}))
         applicable = sum(cc.values())
         dims.append({**d, "tab": DIM_TAB.get(d["dimension"], "content"),
-                     "rating": _CUST_RATING.get(d.get("rating"), d.get("rating")),
+                     "rating": _CUST_RATING.get(rating, rating),
                      "score": sc.get("score"), "score_status": st,
                      "status_label": _CUST_STATUS.get(st, st),
                      "coverage": sc.get("analysis_coverage"), "confidence_score": sc.get("confidence"),
@@ -587,6 +593,25 @@ async def generate(strategy_doc, force=False):
     availability = source_availability(sources, ctx)
     signals = build_signals(sources, ctx)
     signals["category_scores_full"] = sources["scores"].get("categories", [])
+    # Phase 1.2: consume persisted per-page deep intelligence -> recalculated coverage + scores
+    try:
+        from . import page_intelligence as _pi
+        agg = await _pi.aggregate(audit_id)
+    except Exception:  # noqa: BLE001
+        agg = None
+    if agg and agg.get("pages_analyzed"):
+        recalced = agg.get("recalculated_categories", {})
+        merged = []
+        for c in signals["category_scores_full"]:
+            r = recalced.get(c.get("category"))
+            if r and r.get("score") is not None:
+                c = {**c, "score": r["score"], "score_status": r["score_status"],
+                     "analysis_coverage": r["analysis_coverage"], "confidence": r["confidence"],
+                     "pages_with_data": r.get("pages_with_data"), "recalculated": True}
+            merged.append(c)
+        signals["category_scores_full"] = merged
+        signals["page_intelligence"] = {"pages_analyzed": agg["pages_analyzed"],
+                                        "dim_coverage": agg["dim_coverage"]}
 
     chash = _context_hash({"sig": signals, "ctx": ctx})
     if not force and strategy_doc.get("context_hash") == chash and strategy_doc.get("strategy"):
@@ -624,7 +649,8 @@ async def generate(strategy_doc, force=False):
         "analysis_coverage": sources["scores"].get("analysis_coverage"),
         "confidence": sources["scores"].get("confidence"),
     }
-    strategy["category_scores"] = sources["scores"].get("categories", [])
+    strategy["category_scores"] = signals["category_scores_full"]
+    strategy["page_intel_summary"] = signals.get("page_intelligence")
     strategy["source_availability"] = availability
     strategy["page_inventory"] = page_inventory(sources)
     strategy["source_versions"] = {"website_audit": sources.get("site_scores_version"),
