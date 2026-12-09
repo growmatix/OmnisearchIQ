@@ -221,12 +221,12 @@ export const WHY_US = [
 ];
 
 export const CLIENTS = [
-  { name: "Proclin Research", logo: "https://growmatix.in/wp-content/uploads/2024/05/Proclin.svg" },
-  { name: "Nukleus", logo: "https://growmatix.in/wp-content/uploads/2024/05/Nukleus.svg" },
-  { name: "Swatra", logo: "https://growmatix.in/wp-content/uploads/2024/05/Swatra.svg" },
-  { name: "Lingayas Vidyapeeth", logo: "https://growmatix.in/wp-content/uploads/2024/05/Lingayas.svg" },
-  { name: "Litera Center", logo: "https://growmatix.in/wp-content/uploads/2024/05/Litera.svg" },
-  { name: "Orbis Upskill", logo: "https://growmatix.in/wp-content/uploads/2024/05/Orbis.svg" },
+  { name: "Proclin Research", logo: "/clients/proclin.webp" },
+  { name: "Nukleus", logo: "/clients/nukleus.webp" },
+  { name: "Swatra", logo: "/clients/swatra.webp" },
+  { name: "Lingayas Vidyapeeth", logo: "/clients/lingayas.webp" },
+  { name: "Litera Center", logo: "/clients/litera.webp" },
+  { name: "Orbis Upskill", logo: "/clients/orbis.webp" },
 ];
 
 // Scrolling service strip under the hero
