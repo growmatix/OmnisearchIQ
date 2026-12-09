@@ -3,7 +3,7 @@ import { ShieldCheck, AlertTriangle, HelpCircle, Info } from "lucide-react";
 
 // ---- V2 coverage-aware status meta ----
 export const V2_STATUS = {
-  ESTABLISHED: { label: "Established", cls: "text-[#7AA2FF] bg-[#3D74F5]/12 border border-[#3D74F5]/30", icon: ShieldCheck,
+  ESTABLISHED: { label: "Established", cls: "text-[#34E3A6] bg-[#34E3A6]/12 border border-[#34E3A6]/30", icon: ShieldCheck,
     desc: "High-confidence — analysed across enough of your site to be reliable." },
   PROVISIONAL: { label: "Provisional", cls: "text-amber-400 bg-amber-500/12 border border-amber-500/30", icon: AlertTriangle,
     desc: "Based on partial coverage — treat this as indicative until more pages are analysed." },
@@ -44,7 +44,7 @@ export const CoverageBar = ({ coverage, label }) => {
         <span className="font-medium">{pct}%{label ? ` · ${label}` : ""}</span>
       </div>
       <div className="h-1.5 rounded-full bg-white/8 overflow-hidden">
-        <div className="h-full rounded-full bg-[#3D74F5]" style={{ width: `${pct}%`, transition: "width .8s ease" }} />
+        <div className="h-full rounded-full bg-[#34E3A6]" style={{ width: `${pct}%`, transition: "width .8s ease" }} />
       </div>
     </div>
   );
@@ -56,7 +56,7 @@ export const V2_SEV = {
   high: { label: "High", cls: "text-orange-400 bg-orange-500/12 border border-orange-500/30" },
   medium: { label: "Medium", cls: "text-amber-400 bg-amber-500/12 border border-amber-500/30" },
   low: { label: "Low", cls: "text-sky-400 bg-sky-500/12 border border-sky-500/30" },
-  strategic: { label: "Strategic", cls: "text-[#8256F5] bg-[#8256F5]/15 border border-[#8256F5]/30" },
+  strategic: { label: "Strategic", cls: "text-[#8B7DFF] bg-[#8B7DFF]/15 border border-[#8B7DFF]/30" },
 };
 export const SevBadge = ({ severity }) => {
   const m = V2_SEV[(severity || "").toLowerCase()] || V2_SEV.medium;
@@ -120,7 +120,7 @@ export const TAB_PRIMARY_CATS = {
 
 export const scoreColor = (v) =>
   v == null ? "#64748b"
-    : v >= 85 ? "#3D74F5" : v >= 70 ? "#00D5F4" : v >= 50 ? "#fbbf24" : "#fb7185";
+    : v >= 85 ? "#34E3A6" : v >= 70 ? "#22D3EE" : v >= 50 ? "#fbbf24" : "#fb7185";
 
 // A compact category score card (coverage-aware — hides the number when insufficient).
 export const V2CategoryCard = ({ cat, tip, score, status, coverage, onClick, testid }) => {
@@ -129,7 +129,7 @@ export const V2CategoryCard = ({ cat, tip, score, status, coverage, onClick, tes
   const Wrapper = onClick ? "button" : "div";
   return (
     <Wrapper onClick={onClick} data-testid={testid}
-      className={`osq-card rounded-xl p-4 text-left w-full ${onClick ? "hover:border-[#3D74F5]/40 border border-transparent transition-colors group" : ""}`}>
+      className={`osq-card rounded-xl p-4 text-left w-full ${onClick ? "hover:border-[#34E3A6]/40 border border-transparent transition-colors group" : ""}`}>
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-medium truncate">{cat}</p>
         <span className="text-sm font-display font-bold shrink-0" style={{ color }}>{hidden ? "—" : score}</span>

@@ -22,7 +22,7 @@ const AuditOverview = ({ auditId, analyzed, onTab }) => {
     { key: "critical", label: "Critical", n: sev.critical || 0, icon: Flame, cls: "text-rose-400" },
     { key: "high", label: "High Priority", n: sev.high || 0, icon: AlertTriangle, cls: "text-orange-400" },
     { key: "medium", label: "Medium", n: sev.medium || 0, icon: Zap, cls: "text-amber-400" },
-    { key: "opportunity", label: "Opportunities", n: sev.opportunity || 0, icon: Lightbulb, cls: "text-[#8256F5]" },
+    { key: "opportunity", label: "Opportunities", n: sev.opportunity || 0, icon: Lightbulb, cls: "text-[#8B7DFF]" },
   ];
 
   return (
@@ -46,7 +46,7 @@ const AuditOverview = ({ auditId, analyzed, onTab }) => {
               <span className="font-medium">{sum.analysis_coverage}% · {sum.eligible_pages} of {sum.targeted_pages} eligible pages</span>
             </div>
             <div className="h-1.5 rounded-full bg-white/8 overflow-hidden">
-              <div className="h-full rounded-full bg-[#3D74F5]" style={{ width: `${sum.analysis_coverage}%` }} />
+              <div className="h-full rounded-full bg-[#34E3A6]" style={{ width: `${sum.analysis_coverage}%` }} />
             </div>
             {sum.provisional && <p className="text-[11px] text-amber-400 mt-1">Provisional — coverage is partial, so treat this score as indicative.</p>}
           </div>
@@ -59,7 +59,7 @@ const AuditOverview = ({ auditId, analyzed, onTab }) => {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-testid="needs-attention">
           {attn.map((a) => (
             <button key={a.key} onClick={() => onTab("Issues")}
-              className="osq-card rounded-xl p-4 text-left hover:border-[#3D74F5]/40 border border-transparent transition-colors">
+              className="osq-card rounded-xl p-4 text-left hover:border-[#34E3A6]/40 border border-transparent transition-colors">
               <a.icon className={`h-4 w-4 ${a.cls}`} />
               <p className="text-2xl font-display font-bold mt-2">{a.n}</p>
               <p className="osq-muted text-xs">{a.label} <span className="opacity-60">issue types</span></p>
@@ -77,7 +77,7 @@ const AuditOverview = ({ auditId, analyzed, onTab }) => {
             const na = c.score == null;
             return (
               <button key={key} onClick={() => onTab(c.tab)} data-testid={`health-card-${key}`}
-                className="osq-card rounded-xl p-4 text-left hover:border-[#3D74F5]/40 border border-transparent transition-colors group">
+                className="osq-card rounded-xl p-4 text-left hover:border-[#34E3A6]/40 border border-transparent transition-colors group">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-medium truncate">{CATEGORY_META[key]?.label || c.label}</p>
                   <span className="text-sm font-display font-bold shrink-0" style={{ color: na ? "#64748b" : cb.color }}>{na ? "N/A" : c.score}</span>
@@ -85,7 +85,7 @@ const AuditOverview = ({ auditId, analyzed, onTab }) => {
                 <div className="mt-2 h-1.5 rounded-full bg-white/8 overflow-hidden">
                   <div className="h-full rounded-full" style={{ width: `${c.score || 0}%`, background: na ? "#64748b" : cb.color }} />
                 </div>
-                <p className="text-[11px] osq-muted mt-2 flex items-center gap-1 group-hover:text-[#7AA2FF]">
+                <p className="text-[11px] osq-muted mt-2 flex items-center gap-1 group-hover:text-[#34E3A6]">
                   {c.failed_rules > 0 ? `${c.failed_rules} issue type(s)` : (na ? "Not analysed" : "No issues")} <ChevronRight className="h-3 w-3" /> View Analysis
                 </p>
               </button>

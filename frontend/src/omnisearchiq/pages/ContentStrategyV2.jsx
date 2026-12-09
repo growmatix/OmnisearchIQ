@@ -16,13 +16,13 @@ const PRIORITY = {
 const cx = (...a) => a.filter(Boolean).join(" ");
 const shortUrl = (u) => (u || "").replace(/^https?:\/\//, "").replace(/\/$/, "") || "—";
 const ACTION_CLR = {
-  CREATE: "text-[#8256F5] bg-[#8256F5]/12 border-[#8256F5]/30",
+  CREATE: "text-[#8B7DFF] bg-[#8B7DFF]/12 border-[#8B7DFF]/30",
   IMPROVE: "text-sky-400 bg-sky-500/12 border-sky-500/30",
   EXPAND: "text-teal-300 bg-teal-500/12 border-teal-500/30",
   CONSOLIDATE: "text-amber-400 bg-amber-500/12 border-amber-500/30",
   DIFFERENTIATE: "text-orange-400 bg-orange-500/12 border-orange-500/30",
   REPOSITION: "text-orange-400 bg-orange-500/12 border-orange-500/30",
-  KEEP: "text-[#7AA2FF] bg-[#3D74F5]/12 border-[#3D74F5]/30",
+  KEEP: "text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30",
   REVIEW: "osq-muted bg-white/6 border-white/10",
 };
 
@@ -34,7 +34,7 @@ const Action = ({ a }) => a ? <Pill cls={ACTION_CLR[a] || ""}>{a}</Pill> : null;
 const Section = ({ icon: Icon, title, count, children, testid }) => (
   <div className="osq-card rounded-2xl p-5" data-testid={testid}>
     <div className="flex items-center gap-2 mb-4">
-      {Icon && <Icon className="h-4 w-4 text-[#7AA2FF]" />}
+      {Icon && <Icon className="h-4 w-4 text-[#34E3A6]" />}
       <h3 className="font-display font-bold">{title}</h3>
       {count != null && <span className="text-xs osq-muted">({count})</span>}
     </div>
@@ -59,26 +59,26 @@ const Landing = ({ onCreate, onOpen }) => {
         </button>
       </div>
       {isLoading ? (
-        <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-[#7AA2FF]" /></div>
+        <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-[#34E3A6]" /></div>
       ) : list.length === 0 ? (
         <div className="osq-card rounded-2xl p-12 text-center">
-          <Sparkles className="h-8 w-8 text-[#7AA2FF] mx-auto mb-3" />
+          <Sparkles className="h-8 w-8 text-[#34E3A6] mx-auto mb-3" />
           <p className="osq-muted text-sm">No strategies yet. Create your first evidence-driven content strategy.</p>
         </div>
       ) : (
         <div className="grid gap-3" data-testid="saved-strategies">
           {list.map((s) => (
             <button key={s.id} onClick={() => onOpen(s.id)} data-testid={`strategy-row-${s.id}`}
-              className="osq-card rounded-xl p-4 text-left hover:border-[#3D74F5]/40 transition-colors flex items-center justify-between">
+              className="osq-card rounded-xl p-4 text-left hover:border-[#34E3A6]/40 transition-colors flex items-center justify-between">
               <div>
                 <p className="font-semibold">{s.name}</p>
                 <div className="flex gap-2 mt-1.5 flex-wrap items-center">
                   <span className="text-xs osq-muted flex items-center gap-1" data-testid="strategy-website">
                     <Globe className="h-3 w-3" />{s.website_domain || "No website connected"}
                   </span>
-                  <Pill cls="text-[#8256F5] bg-[#8256F5]/12 border-[#8256F5]/30">{s.mode === "existing" ? "Existing Website" : "New Product / Service"}</Pill>
+                  <Pill cls="text-[#8B7DFF] bg-[#8B7DFF]/12 border-[#8B7DFF]/30">{s.mode === "existing" ? "Existing Website" : "New Product / Service"}</Pill>
                   <Pill>{s.scope}</Pill>
-                  <Pill cls={s.generated ? "text-[#7AA2FF] bg-[#3D74F5]/12 border-[#3D74F5]/30" : ""}>{s.generated ? "Generated" : "Draft"}</Pill>
+                  <Pill cls={s.generated ? "text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30" : ""}>{s.generated ? "Generated" : "Draft"}</Pill>
                 </div>
               </div>
               <ChevronRight className="h-5 w-5 osq-muted" />
@@ -95,7 +95,7 @@ const STEPS_A = ["Strategy Type", "Website", "Scope", "Business Context", "Keywo
 const STEPS_B = ["Strategy Type", "Website Context", "Business Context", "Keywords & Topics", "Scope", "Review", "Generate"];
 const SCOPES_A = ["Entire Website", "Topic Cluster", "Product", "Service", "Location", "Selected Pages"];
 const STATE_META = {
-  ANALYSIS_COMPLETE: { cls: "text-[#7AA2FF] bg-[#3D74F5]/12 border-[#3D74F5]/30", label: "Analysis complete" },
+  ANALYSIS_COMPLETE: { cls: "text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30", label: "Analysis complete" },
   PARTIAL_ANALYSIS: { cls: "text-amber-400 bg-amber-500/12 border-amber-500/30", label: "Partial analysis" },
   ANALYSIS_IN_PROGRESS: { cls: "text-sky-400 bg-sky-500/12 border-sky-500/30", label: "Analysis in progress" },
   CRAWL_PENDING: { cls: "text-sky-400 bg-sky-500/12 border-sky-500/30", label: "Crawl pending" },
@@ -111,7 +111,7 @@ const Field = ({ label, children, hint }) => (
     <div className="mt-1">{children}</div>
   </label>
 );
-const inputCls = "w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#3D74F5]/50";
+const inputCls = "w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#34E3A6]/50";
 
 const WebsiteStep = ({ mode, website, setWebsite, manualUrl, setManualUrl }) => {
   const { data: sites = [], isLoading } = useQuery({ queryKey: ["osq", "cs-websites"], queryFn: () => api.csWebsites() });
@@ -130,17 +130,17 @@ const WebsiteStep = ({ mode, website, setWebsite, manualUrl, setManualUrl }) => 
       )}
       {optional && (
         <button onClick={() => { setWebsite(null); setManualUrl(""); }} data-testid="ws-no-website"
-          className={cx("w-full text-left rounded-lg p-3 border text-sm", !website ? "border-[#3D74F5]/60 bg-[#3D74F5]/8" : "border-white/10 hover:border-white/20")}>
+          className={cx("w-full text-left rounded-lg p-3 border text-sm", !website ? "border-[#34E3A6]/60 bg-[#34E3A6]/8" : "border-white/10 hover:border-white/20")}>
           No existing website — build purely from business context &amp; keywords
         </button>
       )}
       <div>
         <p className="text-xs font-medium osq-muted mb-1.5">{optional ? "Select an analyzed website" : "Website"}</p>
-        {isLoading ? <Loader2 className="h-4 w-4 animate-spin text-[#7AA2FF]" /> : (
+        {isLoading ? <Loader2 className="h-4 w-4 animate-spin text-[#34E3A6]" /> : (
           <div className="grid gap-2" data-testid="ws-list">
             {sites.map((w) => (
               <button key={w.website_id} data-testid={`ws-option-${w.domain}`} onClick={() => { setWebsite({ ...w, found: true }); setManualUrl(""); }}
-                className={cx("flex items-center justify-between rounded-lg p-3 border text-sm", website?.website_id === w.website_id ? "border-[#3D74F5]/60 bg-[#3D74F5]/8" : "border-white/10 hover:border-white/20")}>
+                className={cx("flex items-center justify-between rounded-lg p-3 border text-sm", website?.website_id === w.website_id ? "border-[#34E3A6]/60 bg-[#34E3A6]/8" : "border-white/10 hover:border-white/20")}>
                 <div className="flex items-center gap-2"><Globe className="h-4 w-4 osq-muted" /><span className="font-medium">{w.domain}</span></div>
                 <Pill cls={(STATE_META[w.state] || STATE_META.NEVER_AUDITED).cls}>{(STATE_META[w.state] || STATE_META.NEVER_AUDITED).label}</Pill>
               </button>
@@ -163,7 +163,7 @@ const WebsiteStep = ({ mode, website, setWebsite, manualUrl, setManualUrl }) => 
         <div className="rounded-xl border border-white/10 p-4" data-testid="ws-state">
           <div className="flex items-center gap-2"><span className="font-medium">{website.domain || manualUrl}</span>{meta && <Pill cls={meta.cls}>{meta.label}</Pill>}</div>
           {usable(website) ? (
-            <p className="text-xs text-[#7AA2FF] mt-2">{website.state === "PARTIAL_ANALYSIS" ? "Enough intelligence to build a strategy — confidence may be limited." : "Ready — OmniSearchIQ will build an evidence-based strategy from this website."}</p>
+            <p className="text-xs text-[#34E3A6] mt-2">{website.state === "PARTIAL_ANALYSIS" ? "Enough intelligence to build a strategy — confidence may be limited." : "Ready — OmniSearchIQ will build an evidence-based strategy from this website."}</p>
           ) : website.state === "ANALYSIS_IN_PROGRESS" || website.state === "CRAWL_PENDING" ? (
             <div className="mt-2 space-y-2"><p className="text-xs osq-muted">Website analysis is still in progress.</p>
               <Link to="/app/audit" className="btn-primary inline-flex" data-testid="ws-view-audit">View Website Audit</Link></div>
@@ -230,7 +230,7 @@ const Wizard = ({ onDone, onCancel }) => {
     <div className="space-y-6" data-testid="content-strategy-wizard">
       <div className="flex items-center gap-2 flex-wrap">
         {steps.map((s, i) => (
-          <div key={s} className={cx("text-xs px-2.5 py-1 rounded-full border", i === step ? "text-[#7AA2FF] border-[#3D74F5]/40 bg-[#3D74F5]/10" : i < step ? "osq-muted border-white/10" : "osq-muted border-white/5 opacity-60")}>
+          <div key={s} className={cx("text-xs px-2.5 py-1 rounded-full border", i === step ? "text-[#34E3A6] border-[#34E3A6]/40 bg-[#34E3A6]/10" : i < step ? "osq-muted border-white/10" : "osq-muted border-white/5 opacity-60")}>
             {i + 1}. {s}
           </div>
         ))}
@@ -242,8 +242,8 @@ const Wizard = ({ onDone, onCancel }) => {
             {[["existing", "Existing Website / Topic", "Build strategy from what OmniSearchIQ already understands about your site.", Globe],
               ["new_with_site", "New Product / Service / Topic", "Plan something new — even if it doesn\'t exist on your site yet.", Sparkles]].map(([val, title, desc, Icon]) => (
               <button key={val} onClick={() => { setMode(val); setStep(0); setWebsite(null); setManualUrl(""); setScope(val === "existing" ? "Entire Website" : "New Service"); }} data-testid={`wizard-mode-${val}`}
-                className={cx("text-left rounded-xl p-5 border transition-colors", mode === val ? "border-[#3D74F5]/60 bg-[#3D74F5]/8" : "border-white/10 hover:border-white/20")}>
-                <Icon className="h-5 w-5 text-[#7AA2FF] mb-2" />
+                className={cx("text-left rounded-xl p-5 border transition-colors", mode === val ? "border-[#34E3A6]/60 bg-[#34E3A6]/8" : "border-white/10 hover:border-white/20")}>
+                <Icon className="h-5 w-5 text-[#34E3A6] mb-2" />
                 <p className="font-semibold">{title}</p>
                 <p className="osq-muted text-xs mt-1">{desc}</p>
               </button>
@@ -280,7 +280,7 @@ const Wizard = ({ onDone, onCancel }) => {
           <div data-testid="wizard-step-scope">
             <Field label="Scope" hint={mode === "existing" ? `within ${website?.domain || "the selected website"}` : "for the new offering"}>
               <select data-testid="ctx-scope" className={inputCls} value={scope} onChange={(e) => setScope(e.target.value)}>
-                {(mode === "existing" ? SCOPES_A : ["New Service", "Product", "Category", "Location", "Topic Cluster"]).map((s) => <option key={s} value={s} className="bg-[#0D1A33]">{s}</option>)}
+                {(mode === "existing" ? SCOPES_A : ["New Service", "Product", "Category", "Location", "Topic Cluster"]).map((s) => <option key={s} value={s} className="bg-[#0B1120]">{s}</option>)}
               </select>
             </Field>
           </div>
@@ -301,7 +301,7 @@ const Wizard = ({ onDone, onCancel }) => {
           <div className="text-center py-6" data-testid="wizard-step-generate">
             {gen.isPending ? (
               <div className="space-y-3">
-                <Loader2 className="h-8 w-8 animate-spin text-[#7AA2FF] mx-auto" />
+                <Loader2 className="h-8 w-8 animate-spin text-[#34E3A6] mx-auto" />
                 <p className="osq-muted text-sm">OmniSearchIQ Intelligence is building your strategy… this can take up to a minute.</p>
               </div>
             ) : gen.isError ? (
@@ -311,7 +311,7 @@ const Wizard = ({ onDone, onCancel }) => {
               </div>
             ) : (
               <div className="space-y-3">
-                <Sparkles className="h-8 w-8 text-[#7AA2FF] mx-auto" />
+                <Sparkles className="h-8 w-8 text-[#34E3A6] mx-auto" />
                 <p className="osq-muted text-sm">Ready. OmniSearchIQ will analyze your context, keywords{website ? " and your existing website intelligence" : ""} into a prioritized plan.</p>
                 <button onClick={() => gen.mutate()} className="btn-primary mx-auto" data-testid="wizard-generate-btn">
                   <Sparkles className="h-4 w-4" /> Generate Strategy
@@ -346,7 +346,7 @@ const OppCard = ({ o }) => {
         <div className="flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <Pill cls={PRIORITY[o.priority]}>{o.priority}</Pill>
-            <Pill cls="text-[#7AA2FF] bg-[#3D74F5]/10 border-[#3D74F5]/30">Score {o.opportunity_score}</Pill>
+            <Pill cls="text-[#34E3A6] bg-[#34E3A6]/10 border-[#34E3A6]/30">Score {o.opportunity_score}</Pill>
             <Action a={o.action} />
             {o.is_blocking && <Pill cls="text-rose-400 bg-rose-500/12 border-rose-500/30">Blocking</Pill>}
             <Pill>{o.page_type}</Pill>
@@ -386,11 +386,11 @@ const L = ({ k, items }) => items && items.length ? (
   <div><span className="osq-muted">{k}:</span><ul className="list-disc ml-5 mt-0.5 text-slate-300">{items.map((x, i) => <li key={i}>{x}</li>)}</ul></div>
 ) : null;
 
-const GAP_CLR = { "PAGE GAP": "#3D74F5", "JOURNEY GAP": "#8256F5", "AEO GAP": "#38bdf8", "GEO GAP": "#fb923c", "CLUSTER GAP": "#f472b6" };
+const GAP_CLR = { "PAGE GAP": "#34E3A6", "JOURNEY GAP": "#8B7DFF", "AEO GAP": "#38bdf8", "GEO GAP": "#fb923c", "CLUSTER GAP": "#f472b6" };
 
 const Result = ({ id, onBack }) => {
   const { data, isLoading } = useQuery({ queryKey: ["osq", "content-strategy", id], queryFn: () => api.getContentStrategy(id) });
-  if (isLoading) return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-[#7AA2FF]" /></div>;
+  if (isLoading) return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-[#34E3A6]" /></div>;
   const st = data?.strategy;
   if (!st) return (
     <div className="osq-card rounded-2xl p-10 text-center">
@@ -405,9 +405,9 @@ const Result = ({ id, onBack }) => {
         <h1 className="text-2xl md:text-3xl font-display font-extrabold">{data.name}</h1>
         <div className="flex gap-2 mt-2 flex-wrap items-center">
           {data.website_domain && <span className="text-xs osq-muted flex items-center gap-1" data-testid="result-website"><Globe className="h-3 w-3" />{data.website_domain}</span>}
-          <Pill cls="text-[#8256F5] bg-[#8256F5]/12 border-[#8256F5]/30">{data.mode === "existing" ? "Existing Website" : "New Product / Service"}</Pill>
+          <Pill cls="text-[#8B7DFF] bg-[#8B7DFF]/12 border-[#8B7DFF]/30">{data.mode === "existing" ? "Existing Website" : "New Product / Service"}</Pill>
           <Pill>{data.scope}</Pill>
-          <Pill cls="text-[#7AA2FF] bg-[#3D74F5]/10 border-[#3D74F5]/30">Analysis confidence: {st.analysis_confidence}</Pill>
+          <Pill cls="text-[#34E3A6] bg-[#34E3A6]/10 border-[#34E3A6]/30">Analysis confidence: {st.analysis_confidence}</Pill>
         </div>
       </div>
 
@@ -470,7 +470,7 @@ const Result = ({ id, onBack }) => {
 
       <div className="grid lg:grid-cols-2 gap-5">
         <Section icon={Route} title="Search Journey" testid="cs-journey">
-          <JLine label="Covered" items={st.search_journey?.current_coverage} cls="text-[#7AA2FF]" />
+          <JLine label="Covered" items={st.search_journey?.current_coverage} cls="text-[#34E3A6]" />
           <JLine label="Missing" items={st.search_journey?.missing_coverage} cls="text-rose-400" />
           <JLine label="Recommended" items={st.search_journey?.recommended_content} cls="text-slate-300" />
         </Section>
@@ -518,7 +518,7 @@ const Result = ({ id, onBack }) => {
         <div className="grid md:grid-cols-3 gap-4">
           {[["First 30 Days", st.roadmap?.first_30_days], ["Next 60 Days", st.roadmap?.next_60_days], ["Next 90 Days", st.roadmap?.next_90_days]].map(([label, items]) => (
             <div key={label}>
-              <p className="text-xs font-semibold text-[#7AA2FF] mb-2">{label}</p>
+              <p className="text-xs font-semibold text-[#34E3A6] mb-2">{label}</p>
               <div className="space-y-2">{(items || []).map((t, i) => (
                 <div key={i} className="rounded-lg border border-white/10 p-2.5 text-xs">
                   <div className="flex items-center gap-1.5 mb-1"><Pill cls={PRIORITY[t.priority]}>{t.priority}</Pill><Pill>{t.owner_type}</Pill></div>

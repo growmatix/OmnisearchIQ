@@ -10,7 +10,7 @@ import { PriorityCard, PriorityDetail } from "./IssuesViewV2";
 
 // ---- display helpers ----
 const CONF_CLS = {
-  High: "text-[#7AA2FF] bg-[#3D74F5]/12 border-[#3D74F5]/30",
+  High: "text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30",
   Moderate: "text-amber-400 bg-amber-500/12 border-amber-500/30",
   Low: "text-sky-400 bg-sky-500/12 border-sky-500/30",
 };
@@ -21,7 +21,7 @@ const CONF_HELP = {
 };
 
 const scoreColor = (v) =>
-  v == null ? "#64748b" : v >= 80 ? "#3D74F5" : v >= 70 ? "#00D5F4" : v >= 60 ? "#fbbf24" : "#fb7185";
+  v == null ? "#64748b" : v >= 80 ? "#34E3A6" : v >= 70 ? "#22D3EE" : v >= 60 ? "#fbbf24" : "#fb7185";
 
 const bandLabel = (v) => (v == null ? "—" : band(v).label);
 
@@ -99,15 +99,15 @@ const AuditOverviewV2 = ({ auditId, onTab }) => {
           </div>
 
           <button onClick={() => setWhyOpen((v) => !v)} data-testid="why-score-toggle"
-            className="mt-3 text-xs osq-muted hover:text-[#7AA2FF] inline-flex items-center gap-1">
+            className="mt-3 text-xs osq-muted hover:text-[#34E3A6] inline-flex items-center gap-1">
             Why this score? <ChevronDown className={`h-3 w-3 transition-transform ${whyOpen ? "rotate-180" : ""}`} />
           </button>
           {whyOpen && (
             <div className="mt-2 grid sm:grid-cols-3 gap-3 text-xs" data-testid="why-score-panel">
-              <WhyCol title="Strong" items={why.top_strengths} color="#3D74F5" />
+              <WhyCol title="Strong" items={why.top_strengths} color="#34E3A6" />
               <WhyCol title="Holding back" items={why.top_constraints} color="#fb7185" />
               <div>
-                <p className="font-semibold mb-1 text-[#00D5F4]">Top priority</p>
+                <p className="font-semibold mb-1 text-[#22D3EE]">Top priority</p>
                 <p className="osq-muted leading-snug">{(why.top_priorities || [])[0]?.action || "—"}</p>
               </div>
             </div>
@@ -131,7 +131,7 @@ const AuditOverviewV2 = ({ auditId, onTab }) => {
             const val = vals.length ? Math.round(vals.reduce((a, x) => a + x, 0) / vals.length) : null;
             return (
               <button key={g.label} onClick={() => onTab(g.tab)} data-testid={`health-${g.label.toLowerCase().replace(/[^a-z]+/g, "-")}`}
-                className="osq-card rounded-xl p-4 text-left hover:border-[#3D74F5]/40 border border-transparent transition-colors">
+                className="osq-card rounded-xl p-4 text-left hover:border-[#34E3A6]/40 border border-transparent transition-colors">
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-sm font-medium leading-tight">{g.label}</p>
                   <span className="text-lg font-display font-bold shrink-0" style={{ color: scoreColor(val) }}>{val ?? "—"}</span>
@@ -141,7 +141,7 @@ const AuditOverviewV2 = ({ auditId, onTab }) => {
                 </div>
                 <p className="text-[11px] osq-muted mt-2 flex items-center justify-between">
                   <span>{bandLabel(val)}</span>
-                  <span className="inline-flex items-center gap-0.5 group-hover:text-[#7AA2FF]">View <ChevronRight className="h-3 w-3" /></span>
+                  <span className="inline-flex items-center gap-0.5 group-hover:text-[#34E3A6]">View <ChevronRight className="h-3 w-3" /></span>
                 </p>
               </button>
             );
@@ -152,10 +152,10 @@ const AuditOverviewV2 = ({ auditId, onTab }) => {
       {/* ---- What's Working / Holding You Back ---- */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="osq-card rounded-2xl p-5" data-testid="whats-working">
-          <h3 className="text-sm font-display font-bold flex items-center gap-2 mb-3"><CheckCircle2 className="h-4 w-4 text-[#7AA2FF]" /> What's Working</h3>
+          <h3 className="text-sm font-display font-bold flex items-center gap-2 mb-3"><CheckCircle2 className="h-4 w-4 text-[#34E3A6]" /> What's Working</h3>
           <div className="space-y-2">
             {working.length ? working.map((w, i) => (
-              <div key={i} className="flex items-start gap-2 text-sm"><CheckCircle2 className="h-4 w-4 text-[#7AA2FF] shrink-0 mt-0.5" /><span>{w}</span></div>
+              <div key={i} className="flex items-start gap-2 text-sm"><CheckCircle2 className="h-4 w-4 text-[#34E3A6] shrink-0 mt-0.5" /><span>{w}</span></div>
             )) : <p className="osq-muted text-sm">Strengths appear here as analysis deepens.</p>}
           </div>
         </div>
@@ -186,7 +186,7 @@ const AuditOverviewV2 = ({ auditId, onTab }) => {
 
       {/* ---- Top priorities ---- */}
       {priorities.length > 0 && (
-        <Section icon={Sparkles} iconCls="text-[#7AA2FF]" title="Top Priorities" action={() => onTab("Issues")}>
+        <Section icon={Sparkles} iconCls="text-[#34E3A6]" title="Top Priorities" action={() => onTab("Issues")}>
           <div className="grid grid-cols-1 gap-2" data-testid="v2-top-priorities">
             {priorities.map((p, i) => <PriorityCard key={`${p.title}-${i}`} p={p} onOpen={setOpen} />)}
           </div>
@@ -204,7 +204,7 @@ const AuditOverviewV2 = ({ auditId, onTab }) => {
 
       {/* ---- Advanced opportunities ---- */}
       {advanced.length > 0 && (
-        <Section icon={Compass} iconCls="text-[#8256F5]" title="Advanced Opportunities">
+        <Section icon={Compass} iconCls="text-[#8B7DFF]" title="Advanced Opportunities">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" data-testid="v2-advanced-opportunities">
             {advanced.map((a, i) => (
               <div key={i} className="osq-card rounded-xl p-3.5 flex items-start justify-between gap-3">
@@ -226,7 +226,7 @@ const AuditOverviewV2 = ({ auditId, onTab }) => {
           {cats.map((c) => (
             <button key={c.category} onClick={() => onTab(catTab(c.category))}
               className="flex items-center gap-3 text-left group" data-testid={`cat-bar-${c.category.toLowerCase().replace(/[^a-z]+/g, "-")}`}>
-              <span className="text-xs w-32 shrink-0 truncate group-hover:text-[#7AA2FF]">{c.category}</span>
+              <span className="text-xs w-32 shrink-0 truncate group-hover:text-[#34E3A6]">{c.category}</span>
               <div className="flex-1 h-1.5 rounded-full bg-white/8 overflow-hidden">
                 <div className="h-full rounded-full" style={{ width: `${c.score || 0}%`, background: scoreColor(c.score), transition: "width .8s ease" }} />
               </div>
@@ -279,7 +279,7 @@ const Section = ({ icon: Icon, iconCls, title, action, children }) => (
     <h3 className="text-base font-display font-bold flex items-center gap-2 mb-3">
       <Icon className={`h-4 w-4 ${iconCls}`} /> {title}
       {action && (
-        <button onClick={action} className="ml-auto text-xs osq-muted hover:text-[#7AA2FF] inline-flex items-center gap-1">
+        <button onClick={action} className="ml-auto text-xs osq-muted hover:text-[#34E3A6] inline-flex items-center gap-1">
           View all <ChevronRight className="h-3 w-3" />
         </button>
       )}

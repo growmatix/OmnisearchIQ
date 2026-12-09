@@ -37,7 +37,7 @@ const AIWorkflows = () => {
       {/* Hero */}
       <section className="relative overflow-hidden pb-16">
         <div className="absolute inset-0 grid-bg" />
-        <div className="glow-blob" style={{ background: "#3D74F5", width: 460, height: 460, top: -160, right: -80 }} />
+        <div className="glow-blob" style={{ background: "#34E3A6", width: 460, height: 460, top: -160, right: -80 }} />
         <div className="container-x relative z-10 text-center max-w-3xl mx-auto">
           <Reveal>
             <span className="chip mx-auto"><Sparkles className="h-3.5 w-3.5" /> AI Workflows</span>
@@ -74,10 +74,10 @@ const AIWorkflows = () => {
                 <div className="flex items-center gap-2">
                   <span className="h-3 w-3 rounded-full bg-red-400/70" />
                   <span className="h-3 w-3 rounded-full bg-yellow-400/70" />
-                  <span className="h-3 w-3 rounded-full bg-[#3D74F5]/70" />
+                  <span className="h-3 w-3 rounded-full bg-[#34E3A6]/70" />
                   <span className="ml-3 text-sm text-slate-400">Speed-to-Lead workflow</span>
                 </div>
-                <button onClick={runDemo} className="text-sm text-[#7AA2FF] flex items-center gap-1.5 hover:opacity-80">
+                <button onClick={runDemo} className="text-sm text-[#34E3A6] flex items-center gap-1.5 hover:opacity-80">
                   <Play className="h-4 w-4" /> Run
                 </button>
               </div>
@@ -105,7 +105,7 @@ const AIWorkflows = () => {
                         <p className="font-semibold text-white mt-0.5">{n.title}</p>
                         <p className="text-sm text-slate-400 mt-1">{n.sub}</p>
                         {step > i && step !== -1 && (
-                          <span className="mt-3 inline-flex items-center gap-1 text-xs text-[#7AA2FF]">
+                          <span className="mt-3 inline-flex items-center gap-1 text-xs text-[#34E3A6]">
                             <Icon name="Check" className="h-3.5 w-3.5" /> Done
                           </span>
                         )}
@@ -136,8 +136,8 @@ const AIWorkflows = () => {
               <Reveal key={h.title} delay={i * 70}>
                 <div className="glass glass-hover rounded-2xl p-6 h-full relative">
                   <span className="absolute top-5 right-5 text-4xl font-display font-bold text-white/5">{i + 1}</span>
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#3D74F5]/18 to-[#00D5F4]/10 border border-white/8 mb-4">
-                    <Icon name={h.icon} className="h-5 w-5 text-[#7AA2FF]" />
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#34E3A6]/18 to-[#22D3EE]/10 border border-white/8 mb-4">
+                    <Icon name={h.icon} className="h-5 w-5 text-[#34E3A6]" />
                   </span>
                   <h3 className="font-semibold text-lg">{h.title}</h3>
                   <p className="mt-2 text-sm text-slate-400 leading-relaxed">{h.desc}</p>
@@ -161,14 +161,14 @@ const AIWorkflows = () => {
               <Reveal key={t.name} delay={i * 60}>
                 <div className="group glass glass-hover rounded-2xl p-6 h-full cursor-pointer">
                   <div className="flex items-center justify-between">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#3D74F5]/18 to-[#00D5F4]/10 border border-white/8">
-                      <Icon name={t.icon} className="h-5 w-5 text-[#7AA2FF]" />
+                    <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#34E3A6]/18 to-[#22D3EE]/10 border border-white/8">
+                      <Icon name={t.icon} className="h-5 w-5 text-[#34E3A6]" />
                     </span>
                     <span className="text-xs text-slate-500">{t.runs}</span>
                   </div>
-                  <h3 className="mt-4 font-semibold text-lg group-hover:text-[#7AA2FF] transition-colors">{t.name}</h3>
+                  <h3 className="mt-4 font-semibold text-lg group-hover:text-[#34E3A6] transition-colors">{t.name}</h3>
                   <p className="mt-2 text-sm text-slate-400 leading-relaxed">{t.desc}</p>
-                  <div className="mt-4 flex items-center gap-1.5 text-sm font-medium text-[#7AA2FF] opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="mt-4 flex items-center gap-1.5 text-sm font-medium text-[#34E3A6] opacity-0 group-hover:opacity-100 transition-opacity">
                     Use template <ArrowRight className="h-4 w-4" />
                   </div>
                 </div>
@@ -183,7 +183,7 @@ const AIWorkflows = () => {
         <div className="container-x">
           <Reveal>
             <div className="relative overflow-hidden rounded-3xl glass p-10 md:p-16 text-center">
-              <div className="glow-blob" style={{ background: "#3D74F5", width: 360, height: 360, top: -80, left: "35%", opacity: 0.16 }} />
+              <div className="glow-blob" style={{ background: "#34E3A6", width: 360, height: 360, top: -80, left: "35%", opacity: 0.16 }} />
               <div className="relative z-10">
                 <h2 className="text-3xl md:text-5xl font-bold">Ready to <span className="gradient-text">automate your growth?</span></h2>
                 <p className="mt-4 text-slate-300 text-lg max-w-xl mx-auto">Let our squad build your first AI workflow — free during your growth audit.</p>

@@ -6,7 +6,7 @@ import { Reveal } from "../../lib/helpers";
 const Solutions = () => {
   return (
     <section id="solutions" className="relative section-pad overflow-hidden">
-      <div className="glow-blob" style={{ background: "#8256F5", width: 380, height: 380, top: 200, right: -120, opacity: 0.14 }} />
+      <div className="glow-blob" style={{ background: "#8B7DFF", width: 380, height: 380, top: 200, right: -120, opacity: 0.14 }} />
       <div className="container-x relative z-10">
         <Reveal className="text-center max-w-2xl mx-auto">
           <span className="chip">Featured solutions</span>
@@ -32,8 +32,8 @@ const Solutions = () => {
                     <ul className="mt-6 grid sm:grid-cols-2 gap-3">
                       {s.points.map((p) => (
                         <li key={p} className="flex items-start gap-2.5 text-sm text-slate-200">
-                          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#3D74F5]/15">
-                            <Check className="h-3 w-3 text-[#7AA2FF]" />
+                          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#34E3A6]/15">
+                            <Check className="h-3 w-3 text-[#34E3A6]" />
                           </span>
                           {p}
                         </li>
@@ -43,7 +43,7 @@ const Solutions = () => {
                       <button className="btn-primary text-sm">
                         Explore {s.badge} <ArrowRight className="h-4 w-4" />
                       </button>
-                      <span className="flex items-center gap-2 text-sm text-[#7AA2FF] font-medium">
+                      <span className="flex items-center gap-2 text-sm text-[#34E3A6] font-medium">
                         <TrendingUp className="h-4 w-4" /> {s.stat}
                       </span>
                     </div>
@@ -58,7 +58,7 @@ const Solutions = () => {
                         className="rounded-2xl w-full h-[300px] md:h-[380px] object-cover"
                         loading="lazy"
                       />
-                      <div className="absolute inset-2 rounded-2xl bg-gradient-to-t from-[#081225]/70 via-transparent to-transparent pointer-events-none" />
+                      <div className="absolute inset-2 rounded-2xl bg-gradient-to-t from-[#060A16]/70 via-transparent to-transparent pointer-events-none" />
                       <span className="absolute bottom-5 left-5 text-xs font-semibold tracking-widest text-white/90 uppercase">
                         {s.badge}
                       </span>

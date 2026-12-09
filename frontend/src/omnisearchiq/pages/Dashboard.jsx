@@ -89,7 +89,7 @@ const Dashboard = () => {
 
   const dismiss = () => { localStorage.setItem("osq_dismiss_welcome", "1"); setHint(false); };
 
-  if (loading) return <div className="flex items-center justify-center py-20"><div className="h-6 w-6 rounded-full border-2 border-[#3D74F5] border-t-transparent animate-spin" /></div>;
+  if (loading) return <div className="flex items-center justify-center py-20"><div className="h-6 w-6 rounded-full border-2 border-[#34E3A6] border-t-transparent animate-spin" /></div>;
   if (!site) return null;
 
   const lastAudit = audit ? new Date(audit.finished_at || audit.created_at).toLocaleDateString() : "Never";
@@ -98,8 +98,8 @@ const Dashboard = () => {
   return (
     <div>
       {hint && (
-        <div className="rounded-2xl p-4 mb-6 border border-[#3D74F5]/30 bg-[#3D74F5]/[0.06] flex items-start gap-3" data-testid="welcome-hint">
-          <Sparkles className="h-5 w-5 text-[#7AA2FF] shrink-0 mt-0.5" />
+        <div className="rounded-2xl p-4 mb-6 border border-[#34E3A6]/30 bg-[#34E3A6]/[0.06] flex items-start gap-3" data-testid="welcome-hint">
+          <Sparkles className="h-5 w-5 text-[#34E3A6] shrink-0 mt-0.5" />
           <div className="flex-1">
             <p className="font-semibold">Your website analysis starts here.</p>
             <p className="osq-muted text-sm mt-1">Run a Website Audit, then head to What Needs Your Attention, SEO Strategy, Content Strategy and Progress as your data builds up.</p>
@@ -110,7 +110,7 @@ const Dashboard = () => {
 
       {/* Header */}
       <div className="osq-card rounded-2xl p-6 mb-6 flex flex-col md:flex-row md:items-center gap-4">
-        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#3D74F5]/12 text-[#7AA2FF]"><Globe className="h-6 w-6" /></span>
+        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#34E3A6]/12 text-[#34E3A6]"><Globe className="h-6 w-6" /></span>
         <div className="min-w-0 flex-1">
           <p className="font-display font-bold text-lg truncate">{site.business_name}</p>
           <p className="osq-muted text-sm truncate">{site.url}</p>
@@ -161,14 +161,14 @@ const Dashboard = () => {
           const val = card ? card.score : null;
           return (
             <button key={h.label} onClick={() => navigate(`/app/audit?tab=${encodeURIComponent(conf.tab)}`)} data-testid={`dash-health-${conf.cat}`}
-              className="osq-card rounded-2xl p-5 text-left hover:border-[#3D74F5]/40 border border-transparent transition-colors group">
+              className="osq-card rounded-2xl p-5 text-left hover:border-[#34E3A6]/40 border border-transparent transition-colors group">
               <p className="font-semibold flex items-center">{h.label}<Tip text={h.tip} /></p>
               {scores ? (
                 <p className="mt-2 text-2xl font-display font-bold" style={{ color: val == null ? "#64748b" : band(val).color }}>{val == null ? "N/A" : val}<span className="text-xs osq-muted font-normal">{val == null ? "" : " / 100"}</span></p>
               ) : (
                 <p className="osq-muted text-xs mt-2">Analyzed after your audit</p>
               )}
-              {scores && <p className="text-[11px] osq-muted mt-1 group-hover:text-[#7AA2FF]">View Analysis →</p>}
+              {scores && <p className="text-[11px] osq-muted mt-1 group-hover:text-[#34E3A6]">View Analysis →</p>}
             </button>
           );
         })}
@@ -180,7 +180,7 @@ const Dashboard = () => {
           {attn ? (
             <div className="grid grid-cols-2 gap-3 mt-4">
               {[["Critical", attn.critical], ["High Priority", attn.high], ["Medium", attn.medium], ["Opportunities", attn.opportunity]].map(([label, n]) => (
-                <button key={label} onClick={() => navigate("/app/audit?tab=Issues")} className="rounded-xl border border-white/10 p-3 text-left hover:border-[#3D74F5]/40 transition-colors">
+                <button key={label} onClick={() => navigate("/app/audit?tab=Issues")} className="rounded-xl border border-white/10 p-3 text-left hover:border-[#34E3A6]/40 transition-colors">
                   <p className="text-2xl font-display font-bold">{n || 0}</p>
                   <p className="osq-muted text-xs">{label} <span className="opacity-60">issue types</span></p>
                 </button>
@@ -191,14 +191,14 @@ const Dashboard = () => {
           )}
         </div>
         <div className="osq-card rounded-2xl p-6">
-          <h2 className="text-lg font-display font-bold flex items-center gap-2"><Target className="h-5 w-5 text-[#7AA2FF]" /> Today's Priorities</h2>
+          <h2 className="text-lg font-display font-bold flex items-center gap-2"><Target className="h-5 w-5 text-[#34E3A6]" /> Today's Priorities</h2>
           {priorities && priorities.length ? (
             <div className="mt-4 space-y-2">
               {priorities.slice(0, 5).map((p, i) => (
-                <button key={i} onClick={() => navigate("/app/audit?tab=Issues")} className="w-full text-left rounded-xl border border-white/10 p-3 hover:border-[#3D74F5]/40 transition-colors">
+                <button key={i} onClick={() => navigate("/app/audit?tab=Issues")} className="w-full text-left rounded-xl border border-white/10 p-3 hover:border-[#34E3A6]/40 transition-colors">
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-medium text-sm">{p.name}</p>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#3D74F5]/12 text-[#7AA2FF] shrink-0">{p.impact} impact</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#34E3A6]/12 text-[#34E3A6] shrink-0">{p.impact} impact</span>
                   </div>
                   <p className="osq-muted text-xs mt-1">{p.affected_page_count} affected page(s) · {p.difficulty} · {p.tab}</p>
                 </button>
@@ -213,11 +213,11 @@ const Dashboard = () => {
       {/* What's Working + Search Presence trend */}
       <div className="grid lg:grid-cols-2 gap-6 mb-8">
         <div className="osq-card rounded-2xl p-6" data-testid="dash-whats-working">
-          <h2 className="text-lg font-display font-bold flex items-center gap-2"><Sparkles className="h-5 w-5 text-[#7AA2FF]" /> What's Working</h2>
+          <h2 className="text-lg font-display font-bold flex items-center gap-2"><Sparkles className="h-5 w-5 text-[#34E3A6]" /> What's Working</h2>
           {scores && (scores.working || []).length ? (
             <div className="mt-4 space-y-2">
               {scores.working.map((w, i) => (
-                <div key={i} className="flex items-start gap-2 text-sm"><ShieldQuestion className="h-4 w-4 text-[#7AA2FF] shrink-0 mt-0.5" /><span>{w}</span></div>
+                <div key={i} className="flex items-start gap-2 text-sm"><ShieldQuestion className="h-4 w-4 text-[#34E3A6] shrink-0 mt-0.5" /><span>{w}</span></div>
               ))}
             </div>
           ) : (
@@ -225,9 +225,9 @@ const Dashboard = () => {
           )}
         </div>
         <div className="osq-card rounded-2xl p-6" data-testid="dash-trend">
-          <h2 className="text-lg font-display font-bold flex items-center gap-2"><TrendingUp className="h-5 w-5 text-[#00D5F4]" /> Search Presence Trend</h2>
+          <h2 className="text-lg font-display font-bold flex items-center gap-2"><TrendingUp className="h-5 w-5 text-[#22D3EE]" /> Search Presence Trend</h2>
           <p className="osq-muted text-sm mt-3">Your Search Presence trend will appear after another comparable audit.</p>
-          <button onClick={() => navigate("/app/progress")} className="mt-4 text-xs osq-muted hover:text-[#7AA2FF] inline-flex items-center gap-1">View Progress <ArrowRight className="h-3 w-3" /></button>
+          <button onClick={() => navigate("/app/progress")} className="mt-4 text-xs osq-muted hover:text-[#34E3A6] inline-flex items-center gap-1">View Progress <ArrowRight className="h-3 w-3" /></button>
         </div>
       </div>
 
@@ -235,8 +235,8 @@ const Dashboard = () => {
       <h2 className="text-lg font-display font-bold mb-3">Quick Actions</h2>
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {QUICK.map(({ label, icon: I, to }) => (
-          <button key={label} onClick={() => navigate(to)} className="osq-card rounded-2xl p-5 text-left hover:border-[#3D74F5]/40 transition-colors flex items-center gap-3">
-            <I className="h-5 w-5 text-[#7AA2FF]" /><span className="font-medium flex-1">{label}</span><ArrowRight className="h-4 w-4 osq-muted" />
+          <button key={label} onClick={() => navigate(to)} className="osq-card rounded-2xl p-5 text-left hover:border-[#34E3A6]/40 transition-colors flex items-center gap-3">
+            <I className="h-5 w-5 text-[#34E3A6]" /><span className="font-medium flex-1">{label}</span><ArrowRight className="h-4 w-4 osq-muted" />
           </button>
         ))}
       </div>

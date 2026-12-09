@@ -8,13 +8,13 @@ import { useV2Scores } from "../../lib/osqQueries";
 // A single deterministic V2 priority rendered as a unified issue card.
 export const PriorityCard = ({ p, onOpen }) => (
   <button onClick={() => onOpen(p)} data-testid="v2-priority-card"
-    className="osq-card rounded-xl p-4 text-left w-full hover:border-[#3D74F5]/40 border border-transparent transition-colors group">
+    className="osq-card rounded-xl p-4 text-left w-full hover:border-[#34E3A6]/40 border border-transparent transition-colors group">
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <p className="text-sm font-medium leading-snug">{p.title}</p>
         <p className="osq-muted text-xs mt-0.5">{p.category}{p.affected_pages != null ? ` · ${p.affected_pages} page(s) affected` : ""}</p>
       </div>
-      <ChevronRight className="h-4 w-4 osq-muted shrink-0 group-hover:text-[#7AA2FF]" />
+      <ChevronRight className="h-4 w-4 osq-muted shrink-0 group-hover:text-[#34E3A6]" />
     </div>
     <div className="flex flex-wrap items-center gap-1.5 mt-3">
       <StatusBadge status="open" />
@@ -48,7 +48,7 @@ export const PriorityDetail = ({ p, onClose }) => (
             <div className="space-y-1">
               {(p.sample_pages || []).map((u) => (
                 <a key={u} href={u} target="_blank" rel="noreferrer"
-                  className="flex items-center gap-1 text-xs text-[#7AA2FF] break-all hover:underline">
+                  className="flex items-center gap-1 text-xs text-[#34E3A6] break-all hover:underline">
                   <ExternalLink className="h-3 w-3 shrink-0" />{u}
                 </a>
               ))}
@@ -64,7 +64,7 @@ export const PriorityDetail = ({ p, onClose }) => (
 );
 
 const Block = ({ title, children, accent }) => (
-  <div className={`rounded-lg p-3 ${accent ? "bg-[#3D74F5]/8 border border-[#3D74F5]/20" : "border border-white/8"}`}>
+  <div className={`rounded-lg p-3 ${accent ? "bg-[#34E3A6]/8 border border-[#34E3A6]/20" : "border border-white/8"}`}>
     <p className="text-xs font-semibold osq-muted mb-1">{title}</p>
     <p className="leading-relaxed">{children}</p>
   </div>
@@ -107,7 +107,7 @@ const IssuesViewV2 = ({ auditId }) => {
       <div className="flex flex-wrap gap-1.5">
         {FILTERS.map((f) => (
           <button key={f.key} onClick={() => setFilter(f.key)} data-testid={`v2-issue-filter-${f.key}`}
-            className={`inline-flex items-center gap-1 text-xs px-3 py-1.5 rounded-full border transition-colors ${filter === f.key ? "border-[#3D74F5]/50 bg-[#3D74F5]/10 text-[#7AA2FF]" : "border-white/10 osq-muted hover:text-white"}`}>
+            className={`inline-flex items-center gap-1 text-xs px-3 py-1.5 rounded-full border transition-colors ${filter === f.key ? "border-[#34E3A6]/50 bg-[#34E3A6]/10 text-[#34E3A6]" : "border-white/10 osq-muted hover:text-white"}`}>
             {f.icon && <f.icon className="h-3 w-3" />}{f.label}{counts[f.key] != null ? ` (${counts[f.key]})` : ""}
           </button>
         ))}

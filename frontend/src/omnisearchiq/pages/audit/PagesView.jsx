@@ -7,7 +7,7 @@ const PRIO_RANK = { "Fix First": 5, "High Impact": 4, "Strategic": 3, "Quick Win
 const TAB_DOT = ["SEO", "Content", "AEO", "GEO & AI"];
 
 const Dot = ({ sev }) => {
-  const c = !sev ? "bg-[#3D74F5]" : sevRank(sev) >= 4 ? "bg-rose-400" : sevRank(sev) >= 3 ? "bg-amber-400" : "bg-sky-400";
+  const c = !sev ? "bg-[#34E3A6]" : sevRank(sev) >= 4 ? "bg-rose-400" : sevRank(sev) >= 3 ? "bg-amber-400" : "bg-sky-400";
   return <span className={`inline-block h-2.5 w-2.5 rounded-full ${c}`} title={sev || "OK"} />;
 };
 
@@ -52,7 +52,7 @@ const PagesView = ({ auditId, audit }) => {
       <div className="relative max-w-sm">
         <Search className="h-4 w-4 osq-muted absolute left-3 top-1/2 -translate-y-1/2" />
         <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(50); }} placeholder="Search pages…" data-testid="pages-search"
-          className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-white/5 border border-white/10 focus:border-[#3D74F5]/40 outline-none" />
+          className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-white/5 border border-white/10 focus:border-[#34E3A6]/40 outline-none" />
       </div>
       <p className="osq-muted text-xs">{rows.length} analysed page(s)</p>
 
@@ -75,7 +75,7 @@ const PagesView = ({ auditId, audit }) => {
                   <p className="font-medium truncate">{r.title || r.url}</p>
                   <p className="osq-muted text-xs truncate">{r.url}</p>
                 </td>
-                <td className="px-3 text-center"><span className={r.status_code >= 400 ? "text-rose-400" : r.status_code >= 300 ? "text-amber-400" : "text-[#7AA2FF]"}>{r.status_code}</span></td>
+                <td className="px-3 text-center"><span className={r.status_code >= 400 ? "text-rose-400" : r.status_code >= 300 ? "text-amber-400" : "text-[#34E3A6]"}>{r.status_code}</span></td>
                 <td className="px-3 text-center"><HealthPill worst={r.worst ? sevKey(r.worst) : "healthy"} /></td>
                 <td className="px-3 max-w-[160px]"><span className="truncate block osq-muted text-xs capitalize">{r.topic || "—"}</span></td>
                 {TAB_DOT.map((t) => <td key={t} className="px-3 text-center"><Dot sev={r.tabSev[t]} /></td>)}
@@ -93,7 +93,7 @@ const PagesView = ({ auditId, audit }) => {
       <Drawer open={!!sel} onClose={() => setSel(null)} title={sel?.title || sel?.url || "Page"}>
         {sel && (
           <div className="space-y-4">
-            <a href={sel.url} target="_blank" rel="noreferrer" className="text-sm text-[#7AA2FF] inline-flex items-center gap-1 break-all">{sel.url}<ExternalLink className="h-3 w-3 shrink-0" /></a>
+            <a href={sel.url} target="_blank" rel="noreferrer" className="text-sm text-[#34E3A6] inline-flex items-center gap-1 break-all">{sel.url}<ExternalLink className="h-3 w-3 shrink-0" /></a>
             <div className="grid grid-cols-3 gap-2 text-center">
               <Meta label="HTTP" value={sel.status_code} />
               <Meta label="Words" value={sel.word_count ?? "—"} />
@@ -107,7 +107,7 @@ const PagesView = ({ auditId, audit }) => {
                   <p className="text-sm font-display font-bold">Knowledge profile</p>
                   <div className="flex flex-wrap gap-1.5 text-[11px]">
                     {m.content_type && <span className="px-2 py-0.5 rounded-full bg-white/8">{m.content_type}</span>}
-                    {m.purpose && <span className="px-2 py-0.5 rounded-full bg-[#8256F5]/15 text-[#8256F5]">Purpose: {m.purpose}</span>}
+                    {m.purpose && <span className="px-2 py-0.5 rounded-full bg-[#8B7DFF]/15 text-[#8B7DFF]">Purpose: {m.purpose}</span>}
                     {m.intent && <span className="px-2 py-0.5 rounded-full bg-white/8">Intent: {m.intent}</span>}
                     {m.confidence_level && <span className="px-2 py-0.5 rounded-full bg-white/8">Topic conf: {m.confidence_level}</span>}
                   </div>
@@ -123,7 +123,7 @@ const PagesView = ({ auditId, audit }) => {
               );
             })()}
             <div>
-              <p className="text-sm font-display font-bold mb-2 flex items-center gap-2"><FileText className="h-4 w-4 text-[#7AA2FF]" /> Issues on this page ({sel.issueTypes})</p>
+              <p className="text-sm font-display font-bold mb-2 flex items-center gap-2"><FileText className="h-4 w-4 text-[#34E3A6]" /> Issues on this page ({sel.issueTypes})</p>
               {sel.groups.length === 0 ? <p className="osq-muted text-sm">No issues detected — this page is healthy.</p> : (
                 <div className="space-y-2">
                   {sel.groups.map((g, i) => (

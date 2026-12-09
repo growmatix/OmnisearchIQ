@@ -5,7 +5,7 @@ import { Reveal } from "../../lib/helpers";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
-const scoreColor = (s) => (s >= 75 ? "#3D74F5" : s >= 50 ? "#EAB308" : "#F97316");
+const scoreColor = (s) => (s >= 75 ? "#34E3A6" : s >= 50 ? "#EAB308" : "#F97316");
 
 const Gauge360 = ({ score }) => {
   const [val, setVal] = useState(0);
@@ -69,7 +69,7 @@ const AEOGrader = () => {
 
   return (
     <section id="aeo-grader" className="relative section-pad overflow-hidden scroll-mt-24">
-      <div className="glow-blob" style={{ background: "#00D5F4", width: 400, height: 400, top: 40, right: -120, opacity: 0.14 }} />
+      <div className="glow-blob" style={{ background: "#22D3EE", width: 400, height: 400, top: 40, right: -120, opacity: 0.14 }} />
       <div className="container-x relative z-10">
         <Reveal className="text-center max-w-2xl mx-auto">
           <span className="chip mx-auto"><Gauge className="h-3.5 w-3.5" /> Free AI Visibility Grader</span>
@@ -88,22 +88,22 @@ const AEOGrader = () => {
                 <div>
                   <label className="block text-sm text-slate-400 mb-2">Brand name *</label>
                   <input value={form.brand} onChange={set("brand")} placeholder="Acme Inc."
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-600 focus:outline-none focus:border-[#3D74F5]/50 transition-colors" />
+                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-600 focus:outline-none focus:border-[#34E3A6]/50 transition-colors" />
                 </div>
                 <div>
                   <label className="block text-sm text-slate-400 mb-2">Website</label>
                   <input value={form.website} onChange={set("website")} placeholder="acme.com"
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-600 focus:outline-none focus:border-[#3D74F5]/50 transition-colors" />
+                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-600 focus:outline-none focus:border-[#34E3A6]/50 transition-colors" />
                 </div>
                 <div>
                   <label className="block text-sm text-slate-400 mb-2">Industry</label>
                   <input value={form.industry} onChange={set("industry")} placeholder="B2B SaaS"
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-600 focus:outline-none focus:border-[#3D74F5]/50 transition-colors" />
+                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-600 focus:outline-none focus:border-[#34E3A6]/50 transition-colors" />
                 </div>
                 <div>
                   <label className="block text-sm text-slate-400 mb-2">Email (get full report)</label>
                   <input type="email" value={form.email} onChange={set("email")} placeholder="you@acme.com"
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-600 focus:outline-none focus:border-[#3D74F5]/50 transition-colors" />
+                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-600 focus:outline-none focus:border-[#34E3A6]/50 transition-colors" />
                 </div>
                 {error && <p className="md:col-span-2 text-sm text-orange-400">{error}</p>}
                 <div className="md:col-span-2">
@@ -136,12 +136,12 @@ const AEOGrader = () => {
                   </div>
                 </div>
                 <div className="lg:col-span-12">
-                  <div className="rounded-2xl border border-[#3D74F5]/20 bg-[#3D74F5]/[0.05] p-5">
-                    <p className="flex items-center gap-2 font-semibold text-white mb-3"><Lightbulb className="h-4 w-4 text-[#7AA2FF]" /> Top recommendations</p>
+                  <div className="rounded-2xl border border-[#34E3A6]/20 bg-[#34E3A6]/[0.05] p-5">
+                    <p className="flex items-center gap-2 font-semibold text-white mb-3"><Lightbulb className="h-4 w-4 text-[#34E3A6]" /> Top recommendations</p>
                     <ul className="grid sm:grid-cols-2 gap-2.5">
                       {result.recommendations.map((r, i) => (
                         <li key={i} className="flex items-start gap-2 text-sm text-slate-300">
-                          <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#3D74F5] shrink-0" /> {r}
+                          <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#34E3A6] shrink-0" /> {r}
                         </li>
                       ))}
                     </ul>

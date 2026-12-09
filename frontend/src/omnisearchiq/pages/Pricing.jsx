@@ -11,7 +11,7 @@ const Toggle = ({ annual, setAnnual }) => (
         data-testid={`toggle-${label.toLowerCase()}`}
         onClick={() => setAnnual(val)}
         className={`px-5 py-2 rounded-full text-sm font-semibold transition-colors ${
-          annual === val ? "bg-[#3D74F5] text-[#04231a]" : "text-white/60 hover:text-white"
+          annual === val ? "bg-[#34E3A6] text-[#04231a]" : "text-white/60 hover:text-white"
         }`}
       >
         {label}
@@ -22,7 +22,7 @@ const Toggle = ({ annual, setAnnual }) => (
 );
 
 const Cell = ({ v }) =>
-  v === true ? <Check className="h-4 w-4 text-[#7AA2FF] mx-auto" data-testid="cmp-yes" />
+  v === true ? <Check className="h-4 w-4 text-[#34E3A6] mx-auto" data-testid="cmp-yes" />
     : v === false ? <X className="h-4 w-4 text-white/25 mx-auto" data-testid="cmp-no" />
       : <span className="text-xs text-white/70">{v}</span>;
 
@@ -65,17 +65,17 @@ export default function Pricing() {
             <ul className="mt-7 space-y-3">
               {FREE_FEATURES.map((f) => (
                 <li key={f} className="flex items-start gap-2 text-sm text-white/75">
-                  <Check className="h-4 w-4 text-[#7AA2FF] shrink-0 mt-0.5" />{f}
+                  <Check className="h-4 w-4 text-[#34E3A6] shrink-0 mt-0.5" />{f}
                 </li>
               ))}
             </ul>
           </div>
 
           {/* Pro */}
-          <div className="relative rounded-3xl border border-[#3D74F5]/40 bg-[#3D74F5]/[0.06] p-8 overflow-hidden" data-testid="plan-pro">
-            <div className="absolute top-0 right-0 h-40 w-40 rounded-full blur-3xl" style={{ background: "#3D74F522" }} />
+          <div className="relative rounded-3xl border border-[#34E3A6]/40 bg-[#34E3A6]/[0.06] p-8 overflow-hidden" data-testid="plan-pro">
+            <div className="absolute top-0 right-0 h-40 w-40 rounded-full blur-3xl" style={{ background: "#34E3A622" }} />
             <div className="relative">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#3D74F5]/15 border border-[#3D74F5]/30 px-3 py-1 text-xs font-bold text-[#7AA2FF] tracking-wide">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#34E3A6]/15 border border-[#34E3A6]/30 px-3 py-1 text-xs font-bold text-[#34E3A6] tracking-wide">
                 <Sparkles className="h-3.5 w-3.5" /> {p.badge}
               </div>
               <div className="mt-4 flex items-center gap-3 flex-wrap">
@@ -84,26 +84,26 @@ export default function Pricing() {
                 </span>
                 <span className="text-5xl font-display font-bold" data-testid="pro-price">${plan.price}</span>
                 <span className="text-white/50 text-sm">/ {per}</span>
-                <span className="rounded-md bg-[#3D74F5]/20 px-2 py-0.5 text-xs font-bold text-[#7AA2FF]" data-testid="pro-discount">
+                <span className="rounded-md bg-[#34E3A6]/20 px-2 py-0.5 text-xs font-bold text-[#34E3A6]" data-testid="pro-discount">
                   {plan.discount_percentage}% OFF
                 </span>
               </div>
               {annual ? (
                 <p className="mt-2 text-sm text-white/60" data-testid="annual-equivalent">
                   ${p.annual.annual_monthly_equivalent}/month billed annually ·{" "}
-                  <span className="text-[#7AA2FF] font-semibold">Save {p.annual.annual_vs_monthly_saving_percentage}% vs monthly</span>
+                  <span className="text-[#34E3A6] font-semibold">Save {p.annual.annual_vs_monthly_saving_percentage}% vs monthly</span>
                 </p>
               ) : (
                 <p className="mt-2 text-sm text-white/55">Founding Price — early customers keep this rate.</p>
               )}
               <button onClick={() => navigate("/app/account")} data-testid="cta-pro"
-                className="mt-6 w-full rounded-xl bg-[#3D74F5] text-[#04231a] px-5 py-3 text-sm font-bold hover:bg-[#2bd196] transition-colors inline-flex items-center justify-center gap-2">
+                className="mt-6 w-full rounded-xl bg-[#34E3A6] text-[#04231a] px-5 py-3 text-sm font-bold hover:bg-[#2bd196] transition-colors inline-flex items-center justify-center gap-2">
                 Upgrade to Pro <ArrowRight className="h-4 w-4" />
               </button>
               <ul className="mt-7 space-y-3">
                 {PRO_FEATURES.map((f) => (
                   <li key={f} className="flex items-start gap-2 text-sm text-white/85">
-                    <Check className="h-4 w-4 text-[#7AA2FF] shrink-0 mt-0.5" />{f}
+                    <Check className="h-4 w-4 text-[#34E3A6] shrink-0 mt-0.5" />{f}
                   </li>
                 ))}
               </ul>
@@ -120,7 +120,7 @@ export default function Pricing() {
                 <tr className="border-b border-white/10 bg-white/[0.03]">
                   <th className="text-left font-semibold px-4 py-3 text-white/70">Feature</th>
                   <th className="font-semibold px-4 py-3 text-white/70 text-center">Free</th>
-                  <th className="font-semibold px-4 py-3 text-[#7AA2FF] text-center">Pro</th>
+                  <th className="font-semibold px-4 py-3 text-[#34E3A6] text-center">Pro</th>
                 </tr>
               </thead>
               <tbody>

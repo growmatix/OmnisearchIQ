@@ -6,11 +6,11 @@ import { useIssueGroup, useInvalidateAudit } from "../lib/osqQueries";
 import { api } from "../lib/api";
 
 const REC_CLS = {
-  "Direct Fix": "bg-[#3D74F5]/12 text-[#7AA2FF]",
+  "Direct Fix": "bg-[#34E3A6]/12 text-[#34E3A6]",
   "Review Required": "bg-amber-500/12 text-amber-400",
-  "Strategic Improvement": "bg-[#8256F5]/15 text-[#8256F5]",
+  "Strategic Improvement": "bg-[#8B7DFF]/15 text-[#8B7DFF]",
 };
-const DIFF_CLS = { Easy: "text-[#7AA2FF]", Moderate: "text-amber-400", Advanced: "text-rose-400" };
+const DIFF_CLS = { Easy: "text-[#34E3A6]", Moderate: "text-amber-400", Advanced: "text-rose-400" };
 
 export const RecBadge = ({ type }) => (
   <span className={`text-[11px] px-2 py-0.5 rounded-full ${REC_CLS[type] || "bg-slate-500/15 osq-muted"}`}>{type}</span>
@@ -55,11 +55,11 @@ export const IssueGroupTable = ({ groups, onOpen, showTab = true }) => {
 
 // ---- Adaptive affected-pages table by rule family ----
 const REVIEW_C = {
-  "Safe to Implement": "bg-[#3D74F5]/12 text-[#7AA2FF]",
+  "Safe to Implement": "bg-[#34E3A6]/12 text-[#34E3A6]",
   "Review Recommended": "bg-amber-500/12 text-amber-400",
   "Business Input Required": "bg-orange-500/12 text-orange-400",
   "Developer Review": "bg-sky-500/12 text-sky-400",
-  "Subject Matter Expert Review": "bg-[#8256F5]/15 text-[#8256F5]",
+  "Subject Matter Expert Review": "bg-[#8B7DFF]/15 text-[#8B7DFF]",
 };
 
 const ContextualRecs = ({ group }) => {
@@ -85,13 +85,13 @@ const ContextualRecs = ({ group }) => {
             ) : null}
             <div className="mt-2 space-y-1.5 text-sm">
               <p><span className="text-rose-400 font-medium">Gap:</span> {r.detected_gap}</p>
-              <p><span className="text-[#7AA2FF] font-medium">Do this:</span> {r.recommended_change}</p>
+              <p><span className="text-[#34E3A6] font-medium">Do this:</span> {r.recommended_change}</p>
               <p className="osq-muted text-xs"><span className="font-medium">Why:</span> {r.reason}</p>
             </div>
             {r.impact && r.impact.length ? (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {r.impact.map((im) => (
-                  <span key={im} className="text-[10px] px-2 py-0.5 rounded-full bg-[#3D74F5]/10 text-[#7AA2FF]">Improves {im}</span>
+                  <span key={im} className="text-[10px] px-2 py-0.5 rounded-full bg-[#34E3A6]/10 text-[#34E3A6]">Improves {im}</span>
                 ))}
               </div>
             ) : null}
@@ -148,7 +148,7 @@ const AffectedPages = ({ group }) => {
       <tbody>
         {occ.slice(0, 100).map((o, i) => (
           <tr key={i} className="border-t border-white/6 align-top">
-            <td className="py-1.5 pr-3 break-all"><a href={o.url} target="_blank" rel="noreferrer" className="hover:text-[#7AA2FF] inline-flex items-center gap-1">{o.url}<ExternalLink className="h-3 w-3 shrink-0" /></a></td>
+            <td className="py-1.5 pr-3 break-all"><a href={o.url} target="_blank" rel="noreferrer" className="hover:text-[#34E3A6] inline-flex items-center gap-1">{o.url}<ExternalLink className="h-3 w-3 shrink-0" /></a></td>
             <td className="pr-3 osq-muted break-words">{evLabel(o.evidence)}</td>
             <td><StatusBadge status={o.status} /></td>
           </tr>
@@ -214,7 +214,7 @@ export const IssueGroupDetail = ({ groupId, auditId, onClose }) => {
 
           <div className="rounded-lg border border-white/8 p-3">
             <button onClick={() => setWhy(!why)} className="text-sm font-medium flex items-center gap-1.5 w-full" data-testid="why-toggle">
-              <Info className="h-4 w-4 text-[#7AA2FF]" /> Why am I seeing this?
+              <Info className="h-4 w-4 text-[#34E3A6]" /> Why am I seeing this?
               <ChevronRight className={`h-3.5 w-3.5 ml-auto transition-transform ${why ? "rotate-90" : ""}`} />
             </button>
             {why && (
@@ -234,7 +234,7 @@ export const IssueGroupDetail = ({ groupId, auditId, onClose }) => {
             <ol className="mt-1 space-y-2">
               {(g.fix_steps || []).map((s, i) => (
                 <li key={i} className="flex gap-3 text-sm">
-                  <span className="shrink-0 h-5 w-5 rounded-full bg-[#3D74F5]/15 text-[#7AA2FF] text-xs flex items-center justify-center font-bold">{i + 1}</span>
+                  <span className="shrink-0 h-5 w-5 rounded-full bg-[#34E3A6]/15 text-[#34E3A6] text-xs flex items-center justify-center font-bold">{i + 1}</span>
                   <span className="leading-relaxed">{s}</span>
                 </li>
               ))}
@@ -281,7 +281,7 @@ export const IssueGroupDetail = ({ groupId, auditId, onClose }) => {
 
 const Section = ({ title, icon: Icon, children }) => (
   <div>
-    <p className="text-sm font-display font-bold flex items-center gap-2 mb-1.5">{Icon && <Icon className="h-4 w-4 text-[#7AA2FF]" />}{title}</p>
+    <p className="text-sm font-display font-bold flex items-center gap-2 mb-1.5">{Icon && <Icon className="h-4 w-4 text-[#34E3A6]" />}{title}</p>
     {children}
   </div>
 );

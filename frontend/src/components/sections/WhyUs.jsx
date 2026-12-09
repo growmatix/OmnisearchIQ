@@ -25,8 +25,8 @@ const WhyUs = () => {
             {WHY_US.map((w, i) => (
               <Reveal key={w.title} delay={i * 60}>
                 <div className="glass glass-hover rounded-2xl p-6 h-full">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#3D74F5]/18 to-[#00D5F4]/10 border border-white/8 mb-4">
-                    <Icon name={w.icon} className="h-5 w-5 text-[#7AA2FF]" />
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#34E3A6]/18 to-[#22D3EE]/10 border border-white/8 mb-4">
+                    <Icon name={w.icon} className="h-5 w-5 text-[#34E3A6]" />
                   </span>
                   <h3 className="font-semibold text-lg">{w.title}</h3>
                   <p className="mt-2 text-sm text-slate-400 leading-relaxed">{w.desc}</p>

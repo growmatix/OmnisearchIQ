@@ -40,11 +40,11 @@ const Admin = () => {
     } catch (e) { setMsg("Save failed"); } finally { setSaving(false); }
   };
 
-  if (loading || !cfg) return <div className="flex items-center justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-[#8256F5]" /></div>;
+  if (loading || !cfg) return <div className="flex items-center justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-[#8B7DFF]" /></div>;
 
   return (
     <div>
-      <PageHeader title={<span className="flex items-center gap-2"><Shield className="h-6 w-6 text-[#8256F5]" /> Admin</span>} subtitle="Platform limits, features, users & websites"
+      <PageHeader title={<span className="flex items-center gap-2"><Shield className="h-6 w-6 text-[#8B7DFF]" /> Admin</span>} subtitle="Platform limits, features, users & websites"
         right={<button onClick={save} disabled={saving} className="btn-primary text-sm disabled:opacity-70" data-testid="admin-save-config">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {msg || "Save config"}</button>} />
 
       <div className="osq-card rounded-2xl p-6 mb-6">
@@ -79,7 +79,7 @@ const Admin = () => {
                 <div className="min-w-0"><p className="font-medium truncate">{u.name}</p><p className="osq-muted truncate">{u.email}</p></div>
                 <div className="flex gap-2 shrink-0">
                   <span className="text-xs px-2 py-0.5 rounded-full bg-white/5">{u.role}</span>
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-[#3D74F5]/12 text-[#7AA2FF]">{u.access_tier}</span>
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-[#34E3A6]/12 text-[#34E3A6]">{u.access_tier}</span>
                 </div>
               </div>
             ))}
