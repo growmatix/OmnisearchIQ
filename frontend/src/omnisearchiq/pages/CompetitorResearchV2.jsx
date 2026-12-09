@@ -11,9 +11,9 @@ const Pill = ({ children, cls }) => <span className={cx("text-[10px] px-2 py-0.5
 
 const PRIORITY = { CRITICAL: "text-rose-400 bg-rose-500/12 border-rose-500/30", HIGH: "text-orange-400 bg-orange-500/12 border-orange-500/30", MEDIUM: "text-amber-400 bg-amber-500/12 border-amber-500/30", LOW: "text-sky-400 bg-sky-500/12 border-sky-500/30" };
 // per-site state (what THAT site has)
-const STATE_CLR = { STRONG: "text-[#34E3A6] bg-[#34E3A6]/10 border-[#34E3A6]/30", PRESENT: "text-sky-400 bg-sky-500/10 border-sky-500/30", PARTIAL: "text-amber-400 bg-amber-500/10 border-amber-500/30", NOT_OBSERVED: "text-slate-400 bg-white/5 border-white/10", INSUFFICIENT_EVIDENCE: "text-slate-500 bg-white/5 border-white/10", DIFFERENT: "text-[#8B7DFF] bg-[#8B7DFF]/10 border-[#8B7DFF]/30", NOT_APPLICABLE: "text-slate-600 bg-white/5 border-white/10" };
+const STATE_CLR = { STRONG: "text-[#00D5F4] bg-[#00D5F4]/10 border-[#00D5F4]/30", PRESENT: "text-sky-400 bg-sky-500/10 border-sky-500/30", PARTIAL: "text-amber-400 bg-amber-500/10 border-amber-500/30", NOT_OBSERVED: "text-slate-400 bg-white/5 border-white/10", INSUFFICIENT_EVIDENCE: "text-slate-500 bg-white/5 border-white/10", DIFFERENT: "text-[#8256F5] bg-[#8256F5]/10 border-[#8256F5]/30", NOT_APPLICABLE: "text-slate-600 bg-white/5 border-white/10" };
 // comparison verdict
-const VERDICT_CLR = { PRIMARY_STRONGER: "text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30", COMPETITOR_STRONGER: "text-rose-400 bg-rose-500/12 border-rose-500/30", COMPARABLE: "text-slate-300 bg-white/6 border-white/12", MIXED: "text-amber-400 bg-amber-500/12 border-amber-500/30", INSUFFICIENT_EVIDENCE: "text-slate-500 bg-white/5 border-white/10" };
+const VERDICT_CLR = { PRIMARY_STRONGER: "text-[#00D5F4] bg-[#00D5F4]/12 border-[#00D5F4]/30", COMPETITOR_STRONGER: "text-rose-400 bg-rose-500/12 border-rose-500/30", COMPARABLE: "text-slate-300 bg-white/6 border-white/12", MIXED: "text-amber-400 bg-amber-500/12 border-amber-500/30", INSUFFICIENT_EVIDENCE: "text-slate-500 bg-white/5 border-white/10" };
 const VERDICT_TXT = { PRIMARY_STRONGER: "Your site stronger", COMPETITOR_STRONGER: "Competitor stronger", COMPARABLE: "Comparable", MIXED: "Mixed", INSUFFICIENT_EVIDENCE: "Insufficient evidence" };
 const CAT_LABEL = { SERVICE_PRODUCT: "Service / Product", TOPIC_COVERAGE: "Topic Coverage", CONTENT_ARCHITECTURE: "Content Architecture", SEARCH_JOURNEY: "Search Journey", AEO: "AEO", GEO: "GEO", SCHEMA: "Schema", COMPETITIVE_STRENGTH: "Your Strength", CONTENT_GAP: "Content Gap" };
 
@@ -43,9 +43,9 @@ const Landing = ({ onNew, onOpen }) => {
         <button onClick={onNew} className="btn-primary" data-testid="new-research-btn"><Plus className="h-4 w-4" /> Analyze Competitors</button>
       </div>
       <p className="text-[11px] osq-muted mb-4 flex items-center gap-1"><Shield className="h-3 w-3" /> Based on public website content and structure only. No traffic, ranking or search-volume estimates are used or invented.</p>
-      {isLoading ? <Loader2 className="h-5 w-5 animate-spin text-[#34E3A6]" /> : !items.length ? (
+      {isLoading ? <Loader2 className="h-5 w-5 animate-spin text-[#00D5F4]" /> : !items.length ? (
         <div className="osq-card rounded-2xl p-10 text-center" data-testid="competitor-empty">
-          <Globe className="h-8 w-8 text-[#34E3A6] mx-auto mb-3" />
+          <Globe className="h-8 w-8 text-[#00D5F4] mx-auto mb-3" />
           <p className="font-semibold">No competitor research yet</p>
           <p className="osq-muted text-sm mt-1">Pick your website and add up to 3 competitors to compare.</p>
           <button onClick={onNew} className="btn-primary mx-auto mt-4" data-testid="empty-new-btn">Analyze Competitors</button>
@@ -59,7 +59,7 @@ const Landing = ({ onNew, onOpen }) => {
                 <div className="flex gap-2 mt-1.5 flex-wrap items-center">
                   <span className="text-xs osq-muted flex items-center gap-1"><Globe className="h-3 w-3" />{r.website_domain}</span>
                   <Pill>{(r.competitors || []).length} competitors</Pill>
-                  <Pill cls={r.status === "ANALYSIS_COMPLETE" ? "text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30" : ""}>{label(r.status)}</Pill>
+                  <Pill cls={r.status === "ANALYSIS_COMPLETE" ? "text-[#00D5F4] bg-[#00D5F4]/12 border-[#00D5F4]/30" : ""}>{label(r.status)}</Pill>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -86,7 +86,7 @@ const Setup = ({ onCancel, onReady }) => {
   const [comps, setComps] = useState(["", "", ""]);
   const [phase, setPhase] = useState("form"); // form | crawling | analyzing
   const [err, setErr] = useState("");
-  const inputCls = "w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#34E3A6]/50";
+  const inputCls = "w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00D5F4]/50";
 
   const resolveUrl = async () => {
     const url = urlInput.trim();
@@ -137,7 +137,7 @@ const Setup = ({ onCancel, onReady }) => {
   if (phase !== "form") {
     return (
       <div className="osq-card rounded-2xl p-10 text-center" data-testid="research-progress">
-        <Loader2 className="h-8 w-8 animate-spin text-[#34E3A6] mx-auto mb-3" />
+        <Loader2 className="h-8 w-8 animate-spin text-[#00D5F4] mx-auto mb-3" />
         <p className="font-semibold">{phase === "crawling" ? "Reading competitor websites..." : "Building your side-by-side comparison..."}</p>
         <p className="osq-muted text-sm mt-1">This can take a couple of minutes. OmniSearchIQ is reading public pages and comparing coverage.</p>
       </div>
@@ -158,16 +158,16 @@ const Setup = ({ onCancel, onReady }) => {
           <span className="text-xs font-medium osq-muted">Your Website</span>
           <div className="flex gap-2 mt-2 mb-3">
             <button type="button" onClick={() => setMode("select")} data-testid="mode-select"
-              className={cx("text-xs px-3 py-1.5 rounded-lg border", mode === "select" ? "border-[#34E3A6]/50 text-[#34E3A6] bg-[#34E3A6]/10" : "border-white/10 osq-muted")}>Choose an analyzed website</button>
+              className={cx("text-xs px-3 py-1.5 rounded-lg border", mode === "select" ? "border-[#00D5F4]/50 text-[#00D5F4] bg-[#00D5F4]/10" : "border-white/10 osq-muted")}>Choose an analyzed website</button>
             <button type="button" onClick={() => setMode("url")} data-testid="mode-url"
-              className={cx("text-xs px-3 py-1.5 rounded-lg border", mode === "url" ? "border-[#34E3A6]/50 text-[#34E3A6] bg-[#34E3A6]/10" : "border-white/10 osq-muted")}>Enter website URL</button>
+              className={cx("text-xs px-3 py-1.5 rounded-lg border", mode === "url" ? "border-[#00D5F4]/50 text-[#00D5F4] bg-[#00D5F4]/10" : "border-white/10 osq-muted")}>Enter website URL</button>
           </div>
 
           {mode === "select" ? (
             <>
               <select className={inputCls} value={websiteId} onChange={(e) => setWebsiteId(e.target.value)} data-testid="research-website">
-                <option value="" className="bg-[#0B1120]">Select an analyzed website...</option>
-                {usable.map((s) => <option key={s.website_id} value={s.website_id} className="bg-[#0B1120]">{s.domain}</option>)}
+                <option value="" className="bg-[#0D1A33]">Select an analyzed website...</option>
+                {usable.map((s) => <option key={s.website_id} value={s.website_id} className="bg-[#0D1A33]">{s.domain}</option>)}
               </select>
               {!usable.length && <span className="text-[11px] text-amber-400 mt-1 block">No analyzed websites yet. Run a Website Audit first, then compare.</span>}
             </>
@@ -183,7 +183,7 @@ const Setup = ({ onCancel, onReady }) => {
               {resolved && !resolving && (
                 <div className="mt-2 text-[11px]" data-testid="resolve-state">
                   {resolved.has_intelligence ? (
-                    <span className="text-[#34E3A6] flex items-center gap-1"><Shield className="h-3 w-3" /> {resolved.domain} is analyzed and ready to compare.</span>
+                    <span className="text-[#00D5F4] flex items-center gap-1"><Shield className="h-3 w-3" /> {resolved.domain} is analyzed and ready to compare.</span>
                   ) : resolved.found ? (
                     <span className="text-amber-400">
                       {resolved.domain}: analysis is {label(resolved.state).toLowerCase()}. <Link to="/app/audit" className="underline inline-flex items-center gap-0.5">View Website Audit <ExternalLink className="h-3 w-3" /></Link>
@@ -222,7 +222,7 @@ const Result = ({ id, onBack }) => {
     queryKey: ["osq", "competitor-research", id], queryFn: () => api.getCompetitorResearch(id),
     refetchInterval: (q) => (q.state.data?.status === "ANALYZING" ? 5000 : false),
   });
-  if (isLoading) return <Loader2 className="h-6 w-6 animate-spin text-[#34E3A6]" />;
+  if (isLoading) return <Loader2 className="h-6 w-6 animate-spin text-[#00D5F4]" />;
   const c = data?.comparison;
   const analyzing = data?.status === "ANALYZING";
   const domains = (data?.competitor_profiles || []).map((p) => p.domain);
@@ -248,16 +248,16 @@ const Result = ({ id, onBack }) => {
       <div className="flex items-center gap-2 flex-wrap mb-4">
         <h1 className="text-2xl font-display font-extrabold">{data?.name}</h1>
         <span className="text-xs osq-muted flex items-center gap-1"><Globe className="h-3 w-3" />{data?.website_domain}</span>
-        {c && <Pill cls="text-[#34E3A6] bg-[#34E3A6]/10 border-[#34E3A6]/30">Comparison confidence: {c.overview?.comparison_confidence}</Pill>}
+        {c && <Pill cls="text-[#00D5F4] bg-[#00D5F4]/10 border-[#00D5F4]/30">Comparison confidence: {c.overview?.comparison_confidence}</Pill>}
         {c && <button onClick={downloadPdf} disabled={dl} className="ml-auto text-xs px-3 py-1.5 rounded-lg border border-white/15 osq-muted hover:text-white hover:border-white/30 flex items-center gap-1.5" data-testid="download-pdf-btn">{dl ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} Download brief (PDF)</button>}
       </div>
       {analyzing && !c ? (
-        <div className="osq-card rounded-2xl p-10 text-center" data-testid="cr-analyzing"><Loader2 className="h-8 w-8 animate-spin text-[#34E3A6] mx-auto mb-3" /><p className="font-semibold">Building your comparison...</p><p className="osq-muted text-sm mt-1">This runs in the background and takes a couple of minutes.</p></div>
+        <div className="osq-card rounded-2xl p-10 text-center" data-testid="cr-analyzing"><Loader2 className="h-8 w-8 animate-spin text-[#00D5F4] mx-auto mb-3" /><p className="font-semibold">Building your comparison...</p><p className="osq-muted text-sm mt-1">This runs in the background and takes a couple of minutes.</p></div>
       ) : !c ? <div className="osq-card rounded-2xl p-8 text-center osq-muted text-sm">This research has not been analyzed yet.</div> : (
         <>
           <div className="flex gap-1.5 overflow-x-auto border-b border-white/10 mb-5">
             {TABS.map((t) => <button key={t} onClick={() => setTab(t)} data-testid={`tab-${t.replace(/[^a-z]/gi, "-").toLowerCase()}`}
-              className={cx("px-3 py-2 text-sm whitespace-nowrap border-b-2 -mb-px", tab === t ? "border-[#34E3A6] text-white" : "border-transparent osq-muted")}>{t}</button>)}
+              className={cx("px-3 py-2 text-sm whitespace-nowrap border-b-2 -mb-px", tab === t ? "border-[#00D5F4] text-white" : "border-transparent osq-muted")}>{t}</button>)}
           </div>
           {tab === "Overview" && <Overview data={data} c={c} domains={domains} />}
           {tab === "Competitor Comparison" && <Comparison c={c} domains={domains} dims={dims} />}
@@ -294,16 +294,16 @@ const ComparisonCard = ({ d, domains }) => (
         <p className="text-[11px] osq-muted">Relevance: {label(d.relevance)}
           {d.differentiation && d.differentiation !== "NOT_APPLICABLE" && <> {" "}| {d.differentiation === "DIFFERENTIATION" ? "Differentiation" : "Catch-up"}</>}
         </p>
-        {d.recommended_action && <p className="text-xs text-[#34E3A6]"><b>Recommended action:</b> {d.recommended_action}</p>}
+        {d.recommended_action && <p className="text-xs text-[#00D5F4]"><b>Recommended action:</b> {d.recommended_action}</p>}
       </div>
     </div>
   </details>
 );
 
 const SiteBlock = ({ heading, site, primary }) => (
-  <div className={cx("rounded-lg border p-3", primary ? "border-[#34E3A6]/25 bg-[#34E3A6]/[0.04]" : "border-white/8 bg-white/[0.02]")}>
+  <div className={cx("rounded-lg border p-3", primary ? "border-[#00D5F4]/25 bg-[#00D5F4]/[0.04]" : "border-white/8 bg-white/[0.02]")}>
     <div className="flex items-center justify-between gap-2 mb-1.5">
-      <p className={cx("text-xs font-semibold truncate", primary ? "text-[#34E3A6]" : "text-slate-200")}>{heading}</p>
+      <p className={cx("text-xs font-semibold truncate", primary ? "text-[#00D5F4]" : "text-slate-200")}>{heading}</p>
       <StateBadge state={site.state} />
     </div>
     <p className="text-xs text-slate-300 leading-relaxed">{site.summary}</p>
@@ -332,8 +332,8 @@ const Overview = ({ data, c, domains }) => {
       <CrawlConfidence c={c} domains={domains} website={data.website_domain} />
 
       <div className="grid md:grid-cols-2 gap-4">
-        <Card title="Key findings" testid="cr-key-findings"><ul className="space-y-1.5">{(ov.key_findings || []).map((f, i) => <li key={i} className="text-sm text-slate-300 flex gap-2"><span className="text-[#34E3A6] mt-0.5">-</span>{f}</li>)}</ul></Card>
-        <Card title="Your competitive strengths" testid="cr-strengths"><ul className="space-y-1.5">{(ov.strengths || []).map((s, i) => <li key={i} className="text-sm text-[#34E3A6] flex gap-2"><span className="mt-0.5">+</span>{s}</li>)}</ul></Card>
+        <Card title="Key findings" testid="cr-key-findings"><ul className="space-y-1.5">{(ov.key_findings || []).map((f, i) => <li key={i} className="text-sm text-slate-300 flex gap-2"><span className="text-[#00D5F4] mt-0.5">-</span>{f}</li>)}</ul></Card>
+        <Card title="Your competitive strengths" testid="cr-strengths"><ul className="space-y-1.5">{(ov.strengths || []).map((s, i) => <li key={i} className="text-sm text-[#00D5F4] flex gap-2"><span className="mt-0.5">+</span>{s}</li>)}</ul></Card>
       </div>
 
       <Card title="Top gaps to close" testid="cr-top-gaps"><ul className="grid md:grid-cols-2 gap-x-6 gap-y-1.5">{(ov.top_gaps || []).map((g, i) => <li key={i} className="text-sm text-slate-300 flex gap-2"><span className="text-amber-400 mt-0.5">!</span>{g}</li>)}</ul></Card>
@@ -345,10 +345,10 @@ const Overview = ({ data, c, domains }) => {
           <div className="space-y-2.5">{c.opportunities.slice(0, 6).map((o, i) => (
             <div key={i} className="text-sm flex items-start gap-2">
               <Pill cls={PRIORITY[o.priority]}>{o.priority}</Pill>
-              {o.quick_win && <Pill cls="text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30 flex items-center gap-1"><Zap className="h-3 w-3" /> Quick win</Pill>}
+              {o.quick_win && <Pill cls="text-[#00D5F4] bg-[#00D5F4]/12 border-[#00D5F4]/30 flex items-center gap-1"><Zap className="h-3 w-3" /> Quick win</Pill>}
               <div className="flex-1">
                 <p className="font-medium">{o.title} <span className="osq-muted text-[11px]">score {o.opportunity_score}</span></p>
-                {o.first_step && <p className="osq-muted text-xs mt-0.5"><b className="text-[#34E3A6]">First step:</b> {o.first_step}</p>}
+                {o.first_step && <p className="osq-muted text-xs mt-0.5"><b className="text-[#00D5F4]">First step:</b> {o.first_step}</p>}
                 <p className="osq-muted text-[11px]">{o.differentiation === "DIFFERENTIATION" ? "Differentiation" : "Catch-up"} | effort {o.effort} | {o.competitor_consensus}</p>
               </div>
             </div>
@@ -369,7 +369,7 @@ const CrawlConfidence = ({ c, domains, website }) => {
         {[website, ...domains].map((dom) => { const v = cc[dom] || {}; return (
           <div key={dom} className="rounded-lg bg-white/[0.03] border border-white/8 p-3">
             <p className="text-xs font-semibold truncate">{dom}</p>
-            <p className="text-[11px] mt-1"><Pill cls={v.state === "COMPLETE" ? "text-[#34E3A6] bg-[#34E3A6]/10 border-[#34E3A6]/30" : "text-amber-400 bg-amber-500/10 border-amber-500/30"}>{v.state === "COMPLETE" ? "Crawl complete" : "Partial crawl"}</Pill></p>
+            <p className="text-[11px] mt-1"><Pill cls={v.state === "COMPLETE" ? "text-[#00D5F4] bg-[#00D5F4]/10 border-[#00D5F4]/30" : "text-amber-400 bg-amber-500/10 border-amber-500/30"}>{v.state === "COMPLETE" ? "Crawl complete" : "Partial crawl"}</Pill></p>
             <p className="text-[11px] osq-muted mt-1.5">{v.detail}</p>
           </div>
         ); })}
@@ -408,7 +408,7 @@ const Snapshot = ({ c, domains, website, embedded }) => {
         <tbody>{visible.map((r, i) => (
           <tr key={i} className="border-b border-white/5" data-testid="snapshot-row">
             <td className="py-2 px-3 text-slate-300">{r.metric}{r.note && <span className="block text-[10px] osq-muted">{r.note}</span>}</td>
-            {cols.map((d) => { const v = r.values?.[d]; return <td key={d} className="px-3">{r.kind === "bool" ? (v ? <span className="text-[#34E3A6]">Yes</span> : <span className="text-slate-500">Not observed</span>) : <span className="text-slate-200">{v ?? 0}</span>}</td>; })}
+            {cols.map((d) => { const v = r.values?.[d]; return <td key={d} className="px-3">{r.kind === "bool" ? (v ? <span className="text-[#00D5F4]">Yes</span> : <span className="text-slate-500">Not observed</span>) : <span className="text-slate-200">{v ?? 0}</span>}</td>; })}
           </tr>
         ))}</tbody>
       </table>
@@ -428,13 +428,13 @@ const DimensionList = ({ rows, domains, testid, empty, opps }) => (
           <details key={i} className="text-sm border-b border-white/5 pb-2" data-testid="opp-row">
             <summary className="cursor-pointer flex items-center gap-2 flex-wrap list-none">
               <Pill cls={PRIORITY[o.priority]}>{o.priority}</Pill>
-              {o.quick_win && <Pill cls="text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30 flex items-center gap-1"><Zap className="h-3 w-3" /> Quick win</Pill>}
+              {o.quick_win && <Pill cls="text-[#00D5F4] bg-[#00D5F4]/12 border-[#00D5F4]/30 flex items-center gap-1"><Zap className="h-3 w-3" /> Quick win</Pill>}
               <span className="font-medium">{o.title}</span>
               <span className="osq-muted text-[11px] ml-auto">{o.action} | effort {o.effort} | score {o.opportunity_score}</span>
             </summary>
             <div className="mt-2 text-xs osq-muted space-y-1">
               <p><b className="text-slate-300">Evidence:</b> {o.evidence}</p>
-              {o.first_step && <p><b className="text-[#34E3A6]">First step:</b> {o.first_step}</p>}
+              {o.first_step && <p><b className="text-[#00D5F4]">First step:</b> {o.first_step}</p>}
               {o.expected_impact && <p><b className="text-slate-300">Expected impact:</b> {o.expected_impact}</p>}
               <p><b className="text-slate-300">Target:</b> {o.target} <Pill>{o.differentiation === "DIFFERENTIATION" ? "Differentiation" : "Catch-up"}</Pill> <span className="ml-1">{o.competitor_consensus}</span></p>
             </div>
@@ -485,8 +485,8 @@ const PageMatches = ({ c, domains }) => {
               </button>
               {open === i && (
                 <div className="px-3 pb-3 grid md:grid-cols-3 gap-3" data-testid={`page-match-detail-${i}`}>
-                  <div className="rounded-lg border border-[#34E3A6]/25 bg-[#34E3A6]/[0.04] p-3">
-                    <p className="text-xs font-semibold text-[#34E3A6] mb-1">Your page</p>
+                  <div className="rounded-lg border border-[#00D5F4]/25 bg-[#00D5F4]/[0.04] p-3">
+                    <p className="text-xs font-semibold text-[#00D5F4] mb-1">Your page</p>
                     <a href={m.my_site.url} target="_blank" rel="noreferrer" className="text-[11px] text-sky-400 hover:underline break-all">{short(m.my_site.url)}</a>
                     <p className="text-[11px] osq-muted mt-1">{m.my_site.word_count} words</p>
                     <p className="text-[11px] font-medium text-slate-300 mt-2">Sections on your page</p>

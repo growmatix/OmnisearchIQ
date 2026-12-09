@@ -31,7 +31,7 @@ export const SEV_META = {
   high: { label: "High", cls: "bg-orange-500/12 text-orange-400 border border-orange-500/30", rank: 4 },
   medium: { label: "Medium", cls: "bg-amber-500/12 text-amber-400 border border-amber-500/30", rank: 3 },
   low: { label: "Low", cls: "bg-sky-500/12 text-sky-400 border border-sky-500/30", rank: 2 },
-  opportunity: { label: "Opportunity", cls: "bg-[#8B7DFF]/15 text-[#8B7DFF] border border-[#8B7DFF]/30", rank: 1 },
+  opportunity: { label: "Opportunity", cls: "bg-[#8256F5]/15 text-[#8256F5] border border-[#8256F5]/30", rank: 1 },
 };
 export const sevKey = (s) => (s || "").toLowerCase();
 export const sevRank = (s) => (SEV_META[sevKey(s)] || { rank: 0 }).rank;
@@ -40,7 +40,7 @@ export const PRIO_META = {
   "Fix First": { cls: "bg-rose-500/12 text-rose-400", rank: 5 },
   "High Impact": { cls: "bg-orange-500/12 text-orange-400", rank: 4 },
   "Strategic": { cls: "bg-amber-500/12 text-amber-400", rank: 3 },
-  "Quick Win": { cls: "bg-[#34E3A6]/12 text-[#34E3A6]", rank: 2 },
+  "Quick Win": { cls: "bg-[#00D5F4]/12 text-[#00D5F4]", rank: 2 },
   "Maintenance": { cls: "bg-slate-500/15 osq-muted", rank: 1 },
 };
 
@@ -48,7 +48,7 @@ const STATUS_META = {
   new: { label: "New", cls: "bg-emerald-500/12 text-emerald-400" },
   open: { label: "Open", cls: "bg-amber-500/12 text-amber-400" },
   recurring: { label: "Recurring", cls: "bg-rose-500/12 text-rose-400" },
-  fixed: { label: "Fixed", cls: "bg-[#34E3A6]/12 text-[#34E3A6]" },
+  fixed: { label: "Fixed", cls: "bg-[#00D5F4]/12 text-[#00D5F4]" },
   improved: { label: "Improved", cls: "bg-cyan-500/12 text-cyan-300" },
   ignored: { label: "Ignored", cls: "bg-slate-500/15 osq-muted" },
 };
@@ -70,9 +70,9 @@ export const StatusBadge = ({ status }) => {
 
 // ---- Score helpers ----
 export const band = (v) =>
-  v >= 90 ? { label: "Exceptional", color: "#34E3A6" }
-    : v >= 80 ? { label: "Strong", color: "#34E3A6" }
-      : v >= 70 ? { label: "Good", color: "#22D3EE" }
+  v >= 90 ? { label: "Exceptional", color: "#00D5F4" }
+    : v >= 80 ? { label: "Strong", color: "#00D5F4" }
+      : v >= 70 ? { label: "Good", color: "#8256F5" }
         : v >= 60 ? { label: "Needs Improvement", color: "#fbbf24" }
           : v >= 40 ? { label: "Weak", color: "#fb7185" }
             : { label: "Critical", color: "#fb7185" };
@@ -126,7 +126,7 @@ export const HealthPill = ({ worst }) => {
     medium: { l: "Fair", c: "bg-amber-500/12 text-amber-400" },
     low: { l: "Minor", c: "bg-sky-500/12 text-sky-400" },
     opportunity: { l: "Minor", c: "bg-sky-500/12 text-sky-400" },
-    healthy: { l: "Healthy", c: "bg-[#34E3A6]/12 text-[#34E3A6]" },
+    healthy: { l: "Healthy", c: "bg-[#00D5F4]/12 text-[#00D5F4]" },
   };
   const m = map[worst || "healthy"] || map.healthy;
   return <span className={`text-xs px-2.5 py-0.5 rounded-full ${m.c}`}>{m.l}</span>;
@@ -175,7 +175,7 @@ export const AnalysisPrompt = ({ title, description }) => {
 };
 
 export const OsqLoader = () => (
-  <div className="flex items-center justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-[#34E3A6]" /></div>
+  <div className="flex items-center justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-[#00D5F4]" /></div>
 );
 
 // Render an evidence object as readable key/value lines.

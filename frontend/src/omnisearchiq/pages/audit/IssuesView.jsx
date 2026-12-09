@@ -29,13 +29,13 @@ const IssuesView = ({ auditId }) => {
         <div className="flex flex-wrap gap-1.5">
           {SEVS.map((s) => (
             <button key={s.key} onClick={() => setSev(s.key)} data-testid={`sev-filter-${s.key.toLowerCase()}`}
-              className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${sev === s.key ? "border-[#34E3A6]/50 bg-[#34E3A6]/10 text-[#34E3A6]" : "border-white/10 osq-muted hover:text-white"}`}>
+              className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${sev === s.key ? "border-[#00D5F4]/50 bg-[#00D5F4]/10 text-[#00D5F4]" : "border-white/10 osq-muted hover:text-white"}`}>
               {s.label}{s.ck != null && ` (${bySev[s.ck] ?? 0})`}
             </button>
           ))}
         </div>
         <label className="flex items-center gap-2 text-xs osq-muted cursor-pointer" data-testid="show-resolved-toggle">
-          <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} className="accent-[#34E3A6]" />
+          <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} className="accent-[#00D5F4]" />
           Show fixed / ignored
         </label>
       </div>

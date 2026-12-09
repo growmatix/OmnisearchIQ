@@ -1,6 +1,6 @@
 import React from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { Sparkles, Phone, Mail, MapPin, ArrowUpRight } from "lucide-react";
+import { Phone, Mail, MapPin, ArrowUpRight } from "lucide-react";
 import { CONTACT, NAV_LINKS, SOLUTIONS } from "../mock/mock";
 
 const Footer = () => {
@@ -23,18 +23,13 @@ const Footer = () => {
   };
 
   return (
-    <footer className="relative overflow-hidden border-t border-white/10 bg-[#080D1B]">
-      <div className="glow-blob" style={{ background: "#22D3EE", width: 320, height: 320, bottom: -120, left: "10%", opacity: 0.14 }} />
+    <footer className="relative overflow-hidden border-t border-white/10 bg-[#09142A]">
+      <div className="glow-blob" style={{ background: "#8256F5", width: 320, height: 320, bottom: -120, left: "10%", opacity: 0.14 }} />
       <div className="container-x relative z-10 pt-16 pb-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
           <div>
             <div className="flex items-center gap-2.5 mb-4">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#34E3A6] to-[#22D3EE] text-[#04120C]">
-                <Sparkles className="h-5 w-5" />
-              </span>
-              <span className="text-xl font-display font-bold">
-                Grow<span className="gradient-text">matix</span>
-              </span>
+              <img src="/brand/growmatix-logo-dark.png" alt="Growmatix" width="150" height="41" className="h-9 w-auto" />
             </div>
             <p className="text-slate-400 text-sm leading-relaxed max-w-xs">
               Your AI-powered growth operating system. Research-driven B2B marketing meets autonomous AI workflows.
@@ -46,7 +41,7 @@ const Footer = () => {
             <ul className="space-y-2.5">
               {NAV_LINKS.map((l) => (
                 <li key={l.label}>
-                  <button onClick={() => go(l.to)} className="text-slate-400 hover:text-[#34E3A6] text-sm transition-colors">
+                  <button onClick={() => go(l.to)} className="text-slate-400 hover:text-[#00D5F4] text-sm transition-colors">
                     {l.label}
                   </button>
                 </li>
@@ -59,13 +54,13 @@ const Footer = () => {
             <ul className="space-y-2.5">
               {SOLUTIONS.map((s) => (
                 <li key={s.id}>
-                  <button onClick={() => go("/#solutions")} className="text-slate-400 hover:text-[#34E3A6] text-sm transition-colors">
+                  <button onClick={() => go("/#solutions")} className="text-slate-400 hover:text-[#00D5F4] text-sm transition-colors">
                     {s.badge}
                   </button>
                 </li>
               ))}
               <li>
-                <button onClick={() => go("/ai-workflows")} className="text-slate-400 hover:text-[#34E3A6] text-sm transition-colors">
+                <button onClick={() => go("/ai-workflows")} className="text-slate-400 hover:text-[#00D5F4] text-sm transition-colors">
                   AI Workflows
                 </button>
               </li>
@@ -77,16 +72,16 @@ const Footer = () => {
             <ul className="space-y-3">
               <li>
                 <a href={`tel:${CONTACT.phone1.replace(/\s|-/g, "")}`} className="flex items-start gap-3 text-slate-400 hover:text-white text-sm transition-colors">
-                  <Phone className="h-4 w-4 mt-0.5 text-[#34E3A6]" /> {CONTACT.phone1}
+                  <Phone className="h-4 w-4 mt-0.5 text-[#00D5F4]" /> {CONTACT.phone1}
                 </a>
               </li>
               <li>
                 <a href={`mailto:${CONTACT.email}`} className="flex items-start gap-3 text-slate-400 hover:text-white text-sm transition-colors">
-                  <Mail className="h-4 w-4 mt-0.5 text-[#34E3A6]" /> {CONTACT.email}
+                  <Mail className="h-4 w-4 mt-0.5 text-[#00D5F4]" /> {CONTACT.email}
                 </a>
               </li>
               <li className="flex items-start gap-3 text-slate-400 text-sm">
-                <MapPin className="h-4 w-4 mt-0.5 text-[#34E3A6]" /> {CONTACT.address}
+                <MapPin className="h-4 w-4 mt-0.5 text-[#00D5F4]" /> {CONTACT.address}
               </li>
             </ul>
             <a

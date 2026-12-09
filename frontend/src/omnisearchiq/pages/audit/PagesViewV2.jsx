@@ -30,7 +30,7 @@ const PagesViewV2 = ({ auditId }) => {
       <div className="relative max-w-sm">
         <Search className="h-4 w-4 osq-muted absolute left-3 top-1/2 -translate-y-1/2" />
         <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(50); }} placeholder="Search pages…" data-testid="v2-pages-search"
-          className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-white/5 border border-white/10 focus:border-[#34E3A6]/40 outline-none" />
+          className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-white/5 border border-white/10 focus:border-[#00D5F4]/40 outline-none" />
       </div>
       <p className="osq-muted text-xs">{rows.length} page(s) · sorted by weakest first</p>
 
@@ -68,7 +68,7 @@ const PagesViewV2 = ({ auditId }) => {
       <Drawer open={!!sel} onClose={() => setSel(null)} title={sel?.url || "Page"}>
         {sel && (
           <div className="space-y-4 text-sm" data-testid="v2-page-detail">
-            <a href={sel.url} target="_blank" rel="noreferrer" className="text-sm text-[#34E3A6] inline-flex items-center gap-1 break-all">{sel.url}<ExternalLink className="h-3 w-3 shrink-0" /></a>
+            <a href={sel.url} target="_blank" rel="noreferrer" className="text-sm text-[#00D5F4] inline-flex items-center gap-1 break-all">{sel.url}<ExternalLink className="h-3 w-3 shrink-0" /></a>
             <div className="grid grid-cols-3 gap-2 text-center">
               <Meta label="Score" value={sel.score_status === "INSUFFICIENT_EVIDENCE" || sel.score == null ? "—" : sel.score} />
               <Meta label="Coverage" value={`${Math.round((sel.analysis_coverage || 0) * 100)}%`} />

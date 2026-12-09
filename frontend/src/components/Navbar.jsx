@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { Menu, X, Sparkles, ChevronRight } from "lucide-react";
+import { Menu, X, ChevronRight } from "lucide-react";
 import { NAV_LINKS } from "../mock/mock";
 
 const Navbar = () => {
@@ -50,12 +50,7 @@ const Navbar = () => {
             onClick={() => handleNav("/")}
             className="flex items-center gap-2.5 group"
           >
-            <span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#34E3A6] to-[#22D3EE] text-[#04120C] font-bold">
-              <Sparkles className="h-5 w-5" />
-            </span>
-            <span className="text-xl font-display font-bold tracking-tight">
-              Grow<span className="gradient-text">matix</span>
-            </span>
+            <img src="/brand/growmatix-logo-dark.png" alt="Growmatix" width="150" height="41" className="h-9 w-auto" />
           </button>
 
           {/* Desktop nav */}
@@ -68,7 +63,7 @@ const Navbar = () => {
               >
                 {l.label}
                 {l.badge && (
-                  <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-gradient-to-r from-[#34E3A6] to-[#22D3EE] text-[#04120C]">
+                  <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-gradient-to-r from-[#00D5F4] to-[#8256F5] text-white">
                     {l.badge}
                   </span>
                 )}
@@ -104,7 +99,7 @@ const Navbar = () => {
               >
                 {l.label}
                 {l.badge && (
-                  <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-gradient-to-r from-[#34E3A6] to-[#22D3EE] text-[#04120C]">
+                  <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-gradient-to-r from-[#00D5F4] to-[#8256F5] text-white">
                     {l.badge}
                   </span>
                 )}

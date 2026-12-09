@@ -70,7 +70,7 @@ const WebsiteAudit = () => {
         </div>
         {analyzed && (
           <button onClick={handleRerun} disabled={starting || running} data-testid="rerun-audit-button"
-            className="inline-flex items-center gap-2 shrink-0 rounded-xl border border-[#34E3A6]/40 bg-[#34E3A6]/10 px-4 py-2 text-sm font-semibold text-[#34E3A6] hover:bg-[#34E3A6]/20 focus:outline-none focus:ring-2 focus:ring-[#34E3A6]/50 transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+            className="inline-flex items-center gap-2 shrink-0 rounded-xl border border-[#00D5F4]/40 bg-[#00D5F4]/10 px-4 py-2 text-sm font-semibold text-[#00D5F4] hover:bg-[#00D5F4]/20 focus:outline-none focus:ring-2 focus:ring-[#00D5F4]/50 transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
             {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
             {running ? "Audit in Progress" : "Re-run Audit"}
           </button>
@@ -80,11 +80,11 @@ const WebsiteAudit = () => {
       {running && (
         <div className="osq-card rounded-2xl p-4" data-testid="audit-progress-banner">
           <div className="flex items-center justify-between text-sm mb-2">
-            <span className="font-semibold flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin text-[#34E3A6]" /> {status.stage || "Working"}</span>
+            <span className="font-semibold flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin text-[#00D5F4]" /> {status.stage || "Working"}</span>
             <span className="osq-muted">{status.progress_percent || 0}%</span>
           </div>
           <div className="h-2 rounded-full bg-white/8 overflow-hidden">
-            <div className="h-full bg-[#34E3A6] transition-all duration-500" style={{ width: `${Math.max(3, status.progress_percent || 0)}%` }} />
+            <div className="h-full bg-[#00D5F4] transition-all duration-500" style={{ width: `${Math.max(3, status.progress_percent || 0)}%` }} />
           </div>
           {(status.pages_discovered > 0) && (
             <p className="text-xs osq-muted mt-2">{status.pages_completed || 0} of {status.pages_discovered} discovered pages processed</p>
@@ -95,7 +95,7 @@ const WebsiteAudit = () => {
       <div className="flex gap-1 overflow-x-auto border-b border-white/8 pb-px -mx-1 px-1" data-testid="audit-subnav">
         {TABS.map((t) => (
           <button key={t} onClick={() => setTab(t)} data-testid={`audit-tab-${t.toLowerCase().replace(/[^a-z]+/g, "-")}`}
-            className={`whitespace-nowrap px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${tab === t ? "text-[#34E3A6] bg-[#34E3A6]/10" : "osq-muted hover:text-white hover:bg-white/5"}`}>
+            className={`whitespace-nowrap px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${tab === t ? "text-[#00D5F4] bg-[#00D5F4]/10" : "osq-muted hover:text-white hover:bg-white/5"}`}>
             {t}
           </button>
         ))}

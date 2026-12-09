@@ -15,8 +15,8 @@ const Hero = () => {
     <section className="relative overflow-hidden pt-36 md:pt-44 pb-20">
       {/* backdrop */}
       <div className="absolute inset-0 grid-bg" />
-      <div className="glow-blob" style={{ background: "#34E3A6", width: 480, height: 480, top: -140, left: -80 }} />
-      <div className="glow-blob" style={{ background: "#8B7DFF", width: 420, height: 420, top: 40, right: -120, opacity: 0.35 }} />
+      <div className="glow-blob" style={{ background: "#00D5F4", width: 480, height: 480, top: -140, left: -80 }} />
+      <div className="glow-blob" style={{ background: "#8256F5", width: 420, height: 420, top: 40, right: -120, opacity: 0.35 }} />
 
       <div className="container-x relative z-10">
         <div className="grid lg:grid-cols-12 gap-12 items-center">
@@ -55,7 +55,7 @@ const Hero = () => {
             </Reveal>
             <Reveal delay={320}>
               <div className="mt-8 flex items-center gap-3 text-sm text-slate-400">
-                <ShieldCheck className="h-5 w-5 text-[#34E3A6]" />
+                <ShieldCheck className="h-5 w-5 text-[#00D5F4]" />
                 Trusted by 120+ brands · No lock-in · Cancel anytime
               </div>
             </Reveal>
@@ -67,7 +67,7 @@ const Hero = () => {
               <div className="relative rounded-3xl glass p-2 animate-floaty">
                 <HeroVisual />
                 <div className="absolute -top-5 -right-4 glass rounded-2xl px-4 py-3 hidden sm:flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-[#34E3A6] animate-pulse" />
+                  <span className="h-2 w-2 rounded-full bg-[#00D5F4] animate-pulse" />
                   <p className="text-xs text-slate-200 font-medium">AI workflow running…</p>
                 </div>
               </div>

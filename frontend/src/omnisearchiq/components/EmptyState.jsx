@@ -3,13 +3,13 @@ import React from "react";
 // Reusable empty state — honest "nothing here yet", never fake data/progress.
 export const EmptyState = ({ icon: Icon, title, description, action, locked }) => (
   <div className="osq-card rounded-2xl p-10 md:p-14 text-center flex flex-col items-center">
-    <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#34E3A6]/12 border border-[#34E3A6]/25 mb-5">
-      {Icon ? <Icon className="h-7 w-7 text-[#34E3A6]" /> : null}
+    <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#00D5F4]/12 border border-[#00D5F4]/25 mb-5">
+      {Icon ? <Icon className="h-7 w-7 text-[#00D5F4]" /> : null}
     </span>
     <h3 className="text-xl font-display font-bold">{title}</h3>
     <p className="mt-2 osq-muted max-w-md">{description}</p>
     {locked && (
-      <span className="mt-4 text-xs uppercase tracking-wide px-3 py-1 rounded-full bg-[#8B7DFF]/15 text-[#8B7DFF] border border-[#8B7DFF]/30">
+      <span className="mt-4 text-xs uppercase tracking-wide px-3 py-1 rounded-full bg-[#8256F5]/15 text-[#8256F5] border border-[#8256F5]/30">
         Available after your first audit
       </span>
     )}
