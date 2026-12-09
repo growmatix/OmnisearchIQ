@@ -58,7 +58,7 @@ const ChatWidget = () => {
       {/* Launcher */}
       <button
         onClick={() => setOpen((v) => !v)}
-        className="fixed bottom-6 right-6 z-[60] flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#34E3A6] to-[#22D3EE] text-[#04120C] shadow-lg pulse-ring transition-transform hover:scale-105"
+        className="fixed bottom-6 right-6 z-[60] flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#3D74F5] to-[#00D5F4] text-[#FFFFFF] shadow-lg pulse-ring transition-transform hover:scale-105"
         aria-label="Open AI assistant"
       >
         {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
@@ -67,25 +67,25 @@ const ChatWidget = () => {
       {/* Panel */}
       {open && (
         <div className="fixed bottom-24 right-6 z-[60] w-[92vw] max-w-sm rounded-2xl glass overflow-hidden shadow-2xl animate-in fade-in slide-in-from-bottom-4">
-          <div className="flex items-center gap-3 p-4 bg-gradient-to-r from-[#0e2033] to-[#101a30] border-b border-white/10">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#34E3A6] to-[#22D3EE] text-[#04120C]">
+          <div className="flex items-center gap-3 p-4 bg-gradient-to-r from-[#0e2033] to-[#13233F] border-b border-white/10">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#3D74F5] to-[#00D5F4] text-[#FFFFFF]">
               <Sparkles className="h-5 w-5" />
             </span>
             <div>
               <p className="font-semibold text-white text-sm leading-tight">Matix AI</p>
-              <p className="text-[#34E3A6] text-xs flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#34E3A6] inline-block" /> Online now
+              <p className="text-[#7AA2FF] text-xs flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#3D74F5] inline-block" /> Online now
               </p>
             </div>
           </div>
 
-          <div className="h-80 overflow-y-auto p-4 space-y-3 bg-[#0a1120]/60">
+          <div className="h-80 overflow-y-auto p-4 space-y-3 bg-[#0B1730]/60">
             {messages.map((m, i) => (
               <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
                 <div
                   className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
                     m.role === "user"
-                      ? "bg-gradient-to-br from-[#34E3A6] to-[#2DD4A7] text-[#04120C] rounded-br-sm"
+                      ? "bg-gradient-to-br from-[#3D74F5] to-[#1554E8] text-[#FFFFFF] rounded-br-sm"
                       : "bg-white/8 text-slate-100 rounded-bl-sm"
                   }`}
                 >
@@ -105,29 +105,29 @@ const ChatWidget = () => {
             <div ref={endRef} />
           </div>
 
-          <div className="px-3 pt-2 flex flex-wrap gap-2 bg-[#0a1120]/60">
+          <div className="px-3 pt-2 flex flex-wrap gap-2 bg-[#0B1730]/60">
             {quicks.map((q) => (
               <button
                 key={q}
                 onClick={() => send(q)}
-                className="text-xs px-3 py-1.5 rounded-full border border-white/12 text-slate-300 hover:border-[#34E3A6]/50 hover:text-white transition-colors"
+                className="text-xs px-3 py-1.5 rounded-full border border-white/12 text-slate-300 hover:border-[#3D74F5]/50 hover:text-white transition-colors"
               >
                 {q}
               </button>
             ))}
           </div>
 
-          <div className="p-3 flex items-center gap-2 bg-[#0a1120]/60 border-t border-white/10">
+          <div className="p-3 flex items-center gap-2 bg-[#0B1730]/60 border-t border-white/10">
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && send()}
               placeholder="Ask about AI workflows..."
-              className="flex-1 bg-white/5 border border-white/10 rounded-full px-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#34E3A6]/50"
+              className="flex-1 bg-white/5 border border-white/10 rounded-full px-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#3D74F5]/50"
             />
             <button
               onClick={() => send()}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-[#34E3A6] to-[#22D3EE] text-[#04120C] hover:scale-105 transition-transform"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-[#3D74F5] to-[#00D5F4] text-[#FFFFFF] hover:scale-105 transition-transform"
               aria-label="Send"
             >
               <Send className="h-4 w-4" />

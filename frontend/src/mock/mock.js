@@ -195,11 +195,11 @@ export const SOLUTIONS = [
 
 // AI Workflow builder demo steps
 export const WORKFLOW_NODES = [
-  { id: 1, icon: "Zap", title: "Trigger", sub: "New lead from Meta Ad", color: "#34E3A6" },
-  { id: 2, icon: "Bot", title: "AI Qualify", sub: "Conversation AI scores intent", color: "#22D3EE" },
-  { id: 3, icon: "MessageSquare", title: "Multi-channel", sub: "SMS + WhatsApp + Email", color: "#8B7DFF" },
-  { id: 4, icon: "CalendarCheck", title: "Auto-Book", sub: "Meeting on your calendar", color: "#34E3A6" },
-  { id: 5, icon: "TrendingUp", title: "Close & Report", sub: "Pipeline + revenue synced", color: "#22D3EE" },
+  { id: 1, icon: "Zap", title: "Trigger", sub: "New lead from Meta Ad", color: "#7AA2FF" },
+  { id: 2, icon: "Bot", title: "AI Qualify", sub: "Conversation AI scores intent", color: "#00D5F4" },
+  { id: 3, icon: "MessageSquare", title: "Multi-channel", sub: "SMS + WhatsApp + Email", color: "#8256F5" },
+  { id: 4, icon: "CalendarCheck", title: "Auto-Book", sub: "Meeting on your calendar", color: "#7AA2FF" },
+  { id: 5, icon: "TrendingUp", title: "Close & Report", sub: "Pipeline + revenue synced", color: "#00D5F4" },
 ];
 
 export const WORKFLOW_TEMPLATES = [

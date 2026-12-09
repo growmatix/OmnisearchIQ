@@ -8,7 +8,7 @@ const CaseStudies = () => {
 
   return (
     <section id="case-studies" className="relative section-pad overflow-hidden scroll-mt-24">
-      <div className="glow-blob" style={{ background: "#8B7DFF", width: 380, height: 380, top: 60, left: -120, opacity: 0.12 }} />
+      <div className="glow-blob" style={{ background: "#8256F5", width: 380, height: 380, top: 60, left: -120, opacity: 0.12 }} />
       <div className="container-x relative z-10">
         <Reveal className="max-w-2xl">
           <span className="chip">Case studies</span>
@@ -30,18 +30,18 @@ const CaseStudies = () => {
                 <div className="relative h-52 overflow-hidden">
                   <img src={cs.image} alt={cs.client}
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" loading="lazy" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B1120] via-[#0B1120]/40 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0D1A33] via-[#0D1A33]/40 to-transparent" />
                   <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between">
                     <div>
-                      <p className="text-xs uppercase tracking-widest text-[#34E3A6]">{cs.industry}</p>
+                      <p className="text-xs uppercase tracking-widest text-[#7AA2FF]">{cs.industry}</p>
                       <p className="text-xl font-display font-bold text-white">{cs.client}</p>
                     </div>
-                    <ArrowUpRight className="h-5 w-5 text-white/70 group-hover:text-[#34E3A6] group-hover:-translate-y-0.5 group-hover:translate-x-0.5 transition-all" />
+                    <ArrowUpRight className="h-5 w-5 text-white/70 group-hover:text-[#7AA2FF] group-hover:-translate-y-0.5 group-hover:translate-x-0.5 transition-all" />
                   </div>
                 </div>
                 <div className="p-6">
                   <p className="text-sm font-display font-semibold gradient-text mb-2">{cs.tagline}</p>
-                  <h3 className="font-semibold text-lg leading-snug group-hover:text-[#34E3A6] transition-colors">{cs.headline}</h3>
+                  <h3 className="font-semibold text-lg leading-snug group-hover:text-[#7AA2FF] transition-colors">{cs.headline}</h3>
                   <div className="mt-5 grid grid-cols-3 gap-3">
                     {cs.metrics.map((m) => (
                       <div key={m.label} className="rounded-xl bg-white/[0.04] border border-white/8 p-3 text-center">
@@ -64,13 +64,13 @@ const CaseStudies = () => {
           <div className="relative z-10 w-full max-w-2xl glass rounded-3xl overflow-hidden max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95">
             <div className="relative h-52">
               <img src={active.image} alt={active.client} className="w-full h-full object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0B1120] to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0D1A33] to-transparent" />
               <button onClick={() => setActive(null)}
                 className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70 transition-colors" aria-label="Close">
                 <X className="h-5 w-5" />
               </button>
               <div className="absolute bottom-4 left-6">
-                <p className="text-xs uppercase tracking-widest text-[#34E3A6]">{active.industry}</p>
+                <p className="text-xs uppercase tracking-widest text-[#7AA2FF]">{active.industry}</p>
                 <p className="text-2xl font-display font-bold text-white">{active.client}</p>
               </div>
             </div>
@@ -87,11 +87,11 @@ const CaseStudies = () => {
               <h3 className="text-xl font-semibold">{active.headline}</h3>
               <div className="mt-5 space-y-4">
                 <div>
-                  <p className="flex items-center gap-2 text-sm font-semibold text-white mb-1"><Target className="h-4 w-4 text-[#34E3A6]" /> The challenge</p>
+                  <p className="flex items-center gap-2 text-sm font-semibold text-white mb-1"><Target className="h-4 w-4 text-[#7AA2FF]" /> The challenge</p>
                   <p className="text-slate-400 text-sm leading-relaxed">{active.challenge}</p>
                 </div>
                 <div>
-                  <p className="flex items-center gap-2 text-sm font-semibold text-white mb-1"><Route className="h-4 w-4 text-[#34E3A6]" /> Our approach</p>
+                  <p className="flex items-center gap-2 text-sm font-semibold text-white mb-1"><Route className="h-4 w-4 text-[#7AA2FF]" /> Our approach</p>
                   <p className="text-slate-400 text-sm leading-relaxed">{active.approach}</p>
                 </div>
               </div>

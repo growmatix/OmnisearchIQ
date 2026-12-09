@@ -78,7 +78,7 @@ const UrlForm = ({ id }) => {
             placeholder="Enter your website URL"
             aria-label="Website URL"
             data-testid={`url-input-${id}`}
-            className="w-full bg-white/5 border border-white/12 rounded-xl pl-11 pr-4 py-3.5 text-white placeholder:text-slate-500 focus:outline-none focus:border-[#34E3A6]/60 transition-colors"
+            className="w-full bg-white/5 border border-white/12 rounded-xl pl-11 pr-4 py-3.5 text-white placeholder:text-slate-500 focus:outline-none focus:border-[#3D74F5]/60 transition-colors"
           />
         </div>
         <button type="submit" className="btn-primary justify-center whitespace-nowrap" data-testid={`grade-btn-${id}`}>
@@ -100,7 +100,7 @@ const ScoreRing = ({ label }) => (
           strokeDasharray="264" strokeDashoffset="132" opacity="0.5" />
         <defs>
           <linearGradient id="rg" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#34E3A6" /><stop offset="100%" stopColor="#22D3EE" />
+            <stop offset="0%" stopColor="#3D74F5" /><stop offset="100%" stopColor="#00D5F4" />
           </linearGradient>
         </defs>
       </svg>
@@ -120,17 +120,17 @@ const Landing = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#060A16] text-white">
+    <div className="min-h-screen bg-[#081225] text-white">
       <Navbar />
 
       {/* HERO */}
       <header className="relative overflow-hidden pt-28 pb-20">
         <div className="absolute inset-0 grid-bg opacity-60" />
-        <div className="glow-blob" style={{ background: "#34E3A6", width: 420, height: 420, top: -140, left: -80 }} />
-        <div className="glow-blob" style={{ background: "#22D3EE", width: 360, height: 360, top: 40, right: -100 }} />
+        <div className="glow-blob" style={{ background: "#3D74F5", width: 420, height: 420, top: -140, left: -80 }} />
+        <div className="glow-blob" style={{ background: "#00D5F4", width: 360, height: 360, top: 40, right: -100 }} />
         <div className="relative z-10 max-w-7xl mx-auto px-6 grid lg:grid-cols-2 gap-14 items-center">
           <div>
-            <span className="chip"><Sparkles className="h-3.5 w-3.5 text-[#34E3A6]" /> OMNISEARCHIQ</span>
+            <span className="chip"><Sparkles className="h-3.5 w-3.5 text-[#7AA2FF]" /> OMNISEARCHIQ</span>
             <h1 className="mt-5 text-4xl md:text-6xl font-display font-bold leading-[1.05]">
               Search Intelligence <span className="gradient-text">for the AI Era</span>
             </h1>
@@ -148,7 +148,7 @@ const Landing = () => {
           <Reveal>
             <div className="glass rounded-3xl p-6">
               <div className="flex items-center gap-2 text-xs text-slate-400 mb-5">
-                <span className="h-2 w-2 rounded-full bg-[#34E3A6] animate-pulse" /> Live analysis concept
+                <span className="h-2 w-2 rounded-full bg-[#3D74F5] animate-pulse" /> Live analysis concept
               </div>
               <ol className="space-y-3">
                 {[
@@ -161,7 +161,7 @@ const Landing = () => {
                 ].map(({ i: I, t, d }, idx) => (
                   <li key={t} className="flex items-center gap-4 rounded-xl bg-white/[0.03] border border-white/8 px-4 py-3"
                     style={{ animation: `revealUp .6s ease both`, animationDelay: `${idx * 90}ms` }}>
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#34E3A6]/12 text-[#34E3A6]"><I className="h-4.5 w-4.5" /></span>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#3D74F5]/12 text-[#7AA2FF]"><I className="h-4.5 w-4.5" /></span>
                     <div><p className="font-semibold text-sm">{t}</p><p className="text-xs text-slate-400">{d}</p></div>
                     {idx < 5 && <ArrowRight className="ml-auto h-4 w-4 text-slate-600" />}
                   </li>
@@ -204,11 +204,11 @@ const Landing = () => {
               ))}
             </ul>
           </div>
-          <div className="rounded-2xl border border-[#34E3A6]/25 bg-[#34E3A6]/[0.05] p-7">
-            <p className="text-sm uppercase tracking-wide text-[#34E3A6]">OmniSearchIQ</p>
+          <div className="rounded-2xl border border-[#3D74F5]/25 bg-[#3D74F5]/[0.05] p-7">
+            <p className="text-sm uppercase tracking-wide text-[#7AA2FF]">OmniSearchIQ</p>
             <ul className="mt-4 grid grid-cols-2 gap-2 text-slate-200">
               {["SEO", "AEO", "GEO", "AI Readiness", "Content Intelligence", "Semantic Coverage", "Topical Authority", "Strategy", "Progress Verification"].map((x) => (
-                <li key={x} className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[#34E3A6]" /> {x}</li>
+                <li key={x} className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[#7AA2FF]" /> {x}</li>
               ))}
             </ul>
           </div>
@@ -223,8 +223,8 @@ const Landing = () => {
         <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {CAPABILITIES.map(({ icon: I, title, body }) => (
             <Reveal key={title}>
-              <div className="glass rounded-2xl p-6 h-full hover:border-[#34E3A6]/30 transition-colors">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#34E3A6]/12 text-[#34E3A6]"><I className="h-5 w-5" /></span>
+              <div className="glass rounded-2xl p-6 h-full hover:border-[#3D74F5]/30 transition-colors">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#3D74F5]/12 text-[#7AA2FF]"><I className="h-5 w-5" /></span>
                 <h3 className="mt-4 font-display font-bold text-lg">{title}</h3>
                 <p className="mt-2 text-sm text-slate-400 leading-relaxed">{body}</p>
               </div>
@@ -240,7 +240,7 @@ const Landing = () => {
           {STEPS.map((s, i) => (
             <Reveal key={s.n}>
               <div className="relative rounded-2xl border border-white/8 bg-white/[0.02] p-6 h-full">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-[#34E3A6] to-[#22D3EE] text-[#04120C] font-bold">{s.n}</span>
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-[#3D74F5] to-[#00D5F4] text-[#FFFFFF] font-bold">{s.n}</span>
                 <h3 className="mt-4 font-semibold">{s.title}</h3>
                 <p className="mt-2 text-sm text-slate-400">{s.body}</p>
                 {i < STEPS.length - 1 && <ArrowRight className="hidden md:block absolute -right-3.5 top-1/2 h-5 w-5 text-slate-700" />}
@@ -295,7 +295,7 @@ const Landing = () => {
         <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
           {[
             { s: "Open", c: "text-amber-400 border-amber-400/30 bg-amber-400/10" },
-            { s: "Fixed", c: "text-[#34E3A6] border-[#34E3A6]/30 bg-[#34E3A6]/10" },
+            { s: "Fixed", c: "text-[#7AA2FF] border-[#3D74F5]/30 bg-[#3D74F5]/10" },
             { s: "Recurring", c: "text-rose-400 border-rose-400/30 bg-rose-400/10" },
           ].map(({ s, c }) => <span key={s} className={`px-4 py-2 rounded-full border text-sm font-medium ${c}`}>{s}</span>)}
         </div>
@@ -313,7 +313,7 @@ const Landing = () => {
           </p>
           <div className="mt-8 flex justify-center"><UrlForm id="final" /></div>
           <p className="mt-6 text-xs text-slate-500 flex items-center justify-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[#34E3A6]" /> Deterministic analysis · your data stays private
+            <ShieldCheck className="h-4 w-4 text-[#7AA2FF]" /> Deterministic analysis · your data stays private
           </p>
         </div>
       </section>
