@@ -30,7 +30,7 @@ const Insights = () => {
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
                     loading="lazy"
                   />
-                  <span className="absolute top-4 left-4 chip !bg-[#060A16]/70 backdrop-blur">
+                  <span className="absolute top-4 left-4 chip !bg-[#081225]/70 backdrop-blur">
                     {post.tag}
                   </span>
                 </div>
@@ -38,11 +38,11 @@ const Insights = () => {
                   <p className="flex items-center gap-2 text-xs text-slate-500">
                     <Calendar className="h-3.5 w-3.5" /> {post.date}
                   </p>
-                  <h3 className="mt-3 text-lg font-semibold leading-snug group-hover:text-[#34E3A6] transition-colors">
+                  <h3 className="mt-3 text-lg font-semibold leading-snug group-hover:text-[#00D5F4] transition-colors">
                     {post.title}
                   </h3>
                   <p className="mt-2.5 text-sm text-slate-400 leading-relaxed">{post.excerpt}</p>
-                  <div className="mt-4 flex items-center gap-1.5 text-sm font-medium text-[#34E3A6]">
+                  <div className="mt-4 flex items-center gap-1.5 text-sm font-medium text-[#00D5F4]">
                     Read more <ArrowUpRight className="h-4 w-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                   </div>
                 </div>

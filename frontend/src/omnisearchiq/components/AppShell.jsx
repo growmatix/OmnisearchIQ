@@ -39,7 +39,7 @@ const ThemeSwitch = () => {
     <div className="flex items-center gap-1 rounded-full osq-card p-1" data-testid="theme-switch">
       {opts.map(({ m, icon: I }) => (
         <button key={m} onClick={() => setMode(m)} aria-label={`Theme: ${m}`}
-          className={`h-7 w-7 flex items-center justify-center rounded-full transition-colors ${mode === m ? "bg-[#34E3A6] text-[#04120C]" : "osq-muted hover:text-[#34E3A6]"}`}>
+          className={`h-7 w-7 flex items-center justify-center rounded-full transition-colors ${mode === m ? "bg-[#00D5F4] text-[#081225]" : "osq-muted hover:text-[#00D5F4]"}`}>
           <I className="h-4 w-4" />
         </button>
       ))}
@@ -76,11 +76,11 @@ const NotificationBell = () => {
   return (
     <div className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} data-testid="notification-bell"
-        className="relative h-9 w-9 flex items-center justify-center rounded-full osq-card osq-muted hover:text-[#34E3A6] transition-colors">
+        className="relative h-9 w-9 flex items-center justify-center rounded-full osq-card osq-muted hover:text-[#00D5F4] transition-colors">
         <Bell className="h-4 w-4" />
         {unread > 0 && (
           <span data-testid="notification-badge" aria-hidden="true"
-            className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#34E3A6] text-[#04120C] text-[10px] font-bold flex items-center justify-center">
+            className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#00D5F4] text-[#081225] text-[10px] font-bold flex items-center justify-center">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
@@ -92,12 +92,12 @@ const NotificationBell = () => {
             style={{ borderColor: "var(--osq-border)" }} data-testid="notification-panel" role="dialog" aria-label="Notifications">
             <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: "var(--osq-border)" }}>
               <p className="font-display font-bold">Notifications</p>
-              <button onClick={markAll} className="text-xs osq-muted hover:text-[#34E3A6] flex items-center gap-1" data-testid="mark-all-read-btn"><CheckCheck className="h-3.5 w-3.5" /> Mark all as read</button>
+              <button onClick={markAll} className="text-xs osq-muted hover:text-[#00D5F4] flex items-center gap-1" data-testid="mark-all-read-btn"><CheckCheck className="h-3.5 w-3.5" /> Mark all as read</button>
             </div>
             <div className="flex gap-1 px-3 py-2 border-b" style={{ borderColor: "var(--osq-border)" }}>
               {["all", "unread"].map((f) => (
                 <button key={f} onClick={() => setFilter(f)} data-testid={`notif-filter-${f}`}
-                  className={`text-xs px-3 py-1 rounded-full capitalize ${filter === f ? "bg-[#34E3A6] text-[#04120C]" : "osq-muted hover:text-white"}`}>{f}</button>
+                  className={`text-xs px-3 py-1 rounded-full capitalize ${filter === f ? "bg-[#00D5F4] text-[#081225]" : "osq-muted hover:text-white"}`}>{f}</button>
               ))}
             </div>
             <div className="max-h-[400px] overflow-y-auto">
@@ -111,19 +111,19 @@ const NotificationBell = () => {
                 const I = NOTIF_ICON[n.category] || Info;
                 return (
                   <button key={n.id} onClick={() => openItem(n)} data-testid="notification-item"
-                    className={`w-full text-left px-4 py-3 flex gap-3 border-b hover:bg-white/5 transition-colors ${n.status === "UNREAD" ? "bg-[#34E3A6]/[0.06]" : ""}`}
+                    className={`w-full text-left px-4 py-3 flex gap-3 border-b hover:bg-white/5 transition-colors ${n.status === "UNREAD" ? "bg-[#00D5F4]/[0.06]" : ""}`}
                     style={{ borderColor: "var(--osq-border)" }}>
-                    <span className={`shrink-0 h-8 w-8 rounded-full flex items-center justify-center ${n.status === "UNREAD" ? "bg-[#34E3A6]/15 text-[#34E3A6]" : "osq-card osq-muted"}`}><I className="h-4 w-4" /></span>
+                    <span className={`shrink-0 h-8 w-8 rounded-full flex items-center justify-center ${n.status === "UNREAD" ? "bg-[#00D5F4]/15 text-[#00D5F4]" : "osq-card osq-muted"}`}><I className="h-4 w-4" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
-                        {n.status === "UNREAD" && <span className="h-2 w-2 rounded-full bg-[#34E3A6] shrink-0" aria-label="unread" />}
+                        {n.status === "UNREAD" && <span className="h-2 w-2 rounded-full bg-[#00D5F4] shrink-0" aria-label="unread" />}
                         <span className="text-sm font-semibold truncate">{n.title}</span>
                       </span>
                       <span className="block text-xs osq-muted mt-0.5 line-clamp-2">{n.message}</span>
                       <span className="flex items-center justify-between mt-1">
                         <span className="text-[11px] osq-muted">{relTime(n.created_at)}</span>
                         <span className="flex items-center gap-2">
-                          {n.action_label && <span className="text-[11px] text-[#34E3A6] font-medium">{n.action_label}</span>}
+                          {n.action_label && <span className="text-[11px] text-[#00D5F4] font-medium">{n.action_label}</span>}
                           <span onClick={(e) => toggleRead(n, e)} className="text-[11px] osq-muted hover:text-white" data-testid="toggle-read-btn">{n.status === "UNREAD" ? "Mark read" : "Mark unread"}</span>
                         </span>
                       </span>
@@ -157,8 +157,8 @@ const AccountMenu = () => {
   return (
     <div className="relative">
       <button onClick={() => setOpen((o) => !o)} data-testid="account-menu-trigger"
-        className="flex items-center gap-2 rounded-full osq-card pl-1 pr-2 py-1 hover:border-[#34E3A6]/40 transition-colors">
-        <span className="h-7 w-7 flex items-center justify-center rounded-full bg-[#34E3A6]/15 text-[#34E3A6] font-semibold text-xs" data-testid="account-avatar">{initials(user?.name)}</span>
+        className="flex items-center gap-2 rounded-full osq-card pl-1 pr-2 py-1 hover:border-[#00D5F4]/40 transition-colors">
+        <span className="h-7 w-7 flex items-center justify-center rounded-full bg-[#00D5F4]/15 text-[#00D5F4] font-semibold text-xs" data-testid="account-avatar">{initials(user?.name)}</span>
         <span className="hidden md:block text-sm font-medium max-w-[120px] truncate">{user?.name}</span>
         <ChevronDown className="h-4 w-4 osq-muted" />
       </button>
@@ -168,7 +168,7 @@ const AccountMenu = () => {
           <div className="absolute right-0 mt-2 w-[260px] osq-surface rounded-2xl shadow-2xl border z-50 overflow-hidden"
             style={{ borderColor: "var(--osq-border)" }} data-testid="account-dropdown" role="menu">
             <div className="px-4 py-4 border-b flex items-center gap-3" style={{ borderColor: "var(--osq-border)" }}>
-              <span className="h-10 w-10 flex items-center justify-center rounded-full bg-[#34E3A6]/15 text-[#34E3A6] font-semibold">{initials(user?.name)}</span>
+              <span className="h-10 w-10 flex items-center justify-center rounded-full bg-[#00D5F4]/15 text-[#00D5F4] font-semibold">{initials(user?.name)}</span>
               <div className="min-w-0">
                 <p className="text-sm font-semibold truncate" data-testid="account-name">{user?.name}</p>
                 {company && <p className="text-xs osq-muted truncate" data-testid="account-company">{company}</p>}
@@ -204,7 +204,7 @@ const AppShell = () => {
   const SidebarInner = () => (
     <div className="flex flex-col h-full">
       <button onClick={() => navigate("/app")} className="flex items-center gap-2.5 px-5 py-5">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#34E3A6] to-[#22D3EE] text-[#04120C]">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#00D5F4] to-[#3D74F5] text-[#081225]">
           <Sparkles className="h-5 w-5" />
         </span>
         <span className="font-display font-bold text-lg">OmniSearch<span className="gradient-text">IQ</span></span>
@@ -212,7 +212,7 @@ const AppShell = () => {
       <nav className="flex-1 px-3 space-y-1 overflow-y-auto pb-4">
         {NAV.map(({ to, label, icon: I, end, desc }) => (
           <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)} title={desc}
-            className={({ isActive }) => `flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive ? "bg-[#34E3A6]/12 text-[#34E3A6] border border-[#34E3A6]/25" : "osq-muted hover:text-[#34E3A6] hover:bg-white/5"}`}>
+            className={({ isActive }) => `flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive ? "bg-[#00D5F4]/12 text-[#00D5F4] border border-[#00D5F4]/25" : "osq-muted hover:text-[#00D5F4] hover:bg-white/5"}`}>
             <I className="h-4 w-4" /> {label}
           </NavLink>
         ))}

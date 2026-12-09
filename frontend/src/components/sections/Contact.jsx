@@ -39,7 +39,7 @@ const Contact = () => {
 
   return (
     <section id="contact" className="relative section-pad overflow-hidden">
-      <div className="glow-blob" style={{ background: "#34E3A6", width: 420, height: 420, bottom: -100, right: -80, opacity: 0.14 }} />
+      <div className="glow-blob" style={{ background: "#00D5F4", width: 420, height: 420, bottom: -100, right: -80, opacity: 0.14 }} />
       <div className="container-x relative z-10">
         <div className="grid lg:grid-cols-12 gap-10">
           {/* Left info */}
@@ -54,15 +54,15 @@ const Contact = () => {
 
             <div className="mt-8 space-y-4">
               <a href={`tel:${CONTACT.phone1.replace(/\s|-/g, "")}`} className="glass glass-hover rounded-2xl p-5 flex items-center gap-4">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#34E3A6]/15"><Phone className="h-5 w-5 text-[#34E3A6]" /></span>
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#00D5F4]/15"><Phone className="h-5 w-5 text-[#00D5F4]" /></span>
                 <div><p className="text-xs text-slate-500 uppercase tracking-wider">Call us</p><p className="font-medium text-white">{CONTACT.phone1}</p></div>
               </a>
               <a href={`mailto:${CONTACT.email}`} className="glass glass-hover rounded-2xl p-5 flex items-center gap-4">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#34E3A6]/15"><Mail className="h-5 w-5 text-[#34E3A6]" /></span>
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#00D5F4]/15"><Mail className="h-5 w-5 text-[#00D5F4]" /></span>
                 <div><p className="text-xs text-slate-500 uppercase tracking-wider">Email</p><p className="font-medium text-white">{CONTACT.email}</p></div>
               </a>
               <div className="glass rounded-2xl p-5 flex items-center gap-4">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#34E3A6]/15"><MapPin className="h-5 w-5 text-[#34E3A6]" /></span>
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#00D5F4]/15"><MapPin className="h-5 w-5 text-[#00D5F4]" /></span>
                 <div><p className="text-xs text-slate-500 uppercase tracking-wider">Visit</p><p className="font-medium text-white text-sm">{CONTACT.address}</p></div>
               </div>
               <a href={CONTACT.whatsapp} target="_blank" rel="noreferrer" className="btn-ghost w-full justify-center">
@@ -83,10 +83,10 @@ const Contact = () => {
                   <select
                     value={form.service}
                     onChange={set("service")}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#34E3A6]/50 transition-colors"
+                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#00D5F4]/50 transition-colors"
                   >
                     {services.map((s) => (
-                      <option key={s} value={s} className="bg-[#0B1120]">{s}</option>
+                      <option key={s} value={s} className="bg-[#0D1A33]">{s}</option>
                     ))}
                   </select>
                 </div>
@@ -98,7 +98,7 @@ const Contact = () => {
                   onChange={set("message")}
                   rows={4}
                   placeholder="Tell us about your growth goals..."
-                  className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-600 focus:outline-none focus:border-[#34E3A6]/50 transition-colors resize-none"
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-600 focus:outline-none focus:border-[#00D5F4]/50 transition-colors resize-none"
                 />
               </div>
               <button type="submit" disabled={loading} className="btn-primary mt-6 w-full sm:w-auto justify-center disabled:opacity-70">
@@ -123,7 +123,7 @@ const Field = ({ label, type = "text", value, onChange, placeholder }) => (
       value={value}
       onChange={onChange}
       placeholder={placeholder}
-      className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-600 focus:outline-none focus:border-[#34E3A6]/50 transition-colors"
+      className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-600 focus:outline-none focus:border-[#00D5F4]/50 transition-colors"
     />
   </div>
 );

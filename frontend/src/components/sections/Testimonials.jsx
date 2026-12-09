@@ -19,7 +19,7 @@ const Testimonials = () => {
 
   return (
     <section className="relative section-pad overflow-hidden">
-      <div className="glow-blob" style={{ background: "#22D3EE", width: 360, height: 360, top: 40, left: -100, opacity: 0.12 }} />
+      <div className="glow-blob" style={{ background: "#3D74F5", width: 360, height: 360, top: 40, left: -100, opacity: 0.12 }} />
       <div className="container-x relative z-10">
         <Reveal className="text-center max-w-2xl mx-auto">
           <span className="chip">Client love</span>
@@ -31,10 +31,10 @@ const Testimonials = () => {
         <Reveal delay={100}>
           <div className="mt-12 max-w-3xl mx-auto">
             <div className="glass rounded-3xl p-8 md:p-12 relative">
-              <Quote className="h-12 w-12 text-[#34E3A6]/30 absolute top-6 right-8" />
+              <Quote className="h-12 w-12 text-[#00D5F4]/30 absolute top-6 right-8" />
               <div className="flex gap-1 mb-5">
                 {[...Array(5)].map((_, i) => (
-                  <Star key={i} className="h-4 w-4 fill-[#34E3A6] text-[#34E3A6]" />
+                  <Star key={i} className="h-4 w-4 fill-[#00D5F4] text-[#00D5F4]" />
                 ))}
               </div>
               <p className="text-xl md:text-2xl font-display leading-relaxed text-slate-100 min-h-[120px]">
@@ -45,7 +45,7 @@ const Testimonials = () => {
                   <img
                     src={t.avatar}
                     alt={t.name}
-                    className="h-14 w-14 rounded-full object-cover border-2 border-[#34E3A6]/40"
+                    className="h-14 w-14 rounded-full object-cover border-2 border-[#00D5F4]/40"
                     loading="lazy"
                   />
                   <div>
@@ -70,7 +70,7 @@ const Testimonials = () => {
                   key={i}
                   onClick={() => setIdx(i)}
                   className={`h-2 rounded-full transition-all ${
-                    i === idx ? "w-8 bg-[#34E3A6]" : "w-2 bg-white/20 hover:bg-white/40"
+                    i === idx ? "w-8 bg-[#00D5F4]" : "w-2 bg-white/20 hover:bg-white/40"
                   }`}
                   aria-label={`Go to testimonial ${i + 1}`}
                 />

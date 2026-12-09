@@ -18,7 +18,7 @@ const useWebsites = () => {
 };
 
 const Loading = () => (
-  <div className="flex items-center justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-[#34E3A6]" /></div>
+  <div className="flex items-center justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-[#00D5F4]" /></div>
 );
 
 export const Overview = () => {
@@ -38,12 +38,12 @@ export const Overview = () => {
     <div>
       <PageHeader title={`Welcome, ${user?.name?.split(" ")[0] || ""}`} subtitle="Your Search Intelligence workspace" />
       <div className="osq-card rounded-2xl p-6 mb-6 flex items-center gap-4">
-        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#34E3A6]/12 border border-[#34E3A6]/25"><Globe className="h-6 w-6 text-[#34E3A6]" /></span>
+        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#00D5F4]/12 border border-[#00D5F4]/25"><Globe className="h-6 w-6 text-[#00D5F4]" /></span>
         <div className="min-w-0">
           <p className="font-display font-bold text-lg truncate">{site.business_name}</p>
           <p className="osq-muted text-sm truncate">{site.url}</p>
         </div>
-        <span className="ml-auto text-xs px-3 py-1 rounded-full bg-[#34E3A6]/12 text-[#34E3A6] border border-[#34E3A6]/25">{user?.access_tier === "full" ? "Full Access" : "Free"}</span>
+        <span className="ml-auto text-xs px-3 py-1 rounded-full bg-[#00D5F4]/12 text-[#00D5F4] border border-[#00D5F4]/25">{user?.access_tier === "full" ? "Full Access" : "Free"}</span>
       </div>
 
       <EmptyState
@@ -66,8 +66,8 @@ export const Overview = () => {
           { icon: Users, label: "Competitors", to: "/app/competitors" },
           { icon: TrendingUp, label: "Progress", to: "/app/progress" },
         ].map(({ icon: I, label, to }) => (
-          <button key={label} onClick={() => navigate(to)} className="osq-card rounded-2xl p-5 text-left hover:border-[#34E3A6]/40 transition-colors">
-            <I className="h-5 w-5 text-[#34E3A6]" />
+          <button key={label} onClick={() => navigate(to)} className="osq-card rounded-2xl p-5 text-left hover:border-[#00D5F4]/40 transition-colors">
+            <I className="h-5 w-5 text-[#00D5F4]" />
             <p className="mt-3 font-semibold">{label}</p>
             <p className="osq-muted text-sm">Locked until first audit</p>
           </button>
@@ -128,7 +128,7 @@ export const Account = () => {
         </div>
         <div className="osq-card rounded-2xl p-6">
           <p className="text-sm osq-muted mb-2">Primary website</p>
-          {loading ? <Loader2 className="h-5 w-5 animate-spin text-[#34E3A6]" /> : websites[0] ? (
+          {loading ? <Loader2 className="h-5 w-5 animate-spin text-[#00D5F4]" /> : websites[0] ? (
             <><p className="font-medium">{websites[0].business_name}</p><p className="osq-muted text-sm">{websites[0].url}</p></>
           ) : <p className="osq-muted text-sm">No website added yet.</p>}
         </div>

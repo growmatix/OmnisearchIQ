@@ -31,7 +31,7 @@ const StatusPill = ({ code, excluded, failed }) => {
   if (code == null) return <span className="text-xs px-2 py-0.5 rounded-full bg-slate-500/15 osq-muted">—</span>;
   const ok = code >= 200 && code < 300;
   const redir = code >= 300 && code < 400;
-  const cls = ok ? "bg-[#34E3A6]/12 text-[#34E3A6]" : redir ? "bg-amber-500/12 text-amber-400" : "bg-rose-500/12 text-rose-400";
+  const cls = ok ? "bg-[#00D5F4]/12 text-[#00D5F4]" : redir ? "bg-amber-500/12 text-amber-400" : "bg-rose-500/12 text-rose-400";
   return <span className={`text-xs px-2 py-0.5 rounded-full ${cls}`}>{code}</span>;
 };
 
@@ -44,10 +44,10 @@ const LiveStages = ({ phase }) => {
         const current = s.key === phase || (phase === "queued" && i === 0);
         return (
           <div key={s.key} className="flex items-center gap-3">
-            <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs ${done ? "bg-[#34E3A6] text-[#04120C]" : current ? "bg-[#34E3A6]/20 text-[#34E3A6]" : "bg-white/5 osq-muted"}`}>
+            <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs ${done ? "bg-[#00D5F4] text-[#081225]" : current ? "bg-[#00D5F4]/20 text-[#00D5F4]" : "bg-white/5 osq-muted"}`}>
               {done ? <CheckCircle2 className="h-4 w-4" /> : current ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : i + 1}
             </span>
-            <span className={`text-sm ${current ? "text-[#34E3A6] font-medium" : done ? "" : "osq-muted"}`}>{s.label}</span>
+            <span className={`text-sm ${current ? "text-[#00D5F4] font-medium" : done ? "" : "osq-muted"}`}>{s.label}</span>
           </div>
         );
       })}
@@ -126,7 +126,7 @@ const AuditPage = () => {
     return () => clearInterval(pollRef.current);
   }, [params, poll, loadResults, startCrawl]);
 
-  if (loading) return <div className="flex items-center justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-[#34E3A6]" /></div>;
+  if (loading) return <div className="flex items-center justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-[#00D5F4]" /></div>;
   if (!website) return <PageHeader title="Audit" subtitle="Add a website first" />;
 
   const restricted = audit && (audit.access_restricted || audit.status === "access_restricted");
@@ -144,7 +144,7 @@ const AuditPage = () => {
         </button>} />
 
       <div className="osq-card rounded-2xl p-5 mb-6 flex items-center gap-4">
-        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#34E3A6]/12 text-[#34E3A6]"><Globe className="h-5 w-5" /></span>
+        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#00D5F4]/12 text-[#00D5F4]"><Globe className="h-5 w-5" /></span>
         <div className="min-w-0"><p className="font-semibold truncate">{website.business_name}</p><p className="osq-muted text-sm truncate">{website.url}</p></div>
       </div>
 
@@ -162,7 +162,7 @@ const AuditPage = () => {
           </div>
           {/* indeterminate bar (exact % is unknowable until discovery completes) */}
           <div className="mt-5 h-1.5 rounded-full bg-white/8 overflow-hidden">
-            <div className="h-full w-1/3 bg-gradient-to-r from-transparent via-[#34E3A6] to-transparent animate-marquee" />
+            <div className="h-full w-1/3 bg-gradient-to-r from-transparent via-[#00D5F4] to-transparent animate-marquee" />
           </div>
         </div>
       )}
@@ -189,15 +189,15 @@ const AuditPage = () => {
       {/* POST-CRAWL SUMMARY + STATS */}
       {completed && !restricted && (
         <>
-          <div className="rounded-2xl p-4 mb-6 border border-[#34E3A6]/30 bg-[#34E3A6]/[0.06] text-sm flex items-center gap-2" data-testid="crawl-complete-note">
-            <CheckCircle2 className="h-5 w-5 text-[#34E3A6]" />
+          <div className="rounded-2xl p-4 mb-6 border border-[#00D5F4]/30 bg-[#00D5F4]/[0.06] text-sm flex items-center gap-2" data-testid="crawl-complete-note">
+            <CheckCircle2 className="h-5 w-5 text-[#00D5F4]" />
             <span>Crawl complete. OmniSearchIQ is analyzing your website and building your Search Intelligence.</span>
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-            <StatCard label="URLs Discovered" value={audit.urls_discovered} accent="#34E3A6" />
+            <StatCard label="URLs Discovered" value={audit.urls_discovered} accent="#00D5F4" />
             <StatCard label="Eligible" value={audit.urls_eligible} />
-            <StatCard label="Crawled" value={audit.urls_crawled} accent="#22D3EE" />
+            <StatCard label="Crawled" value={audit.urls_crawled} accent="#3D74F5" />
             <StatCard label="HTML Pages" value={audit.html_pages} />
             <StatCard label="Excluded" value={audit.urls_excluded} />
             <StatCard label="Failed" value={audit.urls_failed} accent={audit.urls_failed ? "#fb7185" : undefined} />
@@ -217,7 +217,7 @@ const AuditPage = () => {
 
           {audit.exclusion_reasons && Object.keys(audit.exclusion_reasons).length > 0 && (
             <div className="osq-card rounded-2xl p-5 mb-6">
-              <p className="font-semibold mb-3 flex items-center gap-2"><Layers className="h-4 w-4 text-[#34E3A6]" /> Exclusion reasons</p>
+              <p className="font-semibold mb-3 flex items-center gap-2"><Layers className="h-4 w-4 text-[#00D5F4]" /> Exclusion reasons</p>
               <div className="flex flex-wrap gap-2">
                 {Object.entries(audit.exclusion_reasons).map(([r, n]) => (
                   <span key={r} className="text-xs px-3 py-1 rounded-full bg-white/5 border border-white/10">{r}: <b>{n}</b></span>
@@ -232,7 +232,7 @@ const AuditPage = () => {
       {pages.length > 0 && (
         <div className="osq-card rounded-2xl overflow-hidden" data-testid="crawled-pages-table">
           <div className="px-5 py-4 border-b flex items-center gap-2" style={{ borderColor: "var(--osq-border)" }}>
-            <FileSearch className="h-4 w-4 text-[#34E3A6]" /><p className="font-semibold">Crawled Pages ({pages.length})</p>
+            <FileSearch className="h-4 w-4 text-[#00D5F4]" /><p className="font-semibold">Crawled Pages ({pages.length})</p>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -255,8 +255,8 @@ const AuditPage = () => {
                     <td className="px-4 py-3 max-w-[180px]"><span className="truncate block osq-muted" title={p.title || ""}>{p.title || "—"}</span></td>
                     <td className="px-4 py-3">{p.word_count ?? "—"}</td>
                     <td className="px-4 py-3">{p.internal_link_count ?? "—"}</td>
-                    <td className="px-4 py-3">{p.indexable == null ? "—" : p.indexable ? <CheckCircle2 className="h-4 w-4 text-[#34E3A6]" /> : <XCircle className="h-4 w-4 text-rose-400" />}</td>
-                    <td className="px-4 py-3">{p.has_structured_data == null ? "—" : p.has_structured_data ? <CheckCircle2 className="h-4 w-4 text-[#34E3A6]" /> : "—"}</td>
+                    <td className="px-4 py-3">{p.indexable == null ? "—" : p.indexable ? <CheckCircle2 className="h-4 w-4 text-[#00D5F4]" /> : <XCircle className="h-4 w-4 text-rose-400" />}</td>
+                    <td className="px-4 py-3">{p.has_structured_data == null ? "—" : p.has_structured_data ? <CheckCircle2 className="h-4 w-4 text-[#00D5F4]" /> : "—"}</td>
                   </tr>
                 ))}
               </tbody>

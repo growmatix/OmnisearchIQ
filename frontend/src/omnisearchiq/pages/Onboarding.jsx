@@ -53,11 +53,11 @@ const Onboarding = () => {
     } finally { setLoading(false); }
   };
 
-  if (checking) return <div className="flex items-center justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-[#34E3A6]" /></div>;
+  if (checking) return <div className="flex items-center justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-[#00D5F4]" /></div>;
 
   return (
     <div className="max-w-3xl mx-auto">
-      <div className="flex items-center gap-2 mb-2"><Sparkles className="h-5 w-5 text-[#34E3A6]" /><span className="text-sm osq-muted">Quick setup — under a minute</span></div>
+      <div className="flex items-center gap-2 mb-2"><Sparkles className="h-5 w-5 text-[#00D5F4]" /><span className="text-sm osq-muted">Quick setup — under a minute</span></div>
       <h1 className="text-2xl md:text-3xl font-display font-bold">Your website is ready to be analyzed</h1>
       <p className="osq-muted mt-1">Confirm a few details, then start your free audit.</p>
 
@@ -70,7 +70,7 @@ const Onboarding = () => {
         ))}
 
         <button type="button" onClick={() => setShowOptional((v) => !v)}
-          className="sm:col-span-2 flex items-center gap-2 text-sm text-[#34E3A6] mt-1" data-testid="onboarding-toggle-optional">
+          className="sm:col-span-2 flex items-center gap-2 text-sm text-[#00D5F4] mt-1" data-testid="onboarding-toggle-optional">
           <ChevronDown className={`h-4 w-4 transition-transform ${showOptional ? "rotate-180" : ""}`} />
           {showOptional ? "Hide" : "Add"} optional details (audience, goal, topics, competitors)
         </button>

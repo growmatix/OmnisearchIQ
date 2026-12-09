@@ -9,7 +9,7 @@ const WorkflowPreview = () => {
 
   return (
     <section className="relative section-pad overflow-hidden">
-      <div className="glow-blob" style={{ background: "#34E3A6", width: 400, height: 400, top: -60, left: "30%", opacity: 0.12 }} />
+      <div className="glow-blob" style={{ background: "#00D5F4", width: 400, height: 400, top: -60, left: "30%", opacity: 0.12 }} />
       <div className="container-x relative z-10">
         <Reveal className="text-center max-w-2xl mx-auto">
           <span className="chip">AI Workflows</span>
@@ -41,7 +41,7 @@ const WorkflowPreview = () => {
                     </div>
                   </div>
                   {i < WORKFLOW_NODES.length - 1 && (
-                    <div className="hidden lg:flex items-center justify-center px-1 text-[#34E3A6]/60">
+                    <div className="hidden lg:flex items-center justify-center px-1 text-[#00D5F4]/60">
                       <ChevronRight className="h-6 w-6" />
                     </div>
                   )}
@@ -51,7 +51,7 @@ const WorkflowPreview = () => {
 
             <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t border-white/10">
               <p className="text-slate-400 text-sm">
-                <span className="text-[#34E3A6] font-semibold">60+ pre-built templates</span> ready to deploy in minutes.
+                <span className="text-[#00D5F4] font-semibold">60+ pre-built templates</span> ready to deploy in minutes.
               </p>
               <button onClick={() => navigate("/ai-workflows")} className="btn-primary text-sm">
                 Explore AI Workflows <ArrowRight className="h-4 w-4" />

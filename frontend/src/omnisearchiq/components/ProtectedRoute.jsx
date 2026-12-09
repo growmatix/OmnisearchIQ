@@ -8,8 +8,8 @@ export const ProtectedRoute = ({ children, adminOnly = false }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#060A16] text-slate-300">
-        <div className="h-8 w-8 rounded-full border-2 border-[#34E3A6] border-t-transparent animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-[#081225] text-slate-300">
+        <div className="h-8 w-8 rounded-full border-2 border-[#00D5F4] border-t-transparent animate-spin" />
       </div>
     );
   }
