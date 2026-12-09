@@ -48,7 +48,7 @@ const PRIORITY_CLS = {
   LOW: "text-slate-300 bg-white/5 border-white/10", NONE: "text-slate-400 bg-white/5 border-white/10",
 };
 const STATUS_CLS = {
-  PASSED: "text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30",
+  PASSED: "text-[#7AA2FF] bg-[#3D74F5]/12 border-[#3D74F5]/30",
   NEEDS_ATTENTION: "text-amber-300 bg-amber-500/12 border-amber-500/30",
   HIGH_PRIORITY: "text-rose-300 bg-rose-500/12 border-rose-500/30",
   EXTERNAL_DATA_REQUIRED: "text-violet-300 bg-violet-500/12 border-violet-500/30",
@@ -99,14 +99,14 @@ const StrategyList = ({ onNew, onOpen }) => {
     <div>
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h1 className="text-2xl font-display font-extrabold flex items-center gap-2"><Target className="h-6 w-6 text-[#34E3A6]" /> SEO Strategy</h1>
+          <h1 className="text-2xl font-display font-extrabold flex items-center gap-2"><Target className="h-6 w-6 text-[#7AA2FF]" /> SEO Strategy</h1>
           <p className="osq-muted text-sm mt-1">A connected, evidence-driven plan built from your OmniSearchIQ intelligence.</p>
         </div>
         <button onClick={onNew} className="btn-primary text-sm" data-testid="new-strategy-btn"><Plus className="h-4 w-4" /> New strategy</button>
       </div>
-      {isLoading ? <Loader2 className="h-6 w-6 animate-spin text-[#34E3A6]" /> : !data.length ? (
+      {isLoading ? <Loader2 className="h-6 w-6 animate-spin text-[#7AA2FF]" /> : !data.length ? (
         <div className="osq-card rounded-2xl p-10 text-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#34E3A6]/12 border border-[#34E3A6]/25 mb-4 mx-auto"><Target className="h-7 w-7 text-[#34E3A6]" /></span>
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#3D74F5]/12 border border-[#3D74F5]/25 mb-4 mx-auto"><Target className="h-7 w-7 text-[#7AA2FF]" /></span>
           <h3 className="text-lg font-display font-bold">Build your first SEO strategy</h3>
           <p className="osq-muted text-sm mt-1 max-w-md mx-auto">We turn your Website Audit, Content Strategy and Competitor Research into one prioritized plan with a 90-day roadmap.</p>
           <button onClick={onNew} className="btn-primary text-sm mt-5 mx-auto"><Plus className="h-4 w-4" /> New strategy</button>
@@ -115,12 +115,12 @@ const StrategyList = ({ onNew, onOpen }) => {
         <div className="space-y-2" data-testid="strategy-list">
           {data.map((s) => (
             <div key={s.id} className="osq-card rounded-xl p-4 flex items-center gap-3 hover:border-white/20 cursor-pointer" onClick={() => onOpen(s.id)} data-testid="strategy-row">
-              <Target className="h-5 w-5 text-[#34E3A6] shrink-0" />
+              <Target className="h-5 w-5 text-[#7AA2FF] shrink-0" />
               <div className="min-w-0 flex-1">
                 <p className="font-medium truncate">{s.name}</p>
                 <p className="osq-muted text-xs truncate">{titleCase(s.scope)} · {s.website_domain || "Not connected"}</p>
               </div>
-              <Pill cls={s.generated ? "text-[#34E3A6] bg-[#34E3A6]/10 border-[#34E3A6]/30" : "text-amber-300 bg-amber-500/10 border-amber-500/30"}>{s.generated ? "Ready" : titleCase(s.status)}</Pill>
+              <Pill cls={s.generated ? "text-[#7AA2FF] bg-[#3D74F5]/10 border-[#3D74F5]/30" : "text-amber-300 bg-amber-500/10 border-amber-500/30"}>{s.generated ? "Ready" : titleCase(s.status)}</Pill>
               {s.creation_source === "one_step" && <Pill cls="text-sky-300 bg-sky-500/10 border-sky-500/30">One-step</Pill>}
               <button onClick={(e) => { e.stopPropagation(); if (window.confirm("Delete this strategy?")) del.mutate(s.id); }} className="osq-muted hover:text-rose-400" data-testid="delete-strategy-btn"><Trash2 className="h-4 w-4" /></button>
               <ChevronRight className="h-4 w-4 osq-muted" />
@@ -279,13 +279,13 @@ const Setup = ({ onCancel, onReady }) => {
   if (phase === "generating") return (
     <div className="osq-card rounded-2xl p-12 text-center" data-testid="strategy-generating">
       <div className="max-w-md mx-auto">
-        <Loader2 className="h-8 w-8 animate-spin text-[#34E3A6] mx-auto mb-4" />
+        <Loader2 className="h-8 w-8 animate-spin text-[#7AA2FF] mx-auto mb-4" />
         <div className="flex items-center justify-between mb-2 gap-3">
           <p className="font-display font-bold text-base text-left">{labelFor(genMode || mode, progress.pct)}</p>
-          <span className="text-[#34E3A6] font-bold tabular-nums" data-testid="progress-pct">{Math.round(progress.pct)}%</span>
+          <span className="text-[#7AA2FF] font-bold tabular-nums" data-testid="progress-pct">{Math.round(progress.pct)}%</span>
         </div>
         <div className="h-2.5 w-full rounded-full bg-white/10 overflow-hidden">
-          <div className="h-full rounded-full bg-[#34E3A6] transition-all duration-500" style={{ width: `${progress.pct}%` }} data-testid="progress-bar" />
+          <div className="h-full rounded-full bg-[#3D74F5] transition-all duration-500" style={{ width: `${progress.pct}%` }} data-testid="progress-bar" />
         </div>
         <p className="osq-muted text-xs mt-3">{progress.delayed ? "Analysis is taking longer than expected. Hang tight, we are still working." : "This runs in the background and usually takes a couple of minutes."}</p>
       </div>
@@ -300,9 +300,9 @@ const Setup = ({ onCancel, onReady }) => {
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         {MODES.map((m) => (
           <button key={m.id} disabled={!m.active} onClick={() => m.active && setMode(m.id)}
-            className={cx("text-left rounded-2xl border p-4 transition", mode === m.id ? "border-[#34E3A6] bg-[#34E3A6]/[0.06]" : "border-white/10 bg-white/[0.02]", !m.active && "opacity-45 cursor-not-allowed")}
+            className={cx("text-left rounded-2xl border p-4 transition", mode === m.id ? "border-[#3D74F5] bg-[#3D74F5]/[0.06]" : "border-white/10 bg-white/[0.02]", !m.active && "opacity-45 cursor-not-allowed")}
             data-testid={`mode-${m.id}`}>
-            <m.icon className={cx("h-5 w-5 mb-2", mode === m.id ? "text-[#34E3A6]" : "osq-muted")} />
+            <m.icon className={cx("h-5 w-5 mb-2", mode === m.id ? "text-[#7AA2FF]" : "osq-muted")} />
             <p className="font-semibold text-sm">{m.label}</p>
             <p className="osq-muted text-xs mt-1">{m.desc}</p>
             {!m.active && <Pill cls="mt-2 inline-block">Coming soon</Pill>}
@@ -314,8 +314,8 @@ const Setup = ({ onCancel, onReady }) => {
         <div className="space-y-5">
           <Card title="Your website" testid="website-picker">
             <div className="flex gap-2 mb-3">
-              <button onClick={() => setInputMode("select")} className={cx("text-xs px-3 py-1.5 rounded-lg border", inputMode === "select" ? "border-[#34E3A6] text-[#34E3A6]" : "border-white/10 osq-muted")} data-testid="mode-select">Choose an analyzed website</button>
-              <button onClick={() => setInputMode("url")} className={cx("text-xs px-3 py-1.5 rounded-lg border", inputMode === "url" ? "border-[#34E3A6] text-[#34E3A6]" : "border-white/10 osq-muted")} data-testid="mode-url">Enter website URL</button>
+              <button onClick={() => setInputMode("select")} className={cx("text-xs px-3 py-1.5 rounded-lg border", inputMode === "select" ? "border-[#3D74F5] text-[#7AA2FF]" : "border-white/10 osq-muted")} data-testid="mode-select">Choose an analyzed website</button>
+              <button onClick={() => setInputMode("url")} className={cx("text-xs px-3 py-1.5 rounded-lg border", inputMode === "url" ? "border-[#3D74F5] text-[#7AA2FF]" : "border-white/10 osq-muted")} data-testid="mode-url">Enter website URL</button>
             </div>
             {inputMode === "select" ? (
               <select value={websiteId} onChange={(e) => { setWebsiteId(e.target.value); if (e.target.value) checkSources({ website_id: e.target.value }); }}
@@ -333,12 +333,12 @@ const Setup = ({ onCancel, onReady }) => {
               <div className="mt-3 text-sm" data-testid="resolve-state">
                 {sources.has_intelligence ? (
                   <div>
-                    <p className="text-[#34E3A6] flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4" /> {sources.domain} is analyzed and ready.</p>
+                    <p className="text-[#7AA2FF] flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4" /> {sources.domain} is analyzed and ready.</p>
                     <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2" data-testid="source-availability">
                       {Object.entries(sources.sources || {}).map(([k, v]) => (
                         <div key={k} className="rounded-lg border border-white/8 bg-white/[0.02] p-2">
                           <p className="text-[11px] osq-muted">{titleCase(k)}</p>
-                          <p className={cx("text-xs font-medium", v.included ? "text-[#34E3A6]" : "text-slate-500")}>{v.included ? "Included" : "Not connected"}</p>
+                          <p className={cx("text-xs font-medium", v.included ? "text-[#7AA2FF]" : "text-slate-500")}>{v.included ? "Included" : "Not connected"}</p>
                         </div>
                       ))}
                     </div>
@@ -421,8 +421,8 @@ const Setup = ({ onCancel, onReady }) => {
         <div className="space-y-5" data-testid="single-page-form">
           <Card title="What are you working on?" testid="sp-mode">
             <div className="flex gap-2">
-              <button onClick={() => setSpMode("existing")} className={cx("text-xs px-3 py-1.5 rounded-lg border", spMode === "existing" ? "border-[#34E3A6] text-[#34E3A6]" : "border-white/10 osq-muted")} data-testid="sp-mode-existing">Existing Page</button>
-              <button onClick={() => setSpMode("planned")} className={cx("text-xs px-3 py-1.5 rounded-lg border", spMode === "planned" ? "border-[#34E3A6] text-[#34E3A6]" : "border-white/10 osq-muted")} data-testid="sp-mode-planned">New / Planned Page</button>
+              <button onClick={() => setSpMode("existing")} className={cx("text-xs px-3 py-1.5 rounded-lg border", spMode === "existing" ? "border-[#3D74F5] text-[#7AA2FF]" : "border-white/10 osq-muted")} data-testid="sp-mode-existing">Existing Page</button>
+              <button onClick={() => setSpMode("planned")} className={cx("text-xs px-3 py-1.5 rounded-lg border", spMode === "planned" ? "border-[#3D74F5] text-[#7AA2FF]" : "border-white/10 osq-muted")} data-testid="sp-mode-planned">New / Planned Page</button>
             </div>
           </Card>
 
@@ -491,7 +491,7 @@ const Result = ({ id, onBack }) => {
     queryKey: ["osq", "seo-strategy", id], queryFn: () => api.getSeoStrategyV2(id),
     refetchInterval: (q) => (q.state.data?.status === "GENERATING" ? 5000 : false),
   });
-  if (isLoading) return <Loader2 className="h-6 w-6 animate-spin text-[#34E3A6]" />;
+  if (isLoading) return <Loader2 className="h-6 w-6 animate-spin text-[#7AA2FF]" />;
   const s = data?.strategy;
   if (data?.mode === "single_page") return <SinglePageResult id={id} data={data} onBack={onBack} />;
   const goTo = (t, dim) => { setTab(t); setFocusDim(dim || null); window.scrollTo({ top: 0, behavior: "smooth" }); };
@@ -516,28 +516,28 @@ const Result = ({ id, onBack }) => {
       </div>
       {data?.status === "GENERATING" && !s ? (
         <div className="osq-card rounded-2xl p-12 text-center" data-testid="seo-generating">
-          <Loader2 className="h-8 w-8 animate-spin text-[#34E3A6] mx-auto mb-4" />
+          <Loader2 className="h-8 w-8 animate-spin text-[#7AA2FF] mx-auto mb-4" />
           <div className="max-w-md mx-auto">
             <div className="flex items-center justify-between mb-2 gap-3">
               <p className="font-semibold text-left">{labelFor(data?.mode, data?.progress_percent || 3)}</p>
-              <span className="text-[#34E3A6] font-bold tabular-nums">{Math.round(data?.progress_percent || 3)}%</span>
+              <span className="text-[#7AA2FF] font-bold tabular-nums">{Math.round(data?.progress_percent || 3)}%</span>
             </div>
-            <div className="h-2.5 w-full rounded-full bg-white/10 overflow-hidden"><div className="h-full rounded-full bg-[#34E3A6] transition-all duration-500" style={{ width: `${data?.progress_percent || 3}%` }} /></div>
+            <div className="h-2.5 w-full rounded-full bg-white/10 overflow-hidden"><div className="h-full rounded-full bg-[#3D74F5] transition-all duration-500" style={{ width: `${data?.progress_percent || 3}%` }} /></div>
           </div>
         </div>
       ) : !s ? <div className="osq-card rounded-2xl p-8 text-center osq-muted text-sm">This strategy has not been generated yet.</div> : (
         <>
           {data?.status === "GENERATING" && (
-            <div className="rounded-xl border border-[#34E3A6]/30 bg-[#34E3A6]/[0.06] px-4 py-3 mb-4 flex items-center gap-3" data-testid="seo-regen-banner">
-              <Loader2 className="h-4 w-4 animate-spin text-[#34E3A6]" />
+            <div className="rounded-xl border border-[#3D74F5]/30 bg-[#3D74F5]/[0.06] px-4 py-3 mb-4 flex items-center gap-3" data-testid="seo-regen-banner">
+              <Loader2 className="h-4 w-4 animate-spin text-[#7AA2FF]" />
               <span className="text-sm font-medium">Updating strategy</span>
               <span className="text-sm osq-muted">{labelFor(data?.mode, data?.progress_percent || 3)}</span>
-              <span className="ml-auto text-[#34E3A6] font-bold text-sm tabular-nums">{Math.round(data?.progress_percent || 3)}%</span>
+              <span className="ml-auto text-[#7AA2FF] font-bold text-sm tabular-nums">{Math.round(data?.progress_percent || 3)}%</span>
             </div>
           )}
           <div className="flex gap-1 overflow-x-auto border-b border-white/10 mb-5 -mx-1 px-1">
             {TABS.map((t) => (
-              <button key={t.id} onClick={() => goTo(t.id)} className={cx("px-3 py-2 text-sm whitespace-nowrap border-b-2 -mb-px", tab === t.id ? "border-[#34E3A6] text-[#34E3A6]" : "border-transparent osq-muted hover:text-white")} data-testid={`tab-${t.id}`}>{t.label}</button>
+              <button key={t.id} onClick={() => goTo(t.id)} className={cx("px-3 py-2 text-sm whitespace-nowrap border-b-2 -mb-px", tab === t.id ? "border-[#3D74F5] text-[#7AA2FF]" : "border-transparent osq-muted hover:text-white")} data-testid={`tab-${t.id}`}>{t.label}</button>
             ))}
           </div>
           {tab === "overview" && <Overview s={s} avail={s.source_availability} goTo={goTo} creationSource={data?.creation_source} />}
@@ -558,13 +558,13 @@ const SP_TABS = [
   { id: "checklist", label: "Page Checklist" },
 ];
 const SP_STATUS_CLS = { ...STATUS_CLS, REQUIRED_BEFORE_PUBLISH: "text-rose-300 bg-rose-500/12 border-rose-500/30",
-  READY: "text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30", NEEDS_DEFINITION: "text-amber-300 bg-amber-500/12 border-amber-500/30",
+  READY: "text-[#7AA2FF] bg-[#3D74F5]/12 border-[#3D74F5]/30", NEEDS_DEFINITION: "text-amber-300 bg-amber-500/12 border-amber-500/30",
   LIMITED_COVERAGE: "text-slate-400 bg-white/5 border-white/10" };
 
 const KV = ({ k, v }) => v ? <div className="mb-2"><p className="text-[11px] osq-muted uppercase tracking-wide">{k}</p><p className="text-sm mt-0.5">{v}</p></div> : null;
 const List = ({ title, items }) => (items && items.length) ? (
   <div className="mb-3"><p className="text-xs font-semibold osq-muted uppercase tracking-wide mb-1">{title}</p>
-    <ul className="space-y-1">{items.map((x, i) => <li key={i} className="text-sm flex gap-2"><span className="text-[#34E3A6]">-</span><span>{x}</span></li>)}</ul></div>
+    <ul className="space-y-1">{items.map((x, i) => <li key={i} className="text-sm flex gap-2"><span className="text-[#7AA2FF]">-</span><span>{x}</span></li>)}</ul></div>
 ) : null;
 
 const SinglePageResult = ({ id, data, onBack }) => {
@@ -594,20 +594,20 @@ const SinglePageResult = ({ id, data, onBack }) => {
       </div>
       {data?.status === "GENERATING" && !s ? (
         <div className="osq-card rounded-2xl p-12 text-center" data-testid="sp-generating">
-          <Loader2 className="h-8 w-8 animate-spin text-[#34E3A6] mx-auto mb-4" />
+          <Loader2 className="h-8 w-8 animate-spin text-[#7AA2FF] mx-auto mb-4" />
           <div className="max-w-md mx-auto">
             <div className="flex items-center justify-between mb-2 gap-3">
               <p className="font-semibold text-left">{labelFor("single_page", data?.progress_percent || 3)}</p>
-              <span className="text-[#34E3A6] font-bold tabular-nums" data-testid="sp-progress-pct">{Math.round(data?.progress_percent || 3)}%</span>
+              <span className="text-[#7AA2FF] font-bold tabular-nums" data-testid="sp-progress-pct">{Math.round(data?.progress_percent || 3)}%</span>
             </div>
-            <div className="h-2.5 w-full rounded-full bg-white/10 overflow-hidden"><div className="h-full rounded-full bg-[#34E3A6] transition-all duration-500" style={{ width: `${data?.progress_percent || 3}%` }} data-testid="sp-progress-bar" /></div>
+            <div className="h-2.5 w-full rounded-full bg-white/10 overflow-hidden"><div className="h-full rounded-full bg-[#3D74F5] transition-all duration-500" style={{ width: `${data?.progress_percent || 3}%` }} data-testid="sp-progress-bar" /></div>
           </div>
         </div>
       ) : !s ? <div className="osq-card rounded-2xl p-8 text-center osq-muted text-sm">{data?.status === "FAILED" ? "We could not build this page strategy." : "This strategy has not been generated yet."}</div> : (
         <>
           <div className="flex gap-1 overflow-x-auto border-b border-white/10 mb-5 -mx-1 px-1">
             {SP_TABS.map((t) => (
-              <button key={t.id} onClick={() => { setTab(t.id); window.scrollTo({ top: 0, behavior: "smooth" }); }} className={cx("px-3 py-2 text-sm whitespace-nowrap border-b-2 -mb-px", tab === t.id ? "border-[#34E3A6] text-[#34E3A6]" : "border-transparent osq-muted hover:text-white")} data-testid={`sp-tab-${t.id}`}>{t.label}</button>
+              <button key={t.id} onClick={() => { setTab(t.id); window.scrollTo({ top: 0, behavior: "smooth" }); }} className={cx("px-3 py-2 text-sm whitespace-nowrap border-b-2 -mb-px", tab === t.id ? "border-[#3D74F5] text-[#7AA2FF]" : "border-transparent osq-muted hover:text-white")} data-testid={`sp-tab-${t.id}`}>{t.label}</button>
             ))}
           </div>
 
@@ -616,7 +616,7 @@ const SinglePageResult = ({ id, data, onBack }) => {
               <div className="osq-card rounded-2xl p-6 flex flex-col md:flex-row gap-6">
                 <div className="shrink-0 flex flex-col items-center justify-center">
                   {planned ? (
-                    <div className="h-28 w-28 rounded-full border-4 border-[#34E3A6]/40 flex flex-col items-center justify-center text-center"><MapIcon className="h-6 w-6 text-[#34E3A6]" /><p className="text-[10px] osq-muted mt-1 px-2">Planning Readiness</p></div>
+                    <div className="h-28 w-28 rounded-full border-4 border-[#3D74F5]/40 flex flex-col items-center justify-center text-center"><MapIcon className="h-6 w-6 text-[#7AA2FF]" /><p className="text-[10px] osq-muted mt-1 px-2">Planning Readiness</p></div>
                   ) : <ScoreDonut value={ov.page_score} status={ov.score_status} />}
                   <p className="text-xs mt-2 font-semibold" style={{ color: band(ov.page_score || 0).color }}>{ov.score_label}</p>
                   {!planned && ov.score_status && ov.score_status !== "ESTABLISHED" && <Pill cls="text-amber-300 bg-amber-500/12 border-amber-500/30 mt-1">{titleCase(ov.score_status)}</Pill>}
@@ -652,7 +652,7 @@ const SinglePageResult = ({ id, data, onBack }) => {
                       <p className="text-sm osq-muted">{ao.observation}</p>
                       <p className="text-xs mt-1"><b>Why missed:</b> {ao.why_easy_to_miss}</p>
                       <p className="text-xs"><b>Consequence:</b> {ao.strategic_consequence}</p>
-                      <p className="text-xs mt-1 text-[#34E3A6]"><b>Action:</b> {ao.recommended_action}</p>
+                      <p className="text-xs mt-1 text-[#7AA2FF]"><b>Action:</b> {ao.recommended_action}</p>
                     </div>
                   ))}</div>
                 </Card>
@@ -674,7 +674,7 @@ const SinglePageResult = ({ id, data, onBack }) => {
                   <div key={i} className="rounded-xl border border-white/8 bg-white/[0.02] p-3">
                     <div className="flex items-center justify-between"><p className="text-sm font-medium">{d.dimension}</p><Pill cls={SP_STATUS_CLS[d.rating] || "text-slate-300 bg-white/5 border-white/10"}>{titleCase(d.rating)}{d.score != null ? ` · ${d.score}` : ""}</Pill></div>
                     <p className="osq-muted text-xs mt-1">{d.why}</p>
-                    {d.recommended_action && <p className="text-xs mt-1 text-[#34E3A6]">{d.recommended_action}</p>}
+                    {d.recommended_action && <p className="text-xs mt-1 text-[#7AA2FF]">{d.recommended_action}</p>}
                   </div>
                 ))}</div>
               </Card>
@@ -699,7 +699,7 @@ const SinglePageResult = ({ id, data, onBack }) => {
               {(s.content?.recommended_sections || []).length > 0 && (
                 <div className="mb-3"><p className="text-xs font-semibold osq-muted uppercase tracking-wide mb-1">Recommended sections</p>
                   <div className="space-y-1">{s.content.recommended_sections.map((sec, i) => (
-                    <div key={i} className="flex items-start gap-2 text-sm"><Pill cls="text-[#34E3A6] bg-[#34E3A6]/10 border-[#34E3A6]/30">{sec.action}</Pill><span><b>{sec.section}</b> — {sec.purpose}</span></div>
+                    <div key={i} className="flex items-start gap-2 text-sm"><Pill cls="text-[#7AA2FF] bg-[#3D74F5]/10 border-[#3D74F5]/30">{sec.action}</Pill><span><b>{sec.section}</b> — {sec.purpose}</span></div>
                   ))}</div></div>
               )}
               <List title="Questions to answer" items={s.content?.questions_to_answer} />
@@ -769,7 +769,7 @@ const SinglePageResult = ({ id, data, onBack }) => {
                 <div key={i} className="rounded-xl border border-white/8 bg-white/[0.02] p-3" data-testid="sp-checklist-item">
                   <div className="flex items-center gap-2 flex-wrap"><Pill cls={SP_STATUS_CLS[c.status] || "text-slate-300 bg-white/5 border-white/10"}>{titleCase(c.status)}</Pill><Pill>{c.group}</Pill>{c.priority && c.priority !== "NONE" && <Pill cls={PRIORITY_CLS[c.priority] || PRIORITY_CLS.LOW}>{c.priority}</Pill>}<p className="text-sm font-medium">{c.checkpoint}</p></div>
                   {c.what_we_found && <p className="osq-muted text-xs mt-1">{c.what_we_found}</p>}
-                  {c.recommended_action && <p className="text-xs mt-1 text-[#34E3A6]">{c.recommended_action}</p>}
+                  {c.recommended_action && <p className="text-xs mt-1 text-[#7AA2FF]">{c.recommended_action}</p>}
                   {c.acceptance_criteria && <p className="text-[11px] mt-0.5 osq-muted"><b>Acceptance:</b> {c.acceptance_criteria}</p>}
                 </div>
               ))}</div>
@@ -802,7 +802,7 @@ const Init = ({ it }) => (
   <details className="rounded-xl border border-white/8 bg-white/[0.02]" data-testid="initiative-row">
     <summary className="cursor-pointer p-3 flex items-center gap-2 flex-wrap list-none">
       <Pill cls={PRIORITY_CLS[it.priority]}>{it.priority}</Pill>
-      {it.quick_win && <Pill cls="text-[#34E3A6] bg-[#34E3A6]/12 border-[#34E3A6]/30 flex items-center gap-1"><Zap className="h-3 w-3" /> Quick win</Pill>}
+      {it.quick_win && <Pill cls="text-[#7AA2FF] bg-[#3D74F5]/12 border-[#3D74F5]/30 flex items-center gap-1"><Zap className="h-3 w-3" /> Quick win</Pill>}
       <span className="font-medium text-sm flex-1 min-w-[160px]">{it.title}</span>
       <span className="osq-muted text-[11px]">{it.execution_type} · impact {titleCase(it.impact)} · effort {titleCase(it.effort)} · score {it.opportunity_score}</span>
       <ChevronRight className="h-4 w-4 osq-muted" />
@@ -811,12 +811,12 @@ const Init = ({ it }) => (
       <p><b className="text-slate-300">Objective:</b> {it.objective}</p>
       <p><b className="text-slate-300">Why:</b> {it.rationale}</p>
       {it.what_we_found && <p><b className="text-slate-300">What we found:</b> {it.what_we_found}</p>}
-      <p><b className="text-[#34E3A6]">First step:</b> {it.first_step}</p>
+      <p><b className="text-[#7AA2FF]">First step:</b> {it.first_step}</p>
       <p><b className="text-slate-300">Expected outcome:</b> {it.expected_outcome}</p>
       <p><b className="text-slate-300">Acceptance:</b> {it.acceptance_criteria}</p>
       {it.target_pages?.length > 0 && <p><b className="text-slate-300">Target pages:</b> {it.target_pages.slice(0, 4).map(short).join(", ")}</p>}
       <div className="flex flex-wrap gap-1.5 pt-1">
-        {it.supported_by_multiple && <Pill cls="text-[#34E3A6] bg-[#34E3A6]/10 border-[#34E3A6]/30 flex items-center gap-1"><Layers className="h-3 w-3" /> Supported by {it.reinforcement_count} analyses</Pill>}
+        {it.supported_by_multiple && <Pill cls="text-[#7AA2FF] bg-[#3D74F5]/10 border-[#3D74F5]/30 flex items-center gap-1"><Layers className="h-3 w-3" /> Supported by {it.reinforcement_count} analyses</Pill>}
         {(it.evidence_sources || []).map((e) => <Pill key={e}>{e}</Pill>)}
         <Pill>Verify: {titleCase(it.verification_method)}</Pill>
         <Pill>Owner: {it.owner_type}</Pill>
@@ -836,7 +836,7 @@ const Overview = ({ s, avail, goTo, creationSource }) => {
           {Object.entries(avail || {}).map(([k, v]) => (
             <div key={k} className="rounded-lg border border-white/8 bg-white/[0.02] p-2.5">
               <p className="text-[11px] osq-muted">{titleCase(k)}</p>
-              <p className={cx("text-xs font-medium", v.included ? "text-[#34E3A6]" : "text-slate-500")}>{v.included ? "Included" : "Not connected"}</p>
+              <p className={cx("text-xs font-medium", v.included ? "text-[#7AA2FF]" : "text-slate-500")}>{v.included ? "Included" : "Not connected"}</p>
             </div>
           ))}
         </div>
@@ -852,15 +852,15 @@ const Overview = ({ s, avail, goTo, creationSource }) => {
 
       <div className="osq-card rounded-2xl p-6 flex flex-col md:flex-row items-center gap-8" data-testid="search-presence">
         {ov.planning_readiness ? (
-          <div className="shrink-0 h-32 w-32 rounded-full border-4 border-[#34E3A6]/40 flex flex-col items-center justify-center text-center">
-            <MapIcon className="h-7 w-7 text-[#34E3A6]" />
+          <div className="shrink-0 h-32 w-32 rounded-full border-4 border-[#3D74F5]/40 flex flex-col items-center justify-center text-center">
+            <MapIcon className="h-7 w-7 text-[#7AA2FF]" />
             <p className="text-[11px] osq-muted mt-1 px-2">Planning Readiness</p>
           </div>
         ) : <ScoreDonut value={ov.search_presence_score} status={ov.score_status} />}
         <div className="flex-1 w-full">
           {ov.planning_readiness ? (
             <>
-              <p className="font-display font-bold mb-1">Planning Readiness — <span className="text-[#34E3A6]">{ov.score_label}</span></p>
+              <p className="font-display font-bold mb-1">Planning Readiness — <span className="text-[#7AA2FF]">{ov.score_label}</span></p>
               <p className="osq-muted text-xs mb-2">This is a pre-launch plan built from your business context. Category readiness is shown as planned actions, not audit scores.</p>
             </>
           ) : (
@@ -887,7 +887,7 @@ const Overview = ({ s, avail, goTo, creationSource }) => {
           )}
           <div className="grid grid-cols-2 md:grid-cols-3 gap-2" data-testid="score-cards">
             {(s.dimensions || []).map((d) => (
-              <button key={d.dimension} onClick={() => goTo(d.tab, d.dimension)} className="text-left rounded-xl border border-white/8 bg-white/[0.02] p-3 hover:border-[#34E3A6]/40 transition" data-testid={`score-card-${d.dimension.replace(/[^a-z]/gi, "-").toLowerCase()}`}>
+              <button key={d.dimension} onClick={() => goTo(d.tab, d.dimension)} className="text-left rounded-xl border border-white/8 bg-white/[0.02] p-3 hover:border-[#3D74F5]/40 transition" data-testid={`score-card-${d.dimension.replace(/[^a-z]/gi, "-").toLowerCase()}`}>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium">{d.dimension}</span>
                   <span className="text-sm font-bold" style={{ color: d.score != null ? band(d.score).color : "#64748b" }}>{d.score != null ? d.score : "—"}</span>
@@ -932,7 +932,7 @@ const Overview = ({ s, avail, goTo, creationSource }) => {
           <div className="space-y-2">{s.advanced_opportunities.map((ao) => (
             <details key={ao.advanced_id} className="rounded-xl border border-white/8 bg-white/[0.02]" data-testid="advanced-opp-row">
               <summary className="cursor-pointer list-none flex items-center gap-2 flex-wrap p-3">
-                <Lightbulb className="h-4 w-4 text-[#34E3A6] shrink-0" />
+                <Lightbulb className="h-4 w-4 text-[#7AA2FF] shrink-0" />
                 <Pill cls={PRIORITY_CLS[ao.priority]}>{ao.priority}</Pill>
                 <span className="font-medium text-sm flex-1 min-w-[160px]">{ao.title}</span>
                 <span className="osq-muted text-[11px]">{titleCase(ao.category)} · effort {titleCase(ao.effort)}</span>
@@ -942,8 +942,8 @@ const Overview = ({ s, avail, goTo, creationSource }) => {
                 <p><b className="text-slate-300">Observation:</b> {ao.observation}</p>
                 <p><b className="text-slate-300">Why it is easy to miss:</b> {ao.why_easy_to_miss}</p>
                 <p><b className="text-slate-300">Strategic consequence:</b> {ao.strategic_consequence}</p>
-                <p><b className="text-[#34E3A6]">Recommended action:</b> {ao.recommended_action}</p>
-                <p><b className="text-[#34E3A6]">First step:</b> {ao.first_step}</p>
+                <p><b className="text-[#7AA2FF]">Recommended action:</b> {ao.recommended_action}</p>
+                <p><b className="text-[#7AA2FF]">First step:</b> {ao.first_step}</p>
                 {ao.affected_scope && <p><b className="text-slate-300">Affected:</b> {ao.affected_scope}</p>}
               </div>
             </details>
@@ -967,7 +967,7 @@ const DimensionTab = ({ s, tabId, focusDim }) => {
   return (
     <div className="space-y-5" data-testid={`dim-tab-${tabId}`}>
       {dims.map((d) => (
-        <div key={d.dimension} className={cx("osq-card rounded-2xl p-5", focusDim === d.dimension && "ring-1 ring-[#34E3A6]/50")} data-testid={`dimension-${d.dimension.replace(/[^a-z]/gi, "-").toLowerCase()}`}>
+        <div key={d.dimension} className={cx("osq-card rounded-2xl p-5", focusDim === d.dimension && "ring-1 ring-[#3D74F5]/50")} data-testid={`dimension-${d.dimension.replace(/[^a-z]/gi, "-").toLowerCase()}`}>
           <div className="flex items-center gap-3 flex-wrap mb-3">
             <h3 className="font-display font-bold">{d.dimension}</h3>
             {d.score != null && <span className="text-lg font-bold" style={{ color: band(d.score).color }}>{d.score}</span>}
@@ -986,8 +986,8 @@ const DimensionTab = ({ s, tabId, focusDim }) => {
           )}
           <p className="text-sm osq-muted mb-3">{d.why}</p>
           <div className="grid sm:grid-cols-2 gap-3">
-            <div><p className="text-[11px] font-semibold text-[#34E3A6] uppercase tracking-wide mb-1">Strengths</p>
-              <ul className="space-y-1">{(d.strengths || []).map((x, i) => <li key={i} className="text-xs osq-muted flex gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-[#34E3A6] shrink-0 mt-0.5" />{x}</li>)}{!(d.strengths || []).length && <li className="text-xs osq-muted">—</li>}</ul></div>
+            <div><p className="text-[11px] font-semibold text-[#7AA2FF] uppercase tracking-wide mb-1">Strengths</p>
+              <ul className="space-y-1">{(d.strengths || []).map((x, i) => <li key={i} className="text-xs osq-muted flex gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-[#7AA2FF] shrink-0 mt-0.5" />{x}</li>)}{!(d.strengths || []).length && <li className="text-xs osq-muted">—</li>}</ul></div>
             <div><p className="text-[11px] font-semibold text-amber-400 uppercase tracking-wide mb-1">Needs attention</p>
               <ul className="space-y-1">{(d.weaknesses || []).map((x, i) => <li key={i} className="text-xs osq-muted flex gap-1.5"><AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0 mt-0.5" />{x}</li>)}{!(d.weaknesses || []).length && <li className="text-xs osq-muted">—</li>}</ul></div>
           </div>
@@ -1009,7 +1009,7 @@ const OffPageTab = ({ s }) => {
         <div className="flex items-center gap-2 mb-3"><Pill cls="text-violet-300 bg-violet-500/12 border-violet-500/30">{titleCase(op.readiness_state || "")}</Pill></div>
         <p className="osq-muted text-xs mb-3">OmniSearchIQ cannot see backlinks, referring domains, domain authority or link gaps — those require external data and are never fabricated.</p>
         <div className="grid sm:grid-cols-2 gap-3">
-          <div><p className="text-[11px] font-semibold text-[#34E3A6] uppercase tracking-wide mb-1">Current trust / authority assets</p><ul className="space-y-1">{(op.current_assets || []).map((x, i) => <li key={i} className="text-xs osq-muted">· {x}</li>)}{!(op.current_assets || []).length && <li className="text-xs osq-muted">—</li>}</ul></div>
+          <div><p className="text-[11px] font-semibold text-[#7AA2FF] uppercase tracking-wide mb-1">Current trust / authority assets</p><ul className="space-y-1">{(op.current_assets || []).map((x, i) => <li key={i} className="text-xs osq-muted">· {x}</li>)}{!(op.current_assets || []).length && <li className="text-xs osq-muted">—</li>}</ul></div>
           <div><p className="text-[11px] font-semibold text-amber-400 uppercase tracking-wide mb-1">Missing linkable assets</p><ul className="space-y-1">{(op.missing_assets || []).map((x, i) => <li key={i} className="text-xs osq-muted">· {x}</li>)}{!(op.missing_assets || []).length && <li className="text-xs osq-muted">—</li>}</ul></div>
         </div>
       </Card>
@@ -1022,7 +1022,7 @@ const OffPageTab = ({ s }) => {
                 <p><b className="text-slate-300">Why it fits:</b> {o.why_fits}</p>
                 <p><b className="text-slate-300">Recommended asset:</b> {o.recommended_asset}</p>
                 <p><b className="text-slate-300">Target:</b> {o.target_audience_type}</p>
-                <p><b className="text-[#34E3A6]">First step:</b> {o.first_step}</p>
+                <p><b className="text-[#7AA2FF]">First step:</b> {o.first_step}</p>
                 <p><b className="text-slate-300">Expected outcome:</b> {o.expected_outcome}</p>
                 <p><b className="text-slate-300">Verification:</b> {o.verification}</p>
               </div>
@@ -1051,7 +1051,7 @@ const RoadmapTab = ({ s, preview }) => {
             <div className="space-y-2">
               {byId(s.roadmap?.[key]).map((it) => (
                 <div key={it.initiative_id} className="rounded-lg border border-white/8 bg-white/[0.02] p-2.5">
-                  <div className="flex items-center gap-1.5 mb-0.5 flex-wrap"><Pill cls={PRIORITY_CLS[it.priority]}>{it.priority}</Pill>{it.quick_win && <Zap className="h-3 w-3 text-[#34E3A6]" />}</div>
+                  <div className="flex items-center gap-1.5 mb-0.5 flex-wrap"><Pill cls={PRIORITY_CLS[it.priority]}>{it.priority}</Pill>{it.quick_win && <Zap className="h-3 w-3 text-[#7AA2FF]" />}</div>
                   <p className="text-xs font-medium">{it.title}</p>
                   <p className="osq-muted text-[10px] mt-0.5">{it.category} · {titleCase(it.impact)} impact · {titleCase(it.effort)} effort</p>
                 </div>
@@ -1081,7 +1081,7 @@ const ChecklistTable = ({ rows }) => (
           {c.evidence && <p><b className="text-slate-300">Supporting signals:</b> {c.evidence}</p>}
           {c.why_it_matters && <p><b className="text-slate-300">Why it matters:</b> {c.why_it_matters}</p>}
           {c.recommended_action && <p><b className="text-slate-300">Action:</b> {c.recommended_action}</p>}
-          {c.first_step && <p><b className="text-[#34E3A6]">First step:</b> {c.first_step}</p>}
+          {c.first_step && <p><b className="text-[#7AA2FF]">First step:</b> {c.first_step}</p>}
           {c.affected_pages?.length > 0 && <p><b className="text-slate-300">Affected:</b> {c.affected_pages.slice(0, 4).map(short).join(", ")}</p>}
           <p className="pt-0.5"><Pill>Impact {titleCase(c.impact)}</Pill> <Pill>Effort {titleCase(c.effort)}</Pill> <Pill>Verify: {c.verification}</Pill></p>
         </div>
@@ -1111,7 +1111,7 @@ const ChecklistTab = ({ s }) => {
         <div className="relative flex-1 min-w-[180px]"><Search className="h-4 w-4 osq-muted absolute left-2.5 top-2.5" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search checks..." className="w-full bg-white/[0.03] border border-white/10 rounded-lg pl-8 pr-3 py-2 text-sm" data-testid="checklist-search" /></div>
       </div>
       <div className="flex gap-1.5 mb-4 flex-wrap">
-        {FILTERS.map((x) => <button key={x} onClick={() => setF(x)} className={cx("text-[11px] px-2.5 py-1 rounded-full border", f === x ? "border-[#34E3A6] text-[#34E3A6] bg-[#34E3A6]/10" : "border-white/10 osq-muted hover:text-white")} data-testid={`filter-${x.replace(/\s+/g, "-").toLowerCase()}`}>{x}</button>)}
+        {FILTERS.map((x) => <button key={x} onClick={() => setF(x)} className={cx("text-[11px] px-2.5 py-1 rounded-full border", f === x ? "border-[#3D74F5] text-[#7AA2FF] bg-[#3D74F5]/10" : "border-white/10 osq-muted hover:text-white")} data-testid={`filter-${x.replace(/\s+/g, "-").toLowerCase()}`}>{x}</button>)}
       </div>
       <p className="osq-muted text-xs mb-3">{rows.length} of {(s.checklist || []).length} checks</p>
       <ChecklistTable rows={rows} />

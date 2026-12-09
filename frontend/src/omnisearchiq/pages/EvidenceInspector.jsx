@@ -70,7 +70,7 @@ const EvidenceInspector = () => {
     <div className="space-y-5" data-testid="evidence-inspector-page">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-display font-bold flex items-center gap-2"><Beaker className="h-5 w-5 text-[#8B7DFF]" /> Evidence Inspector <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#8B7DFF]/15 text-[#8B7DFF]">V2 · admin</span></h1>
+          <h1 className="text-2xl font-display font-bold flex items-center gap-2"><Beaker className="h-5 w-5 text-[#8256F5]" /> Evidence Inspector <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#8256F5]/15 text-[#8256F5]">V2 · admin</span></h1>
           <p className="osq-muted text-sm">Raw crawl facts + PageKnowledge for internal validation. No AI, no scores.</p>
         </div>
         <button onClick={startCrawl} disabled={busy || !site} className="btn-primary text-sm shrink-0" data-testid="start-v2-crawl-button">
@@ -83,7 +83,7 @@ const EvidenceInspector = () => {
           <span className="osq-muted text-xs">Audit:</span>
           {audits.map((a) => (
             <button key={a.id} onClick={() => selectAudit(a.id)} data-testid={`v2-audit-${a.id}`}
-              className={`text-xs px-2.5 py-1 rounded-full border ${auditId === a.id ? "border-[#34E3A6]/50 bg-[#34E3A6]/10 text-[#34E3A6]" : "border-white/10 osq-muted"}`}>
+              className={`text-xs px-2.5 py-1 rounded-full border ${auditId === a.id ? "border-[#3D74F5]/50 bg-[#3D74F5]/10 text-[#7AA2FF]" : "border-white/10 osq-muted"}`}>
               #{a.sequence} · {a.status} · {(a.created_at || "").slice(0, 10)}
             </button>
           ))}
@@ -192,7 +192,7 @@ const EvidenceInspector = () => {
 
 const Section = ({ title, children }) => (
   <div className="border border-white/8 rounded-lg p-3">
-    <p className="text-xs font-semibold text-[#34E3A6] mb-1.5">{title}</p>
+    <p className="text-xs font-semibold text-[#7AA2FF] mb-1.5">{title}</p>
     {children}
   </div>
 );

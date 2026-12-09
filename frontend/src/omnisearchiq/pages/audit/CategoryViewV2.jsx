@@ -21,9 +21,9 @@ const TAB_INTRO = {
 const REC_STYLE = {
   FIX: { color: "#fb7185", icon: Wrench, label: "Fix" },
   IMPROVE: { color: "#fbbf24", icon: TrendingUp, label: "Improve" },
-  OPTIMIZE: { color: "#22D3EE", icon: Sparkles, label: "Optimize" },
-  ADVANCED: { color: "#8B7DFF", icon: Compass, label: "Advanced" },
-  MAINTAIN: { color: "#34E3A6", icon: ShieldCheck, label: "Maintain" },
+  OPTIMIZE: { color: "#00D5F4", icon: Sparkles, label: "Optimize" },
+  ADVANCED: { color: "#8256F5", icon: Compass, label: "Advanced" },
+  MAINTAIN: { color: "#7AA2FF", icon: ShieldCheck, label: "Maintain" },
   MONITOR: { color: "#94a3b8", icon: Eye, label: "Monitor" },
 };
 
@@ -47,7 +47,7 @@ const RecRow = ({ r }) => {
         {r.priority && <span className="text-[10px] osq-muted ml-auto">{r.priority}</span>}
       </div>
       {r.action && <p className="text-sm mt-1.5">{r.action}</p>}
-      {r.expected_effect && <p className="text-xs text-[#34E3A6]/80 mt-1">→ {r.expected_effect}</p>}
+      {r.expected_effect && <p className="text-xs text-[#7AA2FF]/80 mt-1">→ {r.expected_effect}</p>}
       {r.affected_pages > 0 && <p className="text-[11px] osq-muted mt-1">{r.affected_pages} affected page{r.affected_pages > 1 ? "s" : ""}</p>}
     </div>
   );
@@ -105,7 +105,7 @@ const CategoryCard = ({ c, defaultOpen }) => {
             <span>Evaluated: {cov}%</span>
             {counts.needs_attention > 0 && <span className="text-rose-300">{counts.needs_attention} Needs Attention</span>}
             {counts.opportunities > 0 && <span className="text-cyan-300">{counts.opportunities} Opportunities</span>}
-            {counts.passed > 0 && <span className="text-[#34E3A6]">{counts.passed} Passed</span>}
+            {counts.passed > 0 && <span className="text-[#7AA2FF]">{counts.passed} Passed</span>}
           </div>
         </div>
         <ChevronDown className={`h-4 w-4 osq-muted shrink-0 transition-transform ${openCard ? "rotate-180" : ""}`} />
@@ -122,7 +122,7 @@ const CategoryCard = ({ c, defaultOpen }) => {
 
           {(intel.recommendations || []).length > 0 && (
             <div>
-              <p className="text-xs font-semibold flex items-center gap-2 mb-2"><Target className="h-3.5 w-3.5 text-[#34E3A6]" /> Recommended Actions</p>
+              <p className="text-xs font-semibold flex items-center gap-2 mb-2"><Target className="h-3.5 w-3.5 text-[#7AA2FF]" /> Recommended Actions</p>
               <div className="space-y-2" data-testid={`recs-${key}`}>
                 {intel.recommendations.map((r, i) => <RecRow key={i} r={r} />)}
               </div>
@@ -130,21 +130,21 @@ const CategoryCard = ({ c, defaultOpen }) => {
           )}
 
           <div className="space-y-3">
-            <CheckList title="Foundational Checks" items={intel.foundational_checks} icon={Layers} color="#22D3EE" testid={`foundational-${key}`} />
+            <CheckList title="Foundational Checks" items={intel.foundational_checks} icon={Layers} color="#00D5F4" testid={`foundational-${key}`} />
             <CheckList title="Quality & Optimization" items={intel.quality_checks} icon={TrendingUp} color="#fbbf24" testid={`quality-${key}`} />
-            <CheckList title="Advanced Opportunities" items={intel.advanced_opportunities} icon={Compass} color="#8B7DFF" testid={`advanced-${key}`} />
+            <CheckList title="Advanced Opportunities" items={intel.advanced_opportunities} icon={Compass} color="#8256F5" testid={`advanced-${key}`} />
           </div>
 
           {(intel.passed_checks || []).length > 0 && (
             <div>
-              <button onClick={() => setShowPassed((v) => !v)} className="text-xs font-semibold flex items-center gap-2 osq-muted hover:text-[#34E3A6]" data-testid={`passed-checks-toggle-${key}`}>
-                <CheckCircle2 className="h-3.5 w-3.5 text-[#34E3A6]" /> Passed Checks ({intel.passed_checks.length})
+              <button onClick={() => setShowPassed((v) => !v)} className="text-xs font-semibold flex items-center gap-2 osq-muted hover:text-[#7AA2FF]" data-testid={`passed-checks-toggle-${key}`}>
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#7AA2FF]" /> Passed Checks ({intel.passed_checks.length})
                 <ChevronDown className={`h-3 w-3 transition-transform ${showPassed ? "rotate-180" : ""}`} />
               </button>
               {showPassed && (
                 <div className="mt-2 space-y-1" data-testid={`passed-checks-list-${key}`}>
                   {intel.passed_checks.map((s, i) => (
-                    <div key={i} className="flex items-start gap-2 text-sm"><CheckCircle2 className="h-4 w-4 text-[#34E3A6] shrink-0 mt-0.5" /><span>{s}</span></div>
+                    <div key={i} className="flex items-start gap-2 text-sm"><CheckCircle2 className="h-4 w-4 text-[#7AA2FF] shrink-0 mt-0.5" /><span>{s}</span></div>
                   ))}
                 </div>
               )}
@@ -163,7 +163,7 @@ const CategoryCard = ({ c, defaultOpen }) => {
           )}
 
           {!insufficient && !(intel.recommendations || []).length && (
-            <p className="text-sm osq-muted flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[#34E3A6]" /> No significant issues detected in this area.</p>
+            <p className="text-sm osq-muted flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[#7AA2FF]" /> No significant issues detected in this area.</p>
           )}
         </div>
       )}
@@ -195,7 +195,7 @@ const CategoryViewV2 = ({ tab, auditId }) => {
 
       {findings.length > 0 && (
         <div>
-          <h3 className="text-base font-display font-bold mb-3 flex items-center gap-2"><Compass className="h-4 w-4 text-[#8B7DFF]" /> Prioritised actions in {tab}</h3>
+          <h3 className="text-base font-display font-bold mb-3 flex items-center gap-2"><Compass className="h-4 w-4 text-[#8256F5]" /> Prioritised actions in {tab}</h3>
           <div className="grid grid-cols-1 gap-2" data-testid="v2-category-findings">
             {findings.map((p, i) => <PriorityCard key={`${p.title}-${i}`} p={p} onOpen={setOpen} />)}
           </div>

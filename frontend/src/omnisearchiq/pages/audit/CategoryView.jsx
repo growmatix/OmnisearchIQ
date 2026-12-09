@@ -43,7 +43,7 @@ const CategoryView = ({ tab, auditId }) => {
 
       {primary && primary[1].passed_rules > 0 && (
         <p className="text-xs osq-muted flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 text-[#34E3A6]" />
+          <CheckCircle2 className="h-4 w-4 text-[#7AA2FF]" />
           {primary[1].passed_rules} of {primary[1].eligible_rules} {primary[1].label} checks passed on the analysed pages.
         </p>
       )}
