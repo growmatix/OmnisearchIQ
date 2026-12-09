@@ -1,0 +1,7 @@
+# Search engines and AI assistants (ChatGPT, Claude, Perplexity, Gemini) may crawl public pages.
+User-agent: *
+Allow: /
+Disallow: /app/
+Disallow: /admin/
+
+Sitemap: https://growmatix.in/sitemap.xml
