@@ -6,6 +6,7 @@ import Footer from "./components/Footer";
 import ChatWidget from "./components/ChatWidget";
 import Home from "./pages/Home";
 import AIWorkflows from "./pages/AIWorkflows";
+import NotFound from "./pages/NotFound";
 import Landing from "./omnisearchiq/pages/Landing";
 import Pricing from "./omnisearchiq/pages/Pricing";
 import { Toaster } from "./components/ui/toaster";
@@ -53,6 +54,7 @@ const MarketingSite = () => (
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/ai-workflows" element={<AIWorkflows />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
     <Footer />
     <ChatWidget />
